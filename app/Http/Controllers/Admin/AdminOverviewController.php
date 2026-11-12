@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Validator;
 
 class AdminOverviewController extends Controller
 {
-    /** Ngưỡng "sắp hết" mặc định khi sản phẩm chưa đặt LuongTonKhoThap (hàng bán chạy/chậm đặt 8-10 trong DB). */
+    /** Ngưỡng "sắp hết" mặc định khi biến thể chưa đặt LuongTonKhoThap. */
     private const NGUONG_SAP_HET_MAC_DINH = 5;
 
     /** Giá trị TrangThai của sản phẩm đang bán -> chỉnh lại cho đúng dữ liệu của bạn. */
@@ -235,7 +235,7 @@ class AdminOverviewController extends Controller
             ->join('SanPham as sp', 'sp.SanPhamID', '=', 'bt.SanPhamID')
             ->where('sp.TrangThai', self::SAN_PHAM_DANG_BAN)
             ->whereRaw(
-                '(bt.SoLuong - COALESCE(bt.SoLuongTamGiu, 0)) <= COALESCE(sp.LuongTonKhoThap, ?)',
+                '(bt.SoLuong - COALESCE(bt.SoLuongTamGiu, 0)) <= COALESCE(bt.LuongTonKhoThap, ?)',
                 [self::NGUONG_SAP_HET_MAC_DINH]
             )
             ->select(

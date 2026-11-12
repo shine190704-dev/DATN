@@ -18,6 +18,7 @@ return new class extends Migration
             $table->decimal('GiaBienThe', 12, 0);
             $table->unsignedInteger('SoLuong')->default(0);
             $table->unsignedInteger('SoLuongTamGiu')->nullable()->default(0);
+            $table->unsignedInteger('LuongTonKhoThap')->default(5);
             $table->unsignedInteger('SanPhamID')->index('sanphamid');
         });
     }

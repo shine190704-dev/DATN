@@ -16,6 +16,7 @@ class ChiTietDonHang extends LegacyModel
         'SoLuong',
         'GiaTaiThoiDiemMua',
         'DonHangID',
+        'BienTheID',
         'SanPhamID',
     ];
 }

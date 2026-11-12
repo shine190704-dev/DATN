@@ -22,7 +22,6 @@ return new class extends Migration
             $table->boolean('NoiBat')->nullable()->default(false);
             $table->unsignedInteger('DaBan')->nullable()->default(0);
             $table->string('TrangThai', 30)->default('HoatDong');
-            $table->unsignedInteger('LuongTonKhoThap')->default(5);
             $table->dateTime('NgayTao')->nullable()->useCurrent();
             $table->dateTime('NgayCapNhat')->useCurrentOnUpdate()->nullable()->useCurrent();
             $table->unsignedInteger('NhaCungCapID')->index('nhacungcapid');

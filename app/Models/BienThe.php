@@ -15,6 +15,7 @@ class BienThe extends LegacyModel
         'GiaBienThe',
         'SoLuong',
         'SoLuongTamGiu',
+        'LuongTonKhoThap',
         'SanPhamID',
     ];
 }

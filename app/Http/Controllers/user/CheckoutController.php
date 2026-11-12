@@ -816,6 +816,9 @@ $subtotal = $items->sum(function ($item) {
                         'DonHangID' =>
                             $donHangID,
 
+                        'BienTheID' =>
+                            $item->BienTheID,
+
                         'SanPhamID' =>
                             $item->SanPhamID,
 

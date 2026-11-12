@@ -324,14 +324,31 @@ class OrderController extends Controller
 
         foreach ($items as $item) {
 
-            BienThe::query()->from('BienThe')
-                ->where('SanPhamID', $item->SanPhamID)
-                ->where('MauSac', $item->MauSac)
-                ->where('KichThuoc', $item->KichThuoc)
-                ->decrement(
-                    'SoLuongTamGiu',
-                    $item->SoLuong
-                );
+            $bienTheQuery = BienThe::query()->from('BienThe');
+
+            if ($item->BienTheID !== null) {
+                $bienTheQuery->where('BienTheID', $item->BienTheID);
+            } else {
+                $bienThes = (clone $bienTheQuery)
+                    ->where('SanPhamID', $item->SanPhamID)
+                    ->where('MauSac', $item->MauSac)
+                    ->where('KichThuoc', $item->KichThuoc)
+                    ->lockForUpdate()
+                    ->get(['BienTheID']);
+
+                if ($bienThes->count() !== 1) {
+                    throw new \RuntimeException(
+                        'Không thể xác định chính xác biến thể của sản phẩm trong đơn hàng cũ.'
+                    );
+                }
+
+                $bienTheQuery->where('BienTheID', $bienThes->first()->BienTheID);
+            }
+
+            $bienTheQuery->decrement(
+                'SoLuongTamGiu',
+                $item->SoLuong
+            );
         }
 
 
