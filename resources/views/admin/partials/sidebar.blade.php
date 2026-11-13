@@ -72,8 +72,8 @@
 
 
                     <a
-                        href="#"
-                        class="admin-menu-item"
+                        href="{{ route('admin.refund.index') }}"
+                        class="admin-menu-item {{ request()->routeIs('admin.refund.*') ? 'active' : '' }}"
                     >
 
                         <span class="admin-menu-icon">

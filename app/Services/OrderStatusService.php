@@ -59,12 +59,27 @@ class OrderStatusService
                 }
             }
 
+            $updates = [
+                'TrangThai' => $newStatus,
+                'NgayCapNhat' => now(),
+            ];
+
+            if (
+                $actor === 'khach_hang' &&
+                $newStatus === 'HoanThanh' &&
+                strtolower(trim((string) $order->PhuongThucThanhToan)) === 'cod' &&
+                in_array($order->TrangThaiThanhToan, [
+                    'ChuaThanhToan',
+                    'Chưa thanh toán',
+                ], true)
+            ) {
+                $updates['TrangThaiThanhToan'] = 'DaThanhToan';
+                $updates['ThoiGianThanhToan'] = now();
+            }
+
             DonHang::query()->from('DonHang')
                 ->where('DonHangID', $donHangID)
-                ->update([
-                    'TrangThai' => $newStatus,
-                    'NgayCapNhat' => now(),
-                ]);
+                ->update($updates);
 
             if (DB::getSchemaBuilder()->hasTable('NhatKyHeThong')) {
                 NhatKyHeThong::query()->from('NhatKyHeThong')->insert([

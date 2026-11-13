@@ -1,0 +1,575 @@
+
+:root {
+    --refund-green: #59A78E;
+    --refund-green-dark: #3F8A72;
+    --refund-green-soft: #E4F2EC;
+    --refund-yellow: #FFD45A;
+    --refund-yellow-soft: #FFF3C9;
+    --refund-pink: #F6B8B8;
+    --refund-pink-text: #B04646;
+    --refund-text: #3A4A44;
+    --refund-border: #BFDCD0;
+    --refund-font: 'Merriweather', Georgia, serif;
+}
+
+/* ---------- TRANG ---------- */
+.refund-page {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font-family: var(--refund-font);
+    color: var(--refund-text);
+    padding: 20px 14px 35px;
+}
+
+.refund-page *,
+.refund-modal,
+.refund-modal * {
+    box-sizing: border-box;
+}
+
+.refund-header h2 {
+    margin: 0 6px 10px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: normal;
+    color: var(--refund-green);
+}
+
+/* ---------- THÔNG BÁO ---------- */
+.refund-alert {
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.refund-alert.success {
+    background: var(--refund-green-soft);
+    border: 1px solid var(--refund-green);
+    color: var(--refund-green-dark);
+}
+
+.refund-alert.error {
+    background: #FDECEC;
+    border: 1px solid var(--refund-pink);
+    color: var(--refund-pink-text);
+}
+
+/* ---------- TAB LỌC ---------- */
+.refund-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 32px;
+    margin: 0 5px 12px;
+}
+
+.refund-tab {
+    min-height: 36px;
+    padding: 7px 20px;
+    border: 1px solid var(--refund-yellow);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--refund-text);
+    font-size: 14px;
+    text-decoration: none;
+    transition: background 0.2s, color 0.2s;
+}
+
+.refund-tab:hover {
+    background: var(--refund-yellow-soft);
+}
+
+.refund-tab.active {
+    background: var(--refund-green);
+    border-color: var(--refund-green);
+    color: #fff;
+    font-weight: 700;
+}
+
+/* ---------- TÌM KIẾM ---------- */
+.refund-search {
+    position: relative;
+    width: calc(100% - 10px);
+    height: 31px;
+    margin: 0 5px 12px;
+}
+
+.refund-search input[type="text"] {
+    width: 100%;
+    height: 100%;
+    padding: 0 40px 0 10px;
+    border: 1px solid var(--refund-green);
+    border-radius: 8px;
+    background: #fff;
+    font-family: var(--refund-font);
+    font-size: 14px;
+    color: var(--refund-text);
+    outline: none;
+}
+
+.refund-search input[type="text"]:focus {
+    box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.2);
+}
+
+.refund-search-btn {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    padding: 0;
+    border: none;
+    background: none;
+    color: #ffbf24;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+/* ---------- BẢNG ---------- */
+.refund-table-wrapper {
+    overflow-x: auto;
+    border: 1px solid #8bd4b7;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.refund-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--refund-green);
+    font-size: 13px;
+    text-align: center;
+}
+
+.refund-table thead th {
+    padding: 10px 8px;
+    border-bottom: 1px solid #8bd4b7;
+    color: #008b85;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.refund-table tbody td {
+    padding: 9px 8px;
+    border-bottom: 1px solid #8bd4b7;
+    color: var(--refund-green-dark);
+    text-align: center;
+    line-height: 1.6;
+    vertical-align: middle;
+}
+
+.refund-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.refund-table tbody tr:hover {
+    background: #fbfefc;
+}
+
+.refund-empty {
+    padding: 25px 12px !important;
+    color: #8AA79C !important;
+    font-style: italic;
+}
+
+/* ---------- BADGE TRẠNG THÁI ---------- */
+.refund-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 70px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.refund-status.pending {
+    background: var(--refund-yellow);
+    color: #7A5A00;
+}
+
+.refund-status.approved {
+    background: #CFE8B4;
+    color: #3E6B1F;
+}
+
+.refund-status.rejected {
+    background: var(--refund-pink);
+    color: var(--refund-pink-text);
+}
+
+/* ---------- NÚT XEM ---------- */
+.refund-view-btn {
+    min-height: 29px;
+    padding: 5px 15px;
+    border: none;
+    border-radius: 999px;
+    background: var(--refund-green);
+    color: #fff;
+    font-family: var(--refund-font);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.refund-view-btn:hover {
+    background: var(--refund-green-dark);
+}
+
+/* ---------- PHÂN TRANG ---------- */
+.refund-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+    font-size: 13px;
+}
+
+.refund-pagination svg {
+    width: 14px;
+    height: 14px;
+}
+
+.refund-pagination .pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.refund-pagination .page-link,
+.refund-pagination .page-item span {
+    display: block;
+    min-width: 30px;
+    padding: 5px 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--refund-border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--refund-green-dark);
+    text-align: center;
+    text-decoration: none;
+}
+
+.refund-pagination .page-link:hover {
+    background: var(--refund-green-soft);
+}
+
+.refund-pagination .page-item.active .page-link,
+.refund-pagination .page-item.active span {
+    background: var(--refund-green);
+    border-color: var(--refund-green);
+    color: #fff;
+    font-weight: 700;
+}
+
+.refund-pagination .page-item.disabled .page-link,
+.refund-pagination .page-item.disabled span {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* ==========================================================
+   POPUP CHI TIẾT
+   JS mở popup bằng: modal.classList.add('show')
+   ========================================================== */
+.refund-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(30, 50, 44, 0.55);
+    font-family: var(--refund-font);
+}
+
+.refund-modal.show {
+    display: flex;
+}
+
+.refund-modal-content {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    max-height: 92vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 30px 32px 32px;
+    border-radius: 9px;
+    background: var(--refund-green);
+    color: #fff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.refund-modal-content::-webkit-scrollbar {
+    display: none;
+}
+
+.refund-modal-close {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    border: none;
+    background: none;
+    color: #fff;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.85;
+}
+
+.refund-modal-close:hover {
+    opacity: 1;
+}
+
+.refund-modal-title {
+    margin: 0 24px 2px 0;
+    color: var(--refund-yellow);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.refund-modal-subtitle {
+    margin-bottom: 18px;
+    color: var(--refund-yellow);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* ---------- KHỐI NỘI DUNG ---------- */
+.refund-modal-section {
+    padding-top: 12px;
+    margin-bottom: 14px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+}
+
+.refund-modal-section h4,
+.refund-result-section h4,
+.refund-action-section h4 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #fff;
+}
+
+/* Thông tin khách hàng */
+.refund-info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 20px;
+}
+
+.refund-info-grid span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.refund-info-grid strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    word-break: break-word;
+}
+
+/* Mô tả */
+.refund-description {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--refund-green-dark);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-line;
+}
+
+/* Minh chứng (ảnh / video) */
+.refund-media-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.refund-media-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 64px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--refund-green-dark);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.refund-media-item img,
+.refund-media-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.refund-media-item.is-video {
+    width: 140px;
+    height: 80px;
+}
+
+/* Số tiền hoàn */
+.refund-amount {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+    color: var(--refund-yellow);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.refund-amount span {
+    color: #fff;
+    font-size: 15px;
+}
+
+/* ---------- KẾT QUẢ XỬ LÝ ---------- */
+.refund-result-section {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+}
+
+.refund-result {
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-line;
+}
+
+/* ---------- XỬ LÝ YÊU CẦU ---------- */
+.refund-action-section {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+}
+
+.refund-action-section label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.refund-action-section textarea {
+    display: block;
+    width: 100%;
+    min-height: 84px;
+    box-sizing: border-box;
+    margin-bottom: 12px;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--refund-text);
+    font-family: var(--refund-font);
+    font-size: 13px;
+    resize: vertical;
+    outline: none;
+}
+
+.refund-action-section textarea:focus {
+    box-shadow: 0 0 0 3px rgba(255, 212, 90, 0.6);
+}
+
+.refund-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+}
+
+.refund-modal-actions button {
+    width: 140px;
+    min-height: 34px;
+    padding: 7px 16px;
+    border: none;
+    border-radius: 999px;
+    font-family: var(--refund-font);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.2s, transform 0.1s;
+}
+
+.refund-modal-actions button:hover {
+    filter: brightness(0.95);
+}
+
+.refund-modal-actions button:active {
+    transform: translateY(1px);
+}
+
+.refund-approve-btn {
+    background: var(--refund-yellow);
+    color: #fff;
+}
+
+.refund-reject-btn {
+    background: var(--refund-pink);
+    color: var(--refund-pink-text);
+}
+
+#cancelRejectForm {
+    background: transparent;
+    border: 1px solid #fff !important;
+    color: #fff;
+}
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width: 640px) {
+    .refund-page {
+        padding: 16px 8px 24px;
+    }
+
+    .refund-header h2 {
+        font-size: 18px;
+    }
+
+    .refund-tabs {
+        gap: 8px;
+    }
+
+    .refund-tab {
+        min-height: 34px;
+        padding: 6px 14px;
+        font-size: 13px;
+    }
+
+    .refund-table {
+        min-width: 680px;
+    }
+
+    .refund-info-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .refund-modal-content {
+        padding: 26px 22px;
+    }
+}

@@ -503,14 +503,6 @@
                 @endif
 
 
-                @error('AnhMinhChung')
-
-                    <span class="refund-error">
-                        {{ $message }}
-                    </span>
-
-                @enderror
-
             </div>
 
 
