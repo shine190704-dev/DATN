@@ -171,14 +171,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const data = await response.json();
 
-            if (response.status === 401) {
-                showCartToast(data.message);
-                setTimeout(function () {
-                    window.location.href = '/dang-nhap';
-                }, 1200);
-                return;
-            }
-
             if (!response.ok || !data.success) {
                 showCartToast(data.message || 'Không thể thêm sản phẩm vào giỏ.');
                 return;

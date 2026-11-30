@@ -57,7 +57,7 @@
 
                 <div
                     class="cart-item"
-                    data-cart-item-id="{{ $item->ChiTietGioHangID }}"
+                    data-cart-variant-id="{{ $item->BienTheID }}"
                     data-unit-price="{{ $item->GiaBienThe }}"
                 >
 
@@ -103,7 +103,7 @@
                             type="button"
                             class="cart-quantity-btn cart-quantity-decrease"
                             data-action="decrease"
-                            data-item-id="{{ $item->ChiTietGioHangID }}"
+                            data-item-id="{{ $item->BienTheID }}"
                         >
                             −
                         </button>
@@ -116,7 +116,7 @@
                             type="button"
                             class="cart-quantity-btn cart-quantity-increase"
                             data-action="increase"
-                            data-item-id="{{ $item->ChiTietGioHangID }}"
+                            data-item-id="{{ $item->BienTheID }}"
                         >
                             +
                         </button>
@@ -148,7 +148,7 @@
                         <button
                             type="button"
                             class="cart-remove-btn"
-                            data-item-id="{{ $item->ChiTietGioHangID }}"
+                            data-item-id="{{ $item->BienTheID }}"
                             aria-label="Xóa {{ $item->TenSanPham }}"
                         >
                             ×
@@ -162,6 +162,12 @@
 
         </div>
 
+        <div class="cart-summary-box">
+            <div class="cart-summary-row cart-summary-total">
+                <span>Tổng cộng:</span>
+                <strong id="cartTotal">{{ number_format($total, 0, ',', '.') }} VND</strong>
+            </div>
+        </div>
 
         {{-- THANH TOÁN --}}
         <div class="cart-checkout">

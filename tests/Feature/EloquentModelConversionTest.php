@@ -6,14 +6,12 @@ use App\Models\BienThe;
 use App\Models\CapMaGiamGia;
 use App\Models\ChiTietDonDatHang;
 use App\Models\ChiTietDonHang;
-use App\Models\ChiTietGioHang;
 use App\Models\DanhGia;
 use App\Models\DanhMuc;
 use App\Models\DanhSachYeuThich;
 use App\Models\DiaChiNguoiDung;
 use App\Models\DonDatHang;
 use App\Models\DonHang;
-use App\Models\GioHang;
 use App\Models\HinhAnhSanPham;
 use App\Models\LichSuDonHang;
 use App\Models\MaGiamGia;
@@ -38,13 +36,11 @@ class EloquentModelConversionTest extends TestCase
             DanhMuc::class => ['danhmuc', 'DanhMucID'],
             ChiTietDonDatHang::class => ['chitietdondathang', 'ChiTietDonDatHangID'],
             ChiTietDonHang::class => ['chitietdonhang', 'ChiTietDonHangID'],
-            ChiTietGioHang::class => ['chitietgiohang', 'ChiTietGioHangID'],
             DanhGia::class => ['danhgia', 'DanhGiaID'],
             DanhSachYeuThich::class => ['danhsachyeuthich', 'DanhSachYeuThichID'],
             DiaChiNguoiDung::class => ['diachinguoidung', 'DiaChiNguoiDungID'],
             DonDatHang::class => ['dondathang', 'DonDatHangID'],
             DonHang::class => ['donhang', 'DonHangID'],
-            GioHang::class => ['giohang', 'GioHangID'],
             HinhAnhSanPham::class => ['hinhanhsanpham', 'HinhAnhSanPhamID'],
             LichSuDonHang::class => ['lichsudonhang', 'LichSuDonHangID'],
             MaGiamGia::class => ['magiamgia', 'MaGiamGiaID'],

@@ -18,9 +18,11 @@ export default defineConfig({
                 'resources/css/admin/category.css',
                 'resources/css/admin/promotion.css',
                 'resources/css/admin/refund.css',
+                'resources/css/admin/orders.css',
                 'resources/js/admin/category.js',
                 'resources/js/admin/promotion.js',
                 'resources/js/admin/refund.js',
+                'resources/js/admin/order.js',
                 'resources/js/app.js'
             ],
             refresh: true,

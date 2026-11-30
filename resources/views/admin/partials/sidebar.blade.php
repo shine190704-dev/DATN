@@ -55,9 +55,9 @@
                     </div>
 
 
-                    <a
-                        href="#"
-                        class="admin-menu-item"
+                   <a
+                        href="{{ route('admin.order.index') }}"
+                        class="admin-menu-item {{ request()->routeIs('admin.order.*') ? 'active' : '' }}"
                     >
 
                         <span class="admin-menu-icon">
@@ -69,6 +69,8 @@
                         </span>
 
                     </a>
+
+                    
 
 
                     <a

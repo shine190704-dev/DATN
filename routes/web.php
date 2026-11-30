@@ -20,3 +20,4 @@ require __DIR__.'/admin/category.php';
 require __DIR__.'/admin/brand.php';
 require __DIR__.'/admin/promotion.php';
 require __DIR__.'/admin/refund.php';
+require __DIR__.'/admin/order.php';

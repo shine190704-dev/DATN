@@ -5,25 +5,22 @@ namespace App\Http\Controllers\user;
 use App\Models\BienThe;
 use App\Models\CapMaGiamGia;
 use App\Models\ChiTietDonHang;
-use App\Models\ChiTietGioHang;
 use App\Models\DanhMuc;
 use App\Models\DiaChiNguoiDung;
 use App\Models\DonHang;
-use App\Models\GioHang;
 use App\Models\MaGiamGia;
 use App\Models\NguoiDung;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Session;
 class CheckoutController extends Controller
 {
     public function index(Request $request)
     {
         // Kiểm tra đăng nhập
         if (!session()->has('NguoiDungID')) {
-            return redirect()->route('login');
+            return redirect()->guest(route('login'));
         }
 
         $nguoiDungID = session('NguoiDungID');
@@ -170,65 +167,7 @@ if ($bienTheID) {
 // =========================================================
 
 else {
-
-    $gioHang = GioHang::query()->from('GioHang')
-        ->where(
-            'NguoiDungID',
-            $nguoiDungID
-        )
-        ->first();
-
-
-    if ($gioHang) {
-
-        $items = ChiTietGioHang::query()->from('ChiTietGioHang')
-            ->join(
-                'BienThe',
-                'ChiTietGioHang.BienTheID',
-                '=',
-                'BienThe.BienTheID'
-            )
-            ->join(
-                'SanPham',
-                'BienThe.SanPhamID',
-                '=',
-                'SanPham.SanPhamID'
-            )
-            ->leftJoin(
-                'HinhAnhSanPham',
-                function ($join) {
-                    $join->on(
-                        'SanPham.SanPhamID',
-                        '=',
-                        'HinhAnhSanPham.SanPhamID'
-                    )
-                    ->where(
-                        'HinhAnhSanPham.AnhDaiDien',
-                        1
-                    );
-                }
-            )
-            ->where(
-                'ChiTietGioHang.GioHangID',
-                $gioHang->GioHangID
-            )
-            ->where(
-                'SanPham.TrangThai',
-                'HoatDong'
-            )
-            ->select(
-                'ChiTietGioHang.BienTheID',
-                'BienThe.SanPhamID',
-                'SanPham.TenSanPham',
-                'BienThe.MauSac',
-                'BienThe.KichThuoc',
-                'BienThe.GiaBienThe',
-                'BienThe.SoLuong as TonKho',
-                'ChiTietGioHang.SoLuong',
-                'HinhAnhSanPham.DuongDanAnh as HinhAnh'
-            )
-            ->get();
-    }
+    $items = $this->getSessionCartItems();
 }
 
 
@@ -331,8 +270,7 @@ $subtotal = $items->sum(function ($item) {
         (int) $request->input('SoLuong', 1)
     );
 
-    // Giỏ hàng
-    $gioHang = null;
+    $usingCart = !$bienTheID;
 
 
     // =========================================================
@@ -408,67 +346,7 @@ $subtotal = $items->sum(function ($item) {
     // =========================================================
 
     } else {
-
-        $gioHang = GioHang::query()->from('GioHang')
-            ->where(
-                'NguoiDungID',
-                $nguoiDungID
-            )
-            ->first();
-
-
-        if ($gioHang) {
-
-            $items = ChiTietGioHang::query()->from('ChiTietGioHang')
-                ->join(
-                    'BienThe',
-                    'ChiTietGioHang.BienTheID',
-                    '=',
-                    'BienThe.BienTheID'
-                )
-                ->join(
-                    'SanPham',
-                    'BienThe.SanPhamID',
-                    '=',
-                    'SanPham.SanPhamID'
-                )
-                ->leftJoin(
-                    'HinhAnhSanPham',
-                    function ($join) {
-
-                        $join->on(
-                            'SanPham.SanPhamID',
-                            '=',
-                            'HinhAnhSanPham.SanPhamID'
-                        )
-                        ->where(
-                            'HinhAnhSanPham.AnhDaiDien',
-                            1
-                        );
-                    }
-                )
-                ->where(
-                    'ChiTietGioHang.GioHangID',
-                    $gioHang->GioHangID
-                )
-                ->where(
-                    'SanPham.TrangThai',
-                    'HoatDong'
-                )
-                ->select(
-                    'ChiTietGioHang.BienTheID',
-                    'BienThe.SanPhamID',
-                    'SanPham.TenSanPham',
-                    'BienThe.MauSac',
-                    'BienThe.KichThuoc',
-                    'BienThe.GiaBienThe',
-                    'BienThe.SoLuong as TonKho',
-                    'BienThe.SoLuongTamGiu',
-                    'ChiTietGioHang.SoLuong',
-                    'HinhAnhSanPham.DuongDanAnh as HinhAnh'
-                )
-                ->get();
-        }
+        $items = $this->getSessionCartItems();
     }
 
 
@@ -844,20 +722,6 @@ $subtotal = $items->sum(function ($item) {
         }
 
 
-        // =====================================================
-        // XÓA SẢN PHẨM KHỎI GIỎ HÀNG
-        // =====================================================
-
-        if ($gioHang) {
-
-            ChiTietGioHang::query()->from('ChiTietGioHang')
-                ->where(
-                    'GioHangID',
-                    $gioHang->GioHangID
-                )
-                ->delete();
-        }
-
         if ($maDaCap) {
             $maDaCap->DaSuDung = 1;
             $maDaCap->NgaySuDung = now();
@@ -891,6 +755,10 @@ $subtotal = $items->sum(function ($item) {
             );
     }
 
+    if ($usingCart) {
+        session()->forget('shopping_cart');
+    }
+
 
     // =========================================================
     // CHUYỂN SANG TRANG ĐẶT HÀNG THÀNH CÔNG
@@ -904,6 +772,63 @@ $subtotal = $items->sum(function ($item) {
                     $maDonHang
             ]
         );
+}
+
+private function getSessionCartItems()
+{
+    $cart = session('shopping_cart', []);
+
+    if (!$cart) {
+        return collect();
+    }
+
+    $variants = BienThe::query()->from('BienThe')
+        ->join(
+            'SanPham',
+            'BienThe.SanPhamID',
+            '=',
+            'SanPham.SanPhamID'
+        )
+        ->leftJoin(
+            'HinhAnhSanPham',
+            function ($join) {
+                $join->on(
+                    'SanPham.SanPhamID',
+                    '=',
+                    'HinhAnhSanPham.SanPhamID'
+                )->where('HinhAnhSanPham.AnhDaiDien', 1);
+            }
+        )
+        ->whereIn('BienThe.BienTheID', array_keys($cart))
+        ->where('SanPham.TrangThai', 'HoatDong')
+        ->select(
+            'BienThe.BienTheID',
+            'BienThe.SanPhamID',
+            'SanPham.TenSanPham',
+            'BienThe.MauSac',
+            'BienThe.KichThuoc',
+            'BienThe.GiaBienThe',
+            'BienThe.SoLuong as TonKho',
+            'BienThe.SoLuongTamGiu',
+            'HinhAnhSanPham.DuongDanAnh as HinhAnh'
+        )
+        ->get()
+        ->keyBy('BienTheID');
+
+    $items = collect();
+
+    foreach ($cart as $bienTheID => $soLuong) {
+        $variant = $variants->get($bienTheID);
+
+        if (!$variant) {
+            continue;
+        }
+
+        $variant->SoLuong = (int) $soLuong;
+        $items->push($variant);
+    }
+
+    return $items;
 }
 
 public function success($maDonHang)

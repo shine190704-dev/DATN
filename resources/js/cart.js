@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			if (removeButton) {
 
     const data = await sendCartRequest(removeUrl, {
-        ChiTietGioHangID: itemId
+        BienTheID: itemId
     });
 
     // Xóa sản phẩm khỏi giao diện
@@ -169,7 +169,7 @@ document.addEventListener('DOMContentLoaded', function () {
 			}
 
 			const data = await sendCartRequest(updateUrl, {
-				ChiTietGioHangID: itemId,
+				BienTheID: itemId,
 				SoLuong: nextQuantity
 			});
 

@@ -26,6 +26,7 @@
         'Đã giao'        => 'Đã giao',
 
         'HoanThanh'      => 'Đã nhận',
+        'Hoàn thành'     => 'Đã nhận',
 
         'DaHuy'          => 'Đã hủy',
         'Đã hủy'         => 'Đã hủy',
@@ -89,10 +90,16 @@
              Đang giao ({{ $orderCounts['DangGiao'] ?? 0 }})
             </a>
 
-            {{-- ĐÃ NHẬN --}}
+            {{-- ĐÃ GIAO, CHỜ KHÁCH XÁC NHẬN --}}
             <a href="{{ route('order.index', ['status' => 'DaGiao']) }}"
              class="{{ request('status') === 'DaGiao' ? 'active' : '' }}">
-                Đã nhận ({{ $orderCounts['DaGiao'] ?? 0 }})
+                Chờ xác nhận ({{ $orderCounts['DaGiao'] ?? 0 }})
+            </a>
+
+            {{-- KHÁCH ĐÃ XÁC NHẬN NHẬN HÀNG --}}
+            <a href="{{ route('order.index', ['status' => 'HoanThanh']) }}"
+             class="{{ request('status') === 'HoanThanh' ? 'active' : '' }}">
+                Đã nhận ({{ $orderCounts['HoanThanh'] ?? 0 }})
             </a>
 
             {{-- ĐÃ HỦY --}}
@@ -115,14 +122,11 @@
                     'Chờ xác nhận',
                 ]);
 
-                // Đơn đã giao, chờ khách xác nhận đã nhận
+                // Chỉ cho khách xác nhận sau khi quản trị viên đánh dấu đã giao
                 $canReceive = in_array($order->TrangThai, [
                     'DaGiao',
                     'Đã giao',
-                    'DangGiao',
-                    'DangGiaoHang',
-                    'Đang giao hàng',
-                ]);
+                ], true);
                 
 
                 // Chỉ hiện nút nếu đơn đã nhận và còn sản phẩm chưa đánh giá

@@ -1,0 +1,762 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap');
+
+:root {
+    --order-green: #59A78E;
+    --order-green-dark: #3F8A72;
+    --order-green-soft: #E4F2EC;
+    --order-yellow: #FFD45A;
+    --order-yellow-soft: #FFF3C9;
+    --order-pink: #F6B8B8;
+    --order-pink-text: #B04646;
+    --order-text: #3A4A44;
+    --order-border: #BFDCD0;
+    --order-font: 'Merriweather', Georgia, serif;
+}
+
+/* ---------- TRANG ---------- */
+
+.order-page {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font-family: var(--order-font);
+    color: var(--order-text);
+    padding: 20px 14px 35px;
+}
+
+.order-page *,
+.order-modal-overlay,
+.order-modal-overlay * {
+    box-sizing: border-box;
+}
+
+.order-page button,
+.order-page input,
+.order-modal-overlay button,
+.order-modal-overlay textarea {
+    font-family: var(--order-font);
+}
+
+.order-page [hidden],
+.order-modal-overlay[hidden],
+.order-modal-overlay [hidden] {
+    display: none !important;
+}
+
+/* ---------- TIÊU ĐỀ ---------- */
+
+.order-heading h2 {
+    margin: 0 6px 20px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--order-green);
+}
+
+/* ---------- THÔNG BÁO ---------- */
+
+.order-alert {
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.order-alert-success,
+.order-alert.success {
+    background: var(--order-green-soft);
+    border: 1px solid var(--order-green);
+    color: var(--order-green-dark);
+}
+
+.order-alert-error,
+.order-alert.error {
+    background: #FDECEC;
+    border: 1px solid var(--order-pink);
+    color: var(--order-pink-text);
+}
+
+/* ---------- TAB LỌC TRẠNG THÁI ---------- */
+
+.order-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    margin: 0 5px 16px;
+}
+
+.order-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 7px 16px;
+    border: 1px solid var(--order-yellow);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--order-text);
+    font-size: 13px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.2s, color 0.2s;
+}
+
+.order-tab:hover {
+    background: var(--order-yellow-soft);
+}
+
+.order-tab.active {
+    background: var(--order-green);
+    border-color: var(--order-green);
+    color: #fff;
+    font-weight: 700;
+}
+
+/* ---------- TÌM KIẾM ---------- */
+
+.order-search {
+    position: relative;
+    width: calc(100% - 10px);
+    height: 31px;
+    margin: 0 5px 12px;
+}
+
+.order-search input[type="text"] {
+    width: 100%;
+    height: 100%;
+    padding: 0 40px 0 10px;
+    border: 1px solid var(--order-green);
+    border-radius: 8px;
+    background: #fff;
+    font-size: 13px;
+    color: var(--order-text);
+    outline: none;
+}
+
+.order-search input[type="text"]:focus {
+    box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.2);
+}
+
+.order-search button {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #FFBF24;
+    cursor: pointer;
+}
+
+.order-search button svg {
+    width: 17px;
+    height: 17px;
+}
+
+/* ---------- BẢNG ĐƠN HÀNG ---------- */
+
+.order-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #8BD4B7;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.order-table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: center;
+}
+
+.order-table thead th {
+    padding: 12px 8px;
+    border-bottom: 1px solid #8BD4B7;
+    color: #008B85;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.order-table tbody td {
+    padding: 11px 8px;
+    border-bottom: 1px solid #8BD4B7;
+    color: var(--order-green-dark);
+    text-align: center;
+    line-height: 1.6;
+    vertical-align: middle;
+}
+
+.order-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.order-table tbody tr:hover {
+    background: #FBFEFC;
+}
+
+.order-code {
+    white-space: nowrap;
+}
+
+.order-total {
+    white-space: nowrap;
+}
+
+.order-empty {
+    padding: 30px 12px !important;
+    color: #8AA79C !important;
+    font-style: italic;
+}
+
+/* ---------- PHƯƠNG THỨC THANH TOÁN ---------- */
+
+.order-payment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 65px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.order-payment-cod {
+    background: var(--order-yellow);
+    color: #7A5A00;
+}
+
+.order-payment-online {
+    background: #CDE5FA;
+    color: #3974A5;
+}
+
+/* ---------- TRẠNG THÁI ĐƠN HÀNG ---------- */
+
+.order-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 85px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* Đơn mới */
+.order-status-new {
+    background: #FFD45A;
+    color: #7A5A00;
+}
+
+/* Đã xác nhận */
+.order-status-confirmed {
+    background: #CFE8B4;
+    color: #3E6B1F;
+}
+
+/* Đang giao */
+.order-status-shipping {
+    background: #CDE5FA;
+    color: #3974A5;
+}
+
+/* Đã giao */
+.order-status-delivered {
+    background: #E4D9F5;
+    color: #7855A5;
+}
+
+/* Đã nhận */
+.order-status-completed {
+    background: #BFE5D2;
+    color: #31745B;
+}
+
+/* Đã hủy */
+.order-status-cancelled {
+    background: var(--order-pink);
+    color: var(--order-pink-text);
+}
+
+/* Trạng thái khác */
+.order-status-unknown {
+    background: #EAEAEA;
+    color: #777;
+}
+
+/* ---------- NÚT BẤM ---------- */
+
+.order-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 7px 18px;
+    border: none;
+    border-radius: 999px;
+    font-family: var(--order-font);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s, filter 0.2s;
+}
+
+.order-btn:hover {
+    filter: brightness(0.95);
+}
+
+.order-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.order-btn-view {
+    min-height: 29px;
+    padding: 5px 16px;
+    background: var(--order-green);
+    color: #fff;
+}
+
+.order-btn-view:hover {
+    background: var(--order-green-dark);
+}
+
+.order-btn-confirm {
+    background: var(--order-yellow);
+    color: #705300;
+}
+
+.order-btn-cancel,
+.order-btn-reject {
+    background: var(--order-pink);
+    color: var(--order-pink-text);
+}
+
+/* ---------- PHÂN TRANG ---------- */
+
+.order-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+    font-size: 12px;
+}
+
+.order-pagination-info {
+    color: var(--order-green-dark);
+}
+
+.order-pagination-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.order-page-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 5px 10px;
+    border: 1px solid var(--order-border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--order-green-dark);
+    text-decoration: none;
+}
+
+.order-page-link:hover {
+    background: var(--order-green-soft);
+}
+
+.order-page-link.active {
+    background: var(--order-green);
+    border-color: var(--order-green);
+    color: #fff;
+    font-weight: 700;
+}
+
+.order-page-link.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* ==========================================================
+   POPUP CHI TIẾT ĐƠN HÀNG
+   ========================================================== */
+
+.order-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(30, 50, 44, 0.55);
+    font-family: var(--order-font);
+}
+
+.order-modal-overlay.show {
+    display: flex;
+}
+
+.order-modal {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    max-height: 92vh;
+    overflow-y: auto;
+    padding: 30px 32px 32px;
+    border-radius: 9px;
+    background: var(--order-green);
+    color: #fff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.order-modal::-webkit-scrollbar {
+    display: none;
+}
+
+/* ---------- NÚT ĐÓNG POPUP ---------- */
+
+.order-modal-close {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0.85;
+}
+
+.order-modal-close:hover {
+    opacity: 1;
+}
+
+/* ---------- TIÊU ĐỀ POPUP ---------- */
+
+.order-modal-heading {
+    margin-bottom: 18px;
+}
+
+.order-modal-heading h3 {
+    margin: 0 24px 5px 0;
+    color: var(--order-yellow);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.order-modal-heading p {
+    margin: 0;
+    color: var(--order-yellow);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.order-modal-loading {
+    padding: 20px 0;
+    text-align: center;
+    font-size: 13px;
+}
+
+.order-modal-error {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #FDECEC;
+    color: var(--order-pink-text);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* ---------- THÔNG TIN NGƯỜI NHẬN ---------- */
+
+.order-recipient {
+    padding-top: 12px;
+    margin-bottom: 14px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+}
+
+.order-recipient h4,
+.order-products h4 {
+    margin: 0 0 12px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+}
+
+.order-recipient-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 13px 20px;
+}
+
+.order-info-item {
+    min-width: 0;
+}
+
+.order-info-item span {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 12px;
+    opacity: 0.9;
+}
+
+.order-info-item strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.order-info-full {
+    grid-column: 1 / -1;
+}
+
+/* ---------- SẢN PHẨM ĐÃ ĐẶT ---------- */
+
+.order-products {
+    padding-top: 12px;
+    margin-bottom: 14px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+}
+
+.order-product-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.order-product-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.order-product-image {
+    flex-shrink: 0;
+    width: 65px;
+    height: 65px;
+    border-radius: 8px;
+    background: #fff;
+    object-fit: cover;
+}
+
+.order-product-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.order-product-name {
+    margin: 0 0 6px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.order-product-meta {
+    margin: 3px 0;
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.order-product-price {
+    flex-shrink: 0;
+    color: var(--order-yellow);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* ---------- TỔNG TIỀN ---------- */
+
+.order-summary {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+}
+
+.order-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.order-summary-row strong {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.order-summary-divider {
+    height: 1px;
+    margin: 12px 0;
+    background: rgba(255, 255, 255, 0.5);
+}
+
+.order-summary-total {
+    color: var(--order-yellow);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* ---------- THAO TÁC XỬ LÝ ĐƠN HÀNG ---------- */
+
+.order-modal-footer {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 212, 90, 0.55);
+}
+
+.order-status-message {
+    margin: 0;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    line-height: 1.7;
+}
+
+.order-status-message:not(:empty) {
+    margin-bottom: 12px;
+}
+
+.order-modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+}
+
+.order-modal-actions .order-btn {
+    min-width: 140px;
+    min-height: 34px;
+}
+
+/* ==========================================================
+   POPUP XÁC NHẬN THAO TÁC
+   ========================================================== */
+
+#orderConfirmModal {
+    z-index: 1100;
+}
+
+.order-confirm-modal {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 28px 25px;
+    border-radius: 10px;
+    background: var(--order-green);
+    color: #fff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+.order-confirm-modal h3 {
+    margin: 0 15px 16px;
+    color: var(--order-yellow);
+    font-size: 17px;
+    text-align: center;
+}
+
+.order-confirm-modal p {
+    margin: 0 0 18px;
+    font-size: 13px;
+    line-height: 1.8;
+    text-align: center;
+}
+
+.order-confirm-modal label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.order-confirm-modal textarea {
+    display: block;
+    width: 100%;
+    min-height: 80px;
+    margin-bottom: 16px;
+    padding: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--order-text);
+    font-size: 13px;
+    resize: vertical;
+    outline: none;
+}
+
+.order-confirm-modal textarea:focus {
+    box-shadow: 0 0 0 3px rgba(255, 212, 90, 0.6);
+}
+
+.order-confirm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+
+.order-confirm-actions .order-btn {
+    min-width: 115px;
+}
+
+#orderConfirmCancel {
+    border: 1px solid #fff;
+    background: transparent;
+    color: #fff;
+}
+
+@media (max-width: 640px) {
+    .order-modal {
+        padding: 26px 22px;
+    }
+
+    .order-recipient-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .order-info-full {
+        grid-column: auto;
+    }
+}
+

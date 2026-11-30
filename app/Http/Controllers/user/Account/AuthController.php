@@ -631,7 +631,7 @@ Mail::html(
         // ĐĂNG NHẬP THÀNH CÔNG
         // =====================================================
 
-        return redirect()->route('home');
+        return redirect()->intended(route('home'));
     }
 
 

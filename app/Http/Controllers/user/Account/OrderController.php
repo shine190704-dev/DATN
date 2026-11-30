@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\user\Account;
 
 
-use App\Models\BienThe;
 use App\Models\DanhMuc;
 use App\Models\ChiTietDonHang;
 use App\Models\DanhGia;
@@ -37,19 +36,25 @@ class OrderController extends Controller
             // Đang giao
             'DangGiao' => [
                 'DangGiao',
-               'DangGiaoHang',
-               'Đang giao hàng',
+                'DangGiaoHang',
+                'Đang giao hàng',
+            ],
+
+            'DaGiao' => [
+                'DaGiao',
+                'Đã giao',
             ],
 
             // Đã nhận
-            'DaGiao' => [
-            'HoanThanh',
+            'HoanThanh' => [
+                'HoanThanh',
+                'Hoàn thành',
             ],
 
             // Đã hủy
             'DaHuy' => [
-             'DaHuy',
-             'Đã hủy',
+                'DaHuy',
+                'Đã hủy',
             ],
         ];
 
@@ -116,6 +121,10 @@ class OrderController extends Controller
             'DaGiao' => $this->countStatuses(
                 $orderStatusCounts,
                 self::TABS['DaGiao']
+            ),
+            'HoanThanh' => $this->countStatuses(
+                $orderStatusCounts,
+                self::TABS['HoanThanh']
             ),
             'DaHuy' => $this->countStatuses(
                 $orderStatusCounts,
@@ -227,72 +236,14 @@ class OrderController extends Controller
     // =========================================================
 
     public function cancel(
-    OrderStatusService $service,
-    $id
-) {
-    // Chưa đăng nhập
-    if (!session()->has('NguoiDungID')) {
-        return redirect()->route('login');
-    }
-
-    $nguoiDungID = (int) session('NguoiDungID');
-
-    DB::beginTransaction();
-
-    try {
-
-        // =====================================================
-        // LẤY ĐƠN HÀNG CỦA KHÁCH VÀ KHÓA ĐƠN
-        // =====================================================
-
-        $order = DonHang::query()->from('DonHang')
-            ->where('DonHangID', (int) $id)
-            ->where('NguoiDungID', $nguoiDungID)
-            ->lockForUpdate()
-            ->first();
-
-        if (!$order) {
-            DB::rollBack();
-
-            return redirect()
-                ->route('order.index')
-                ->with(
-                    'error',
-                    'Không tìm thấy đơn hàng.'
-                );
+        OrderStatusService $service,
+        $id
+    ) {
+        if (! session()->has('NguoiDungID')) {
+            return redirect()->route('login');
         }
 
-        // Chỉ cho hủy khi đơn chưa được xác nhận
-        if (!in_array($order->TrangThai, [
-            'MoiTao',
-            'ChoXacNhan',
-            'Chờ xác nhận',
-        ])) {
-
-            DB::rollBack();
-
-            return redirect()
-                ->route('order.index')
-                ->with(
-                    'error',
-                    'Không thể hủy đơn hàng này vì đơn đã được xác nhận.'
-                );
-        }
-
-
-        // =====================================================
-        // LẤY CHI TIẾT ĐƠN HÀNG
-        // =====================================================
-
-        $items = ChiTietDonHang::query()->from('ChiTietDonHang')
-            ->where('DonHangID', $order->DonHangID)
-            ->get();
-
-
-        // =====================================================
-        // CHUYỂN TRẠNG THÁI ĐƠN
-        // =====================================================
-
+        $nguoiDungID = (int) session('NguoiDungID');
         $ok = $service->change(
             (int) $id,
             'DaHuy',
@@ -301,79 +252,15 @@ class OrderController extends Controller
             $nguoiDungID
         );
 
-
-        if (!$ok) {
-
-            DB::rollBack();
-
-            return redirect()
-                ->route('order.index')
-                ->with(
-                    'error',
-                    'Không thể hủy đơn hàng này vì đơn đã được xác nhận hoặc không tồn tại.'
-                );
-        }
-
-
-        // =====================================================
-        // TRẢ LẠI SỐ LƯỢNG TẠM GIỮ
-        //
-        // SoLuong KHÔNG ĐỔI
-        // SoLuongTamGiu GIẢM
-        // =====================================================
-
-        foreach ($items as $item) {
-
-            $bienTheQuery = BienThe::query()->from('BienThe');
-
-            if ($item->BienTheID !== null) {
-                $bienTheQuery->where('BienTheID', $item->BienTheID);
-            } else {
-                $bienThes = (clone $bienTheQuery)
-                    ->where('SanPhamID', $item->SanPhamID)
-                    ->where('MauSac', $item->MauSac)
-                    ->where('KichThuoc', $item->KichThuoc)
-                    ->lockForUpdate()
-                    ->get(['BienTheID']);
-
-                if ($bienThes->count() !== 1) {
-                    throw new \RuntimeException(
-                        'Không thể xác định chính xác biến thể của sản phẩm trong đơn hàng cũ.'
-                    );
-                }
-
-                $bienTheQuery->where('BienTheID', $bienThes->first()->BienTheID);
-            }
-
-            $bienTheQuery->decrement(
-                'SoLuongTamGiu',
-                $item->SoLuong
-            );
-        }
-
-
-        DB::commit();
-
-
         return redirect()
             ->route('order.index')
             ->with(
-                'success',
-                'Đã hủy đơn hàng.'
-            );
-
-    } catch (\Exception $e) {
-
-        DB::rollBack();
-
-        return redirect()
-            ->route('order.index')
-            ->with(
-                'error',
-                'Có lỗi xảy ra khi hủy đơn hàng: ' . $e->getMessage()
+                $ok ? 'success' : 'error',
+                $ok
+                    ? 'Đã hủy đơn hàng.'
+                    : 'Không thể hủy đơn hàng này vì đơn đã được xác nhận, đã thanh toán Online hoặc không tồn tại.'
             );
     }
-}
 
 
     // =========================================================

@@ -2,448 +2,183 @@
 
 namespace App\Http\Controllers\user;
 
-
+use App\Http\Controllers\Controller;
 use App\Models\BienThe;
 use App\Models\DanhMuc;
-use App\Models\ChiTietGioHang;
-use App\Models\GioHang;
-use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class CartController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | HIỂN THỊ GIỎ HÀNG
-    |--------------------------------------------------------------------------
-    */
-public function index()
-{
-    if (!session()->has('NguoiDungID')) {
-        return redirect()
-            ->route('login')
-            ->with('error', 'Vui lòng đăng nhập để xem giỏ hàng.');
-    }
-
-    $nguoiDungID = session('NguoiDungID');
-
-    // Lấy danh mục cho navbar
-    $danhMucs = DanhMuc::query()
-        ->where('TrangThai', 'HoatDong')
-        ->get();
-
-    // Tìm giỏ hàng
-    $gioHang = GioHang::query()->from('GioHang')
-        ->where('NguoiDungID', $nguoiDungID)
-        ->first();
-
-    // Chưa có giỏ hàng
-    if (!$gioHang) {
-        return view(
-            'user.products.cart',
-            [
-                'items' => collect(),
-                'total' => 0,
-                'danhMucs' => $danhMucs
-            ]
-        );
-    }
-
-    // Lấy sản phẩm trong giỏ
-    $items = ChiTietGioHang::query()->from('ChiTietGioHang')
-        ->join(
-            'BienThe',
-            'ChiTietGioHang.BienTheID',
-            '=',
-            'BienThe.BienTheID'
-        )
-        ->join(
-            'SanPham',
-            'BienThe.SanPhamID',
-            '=',
-            'SanPham.SanPhamID'
-        )
-        ->leftJoin(
-            'HinhAnhSanPham',
-            function ($join) {
-                $join->on(
-                    'SanPham.SanPhamID',
-                    '=',
-                    'HinhAnhSanPham.SanPhamID'
-                )
-                ->where(
-                    'HinhAnhSanPham.AnhDaiDien',
-                    1
-                );
-            }
-        )
-        ->where(
-            'ChiTietGioHang.GioHangID',
-            $gioHang->GioHangID
-        )
-        ->where(
-            'SanPham.TrangThai',
-            'HoatDong'
-        )
-        ->select(
-            'ChiTietGioHang.ChiTietGioHangID',
-            'ChiTietGioHang.BienTheID',
-            'ChiTietGioHang.SoLuong',
-
-            'SanPham.SanPhamID',
-            'SanPham.TenSanPham',
-
-            'BienThe.MauSac',
-            'BienThe.KichThuoc',
-            'BienThe.GiaBienThe',
-
-            'HinhAnhSanPham.DuongDanAnh as HinhAnh'
-        )
-        ->get();
-
-    // Tính thành tiền
-    $total = 0;
-
-    foreach ($items as $item) {
-        $item->ThanhTien =
-            $item->SoLuong * $item->GiaBienThe;
-
-        $total += $item->ThanhTien;
-    }
-
-    return view(
-        'user.products.cart',
-        compact(
-            'items',
-            'total',
-            'danhMucs'
-        )
-    );
-}
-
-    /*
-    |--------------------------------------------------------------------------
-    | THÊM SẢN PHẨM VÀO GIỎ
-    |--------------------------------------------------------------------------
-    */
-    public function add(Request $request)
+    public function index()
     {
-        // Kiểm tra đăng nhập
-        if (!session()->has('NguoiDungID')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.'
-            ], 401);
+        $danhMucs = DanhMuc::query()
+            ->where('TrangThai', 'HoatDong')
+            ->get();
+
+        $cart = session('shopping_cart', []);
+        $items = collect();
+
+        if ($cart) {
+            $variants = BienThe::query()->from('BienThe')
+                ->join('SanPham', 'BienThe.SanPhamID', '=', 'SanPham.SanPhamID')
+                ->leftJoin('HinhAnhSanPham', function ($join) {
+                    $join->on('SanPham.SanPhamID', '=', 'HinhAnhSanPham.SanPhamID')
+                        ->where('HinhAnhSanPham.AnhDaiDien', 1);
+                })
+                ->whereIn('BienThe.BienTheID', array_keys($cart))
+                ->where('SanPham.TrangThai', 'HoatDong')
+                ->select(
+                    'BienThe.BienTheID',
+                    'BienThe.MauSac',
+                    'BienThe.KichThuoc',
+                    'BienThe.GiaBienThe',
+                    'SanPham.SanPhamID',
+                    'SanPham.TenSanPham',
+                    'HinhAnhSanPham.DuongDanAnh as HinhAnh'
+                )
+                ->get()
+                ->keyBy('BienTheID');
+
+            foreach ($cart as $bienTheID => $soLuong) {
+                $variant = $variants->get($bienTheID);
+
+                if (!$variant) {
+                    continue;
+                }
+
+                $variant->BienTheID = $bienTheID;
+                $variant->SoLuong = (int) $soLuong;
+                $variant->ThanhTien = $variant->SoLuong * $variant->GiaBienThe;
+                $items->push($variant);
+            }
         }
 
-        // Kiểm tra dữ liệu gửi lên
-        $request->validate([
+        return view('user.products.cart', [
+            'items' => $items,
+            'total' => $items->sum('ThanhTien'),
+            'danhMucs' => $danhMucs,
+        ]);
+    }
+
+    public function add(Request $request)
+    {
+        $validated = $request->validate([
             'BienTheID' => 'required|integer',
-            'SoLuong' => 'required|integer|min:1'
+            'SoLuong' => 'required|integer|min:1',
         ]);
 
-        $nguoiDungID = session('NguoiDungID');
-
-        $bienTheID = $request->BienTheID;
-        $soLuong = $request->SoLuong;
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | KIỂM TRA BIẾN THỂ
-        |--------------------------------------------------------------------------
-        */
-
-        $bienThe = BienThe::query()->from('BienThe')
-            ->join(
-                'SanPham',
-                'BienThe.SanPhamID',
-                '=',
-                'SanPham.SanPhamID'
-            )
-            ->where(
-                'BienThe.BienTheID',
-                $bienTheID
-            )
-            ->where(
-                'SanPham.TrangThai',
-                'HoatDong'
-            )
-            ->select(
-                'BienThe.*',
-                'SanPham.TenSanPham'
-            )
+        $variant = BienThe::query()->from('BienThe')
+            ->join('SanPham', 'BienThe.SanPhamID', '=', 'SanPham.SanPhamID')
+            ->where('BienThe.BienTheID', $validated['BienTheID'])
+            ->where('SanPham.TrangThai', 'HoatDong')
+            ->select('BienThe.BienTheID', 'BienThe.SoLuong', 'BienThe.SoLuongTamGiu')
             ->first();
 
-        if (!$bienThe) {
+        if (!$variant) {
             return response()->json([
                 'success' => false,
-                'message' => 'Sản phẩm không tồn tại.'
+                'message' => 'Sản phẩm không tồn tại.',
             ], 404);
         }
 
+        $cart = session('shopping_cart', []);
+        $bienTheID = (int) $variant->BienTheID;
+        $soLuongMoi = (int) ($cart[$bienTheID] ?? 0) + (int) $validated['SoLuong'];
+        $soLuongCoTheBan = (int) $variant->SoLuong - (int) $variant->SoLuongTamGiu;
 
-        /*
-        |--------------------------------------------------------------------------
-        | KIỂM TRA TỒN KHO
-        |--------------------------------------------------------------------------
-        */
-
-        if ($soLuong > $bienThe->SoLuong) {
+        if ($soLuongMoi > $soLuongCoTheBan) {
             return response()->json([
                 'success' => false,
-                'message' => 'Số lượng sản phẩm không đủ trong kho.'
+                'message' => 'Số lượng sản phẩm trong kho không đủ.',
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | TÌM / TẠO GIỎ HÀNG
-        |--------------------------------------------------------------------------
-        */
-
-        $gioHang = GioHang::query()->from('GioHang')
-            ->where(
-                'NguoiDungID',
-                $nguoiDungID
-            )
-            ->first();
-
-        if (!$gioHang) {
-
-            $gioHangID = GioHang::query()->from('GioHang')
-                ->insertGetId([
-                    'NguoiDungID' => $nguoiDungID,
-                    'NgayTao' => now(),
-                    'NgayCapNhat' => now()
-                ]);
-
-        } else {
-
-            $gioHangID = $gioHang->GioHangID;
-
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | KIỂM TRA SẢN PHẨM ĐÃ CÓ TRONG GIỎ CHƯA
-        |--------------------------------------------------------------------------
-        */
-
-        $item = ChiTietGioHang::query()->from('ChiTietGioHang')
-            ->where(
-                'GioHangID',
-                $gioHangID
-            )
-            ->where(
-                'BienTheID',
-                $bienTheID
-            )
-            ->first();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | NẾU ĐÃ CÓ → CỘNG SỐ LƯỢNG
-        |--------------------------------------------------------------------------
-        */
-
-        if ($item) {
-
-            $soLuongMoi =
-                $item->SoLuong + $soLuong;
-
-            if ($soLuongMoi > $bienThe->SoLuong) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Số lượng sản phẩm trong kho không đủ.'
-                ], 422);
-            }
-
-            ChiTietGioHang::query()->from('ChiTietGioHang')
-                ->where(
-                    'ChiTietGioHangID',
-                    $item->ChiTietGioHangID
-                )
-                ->update([
-                    'SoLuong' => $soLuongMoi
-                ]);
-
-        } else {
-
-            /*
-            |--------------------------------------------------------------------------
-            | CHƯA CÓ → THÊM DÒNG MỚI
-            |--------------------------------------------------------------------------
-            */
-
-            ChiTietGioHang::query()->from('ChiTietGioHang')
-                ->insert([
-                    'GioHangID' => $gioHangID,
-                    'BienTheID' => $bienTheID,
-                    'SoLuong' => $soLuong
-                ]);
-        }
-
+        $cart[$bienTheID] = $soLuongMoi;
+        session()->put('shopping_cart', $cart);
 
         return response()->json([
             'success' => true,
             'message' => 'Đã thêm sản phẩm vào giỏ hàng.',
-            'cartCount' => $this->getCartCount($nguoiDungID)
+            'cartCount' => $this->getCartCount(),
         ]);
     }
 
-    private function getCartCount($nguoiDungID)
-    {
-        return (int) ChiTietGioHang::query()->from('ChiTietGioHang')
-            ->join(
-                'GioHang',
-                'ChiTietGioHang.GioHangID',
-                '=',
-                'GioHang.GioHangID'
-            )
-            ->where('GioHang.NguoiDungID', $nguoiDungID)
-            ->sum('ChiTietGioHang.SoLuong');
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | CẬP NHẬT SỐ LƯỢNG
-    |--------------------------------------------------------------------------
-    */
     public function update(Request $request)
     {
-        if (!session()->has('NguoiDungID')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Vui lòng đăng nhập.'
-            ], 401);
-        }
-
-        $request->validate([
-            'ChiTietGioHangID' => 'required|integer',
-            'SoLuong' => 'required|integer|min:1'
+        $validated = $request->validate([
+            'BienTheID' => 'required|integer',
+            'SoLuong' => 'required|integer|min:1',
         ]);
 
-        $nguoiDungID = session('NguoiDungID');
+        $cart = session('shopping_cart', []);
+        $bienTheID = (int) $validated['BienTheID'];
 
-        $item = ChiTietGioHang::query()->from('ChiTietGioHang')
-            ->join(
-                'GioHang',
-                'ChiTietGioHang.GioHangID',
-                '=',
-                'GioHang.GioHangID'
-            )
-            ->join(
-                'BienThe',
-                'ChiTietGioHang.BienTheID',
-                '=',
-                'BienThe.BienTheID'
-            )
-            ->where(
-                'ChiTietGioHang.ChiTietGioHangID',
-                $request->ChiTietGioHangID
-            )
-            ->where(
-                'GioHang.NguoiDungID',
-                $nguoiDungID
-            )
-            ->select(
-                'ChiTietGioHang.*',
-                'BienThe.SoLuong as TonKho'
-            )
-            ->first();
-
-        if (!$item) {
+        if (!array_key_exists($bienTheID, $cart)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Không tìm thấy sản phẩm trong giỏ.'
+                'message' => 'Không tìm thấy sản phẩm trong giỏ.',
             ], 404);
         }
 
-        if ($request->SoLuong > $item->TonKho) {
+        $variant = BienThe::query()->from('BienThe')
+            ->where('BienTheID', $bienTheID)
+            ->select('SoLuong', 'SoLuongTamGiu')
+            ->first();
+
+        if (!$variant) {
             return response()->json([
                 'success' => false,
-                'message' => 'Số lượng vượt quá số lượng trong kho.'
+                'message' => 'Sản phẩm không tồn tại.',
+            ], 404);
+        }
+
+        $soLuongCoTheBan = (int) $variant->SoLuong - (int) $variant->SoLuongTamGiu;
+
+        if ((int) $validated['SoLuong'] > $soLuongCoTheBan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Số lượng vượt quá số lượng trong kho.',
             ], 422);
         }
 
-        ChiTietGioHang::query()->from('ChiTietGioHang')
-            ->where(
-                'ChiTietGioHangID',
-                $request->ChiTietGioHangID
-            )
-            ->update([
-                'SoLuong' => $request->SoLuong
-            ]);
+        $cart[$bienTheID] = (int) $validated['SoLuong'];
+        session()->put('shopping_cart', $cart);
 
         return response()->json([
             'success' => true,
             'message' => 'Đã cập nhật số lượng.',
-            'cartCount' => $this->getCartCount($nguoiDungID)
+            'cartCount' => $this->getCartCount(),
         ]);
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | XÓA SẢN PHẨM KHỎI GIỎ
-    |--------------------------------------------------------------------------
-    */
     public function remove(Request $request)
     {
-        if (!session()->has('NguoiDungID')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Vui lòng đăng nhập.'
-            ], 401);
-        }
-
-        $request->validate([
-            'ChiTietGioHangID' => 'required|integer'
+        $validated = $request->validate([
+            'BienTheID' => 'required|integer',
         ]);
 
-        $nguoiDungID = session('NguoiDungID');
+        $cart = session('shopping_cart', []);
+        $bienTheID = (int) $validated['BienTheID'];
 
-        $item = ChiTietGioHang::query()->from('ChiTietGioHang')
-            ->join(
-                'GioHang',
-                'ChiTietGioHang.GioHangID',
-                '=',
-                'GioHang.GioHangID'
-            )
-            ->where(
-                'ChiTietGioHang.ChiTietGioHangID',
-                $request->ChiTietGioHangID
-            )
-            ->where(
-                'GioHang.NguoiDungID',
-                $nguoiDungID
-            )
-            ->first();
-
-        if (!$item) {
+        if (!array_key_exists($bienTheID, $cart)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Không tìm thấy sản phẩm trong giỏ.'
+                'message' => 'Không tìm thấy sản phẩm trong giỏ.',
             ], 404);
         }
 
-        ChiTietGioHang::query()->from('ChiTietGioHang')
-            ->where(
-                'ChiTietGioHangID',
-                $request->ChiTietGioHangID
-            )
-            ->delete();
+        unset($cart[$bienTheID]);
+        session()->put('shopping_cart', $cart);
 
         return response()->json([
             'success' => true,
             'message' => 'Đã xóa sản phẩm khỏi giỏ hàng.',
-            'cartCount' => $this->getCartCount($nguoiDungID)
+            'cartCount' => $this->getCartCount(),
         ]);
+    }
+
+    private function getCartCount(): int
+    {
+        return array_sum(session('shopping_cart', []));
     }
 }
