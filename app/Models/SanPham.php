@@ -19,6 +19,7 @@ class SanPham extends LegacyModel
         'DaBan',
         'TrangThai',
         'NgayTao',
+        'NgayMoBan',
         'NgayCapNhat',
         'NhaCungCapID',
         'DanhMucID',

@@ -86,6 +86,13 @@ class CartController extends Controller
         $soLuongMoi = (int) ($cart[$bienTheID] ?? 0) + (int) $validated['SoLuong'];
         $soLuongCoTheBan = (int) $variant->SoLuong - (int) $variant->SoLuongTamGiu;
 
+        if ($soLuongCoTheBan <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sản phẩm hiện đang hết hàng.',
+            ], 422);
+        }
+
         if ($soLuongMoi > $soLuongCoTheBan) {
             return response()->json([
                 'success' => false,
@@ -133,6 +140,13 @@ class CartController extends Controller
         }
 
         $soLuongCoTheBan = (int) $variant->SoLuong - (int) $variant->SoLuongTamGiu;
+
+        if ($soLuongCoTheBan <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Sản phẩm hiện đang hết hàng.',
+            ], 422);
+        }
 
         if ((int) $validated['SoLuong'] > $soLuongCoTheBan) {
             return response()->json([

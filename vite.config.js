@@ -23,7 +23,9 @@ export default defineConfig({
                 'resources/js/admin/promotion.js',
                 'resources/js/admin/refund.js',
                 'resources/js/admin/order.js',
-                'resources/js/app.js'
+                'resources/js/app.js',
+                'resources/css/admin/product.css',
+                'resources/js/admin/product.js'
             ],
             refresh: true,
         }),

@@ -130,6 +130,15 @@
             >
                 Mua ngay
             </button>
+            <div
+                id="productOutOfStockNotice"
+                class="product-out-of-stock-notice"
+                role="status"
+                aria-live="polite"
+                hidden
+            >
+                TẠM HẾT HÀNG
+            </div>
         </div>
 
         <div class="product-detail-description">

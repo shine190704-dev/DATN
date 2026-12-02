@@ -90,4 +90,21 @@ class SessionCartTest extends TestCase
             ->assertRedirect(route('login'))
             ->assertSessionHas('url.intended', route('checkout.index'));
     }
+
+    public function test_guest_cannot_add_variant_when_all_stock_is_reserved(): void
+    {
+        DB::table('BienThe')
+            ->where('BienTheID', 1)
+            ->update(['SoLuongTamGiu' => 5]);
+
+        $this->postJson(route('cart.add'), [
+            'BienTheID' => 1,
+            'SoLuong' => 1,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Sản phẩm hiện đang hết hàng.');
+
+        $this->assertSame([], session('shopping_cart', []));
+    }
 }

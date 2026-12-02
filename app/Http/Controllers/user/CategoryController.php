@@ -57,10 +57,11 @@ public function newProducts()
 
         // Chỉ lấy sản phẩm được tạo trong 30 ngày gần nhất
         ->where(
-            'SanPham.NgayTao',
-            '>',
+            'SanPham.NgayMoBan',
+            '>=',
             now()->subDays(30)
         )
+        ->where('SanPham.NgayMoBan', '<=', now())
 
         ->select('SanPham.*')
 
@@ -77,7 +78,7 @@ public function newProducts()
 
         ;
 
-    $products = $this->applySort($query)->get();
+    $products = $this->applySort($query, 'SanPham.NgayMoBan')->get();
     $favoriteProductIds = $this->getFavoriteProductIds();
 
     return view(
@@ -191,43 +192,43 @@ private function getFavoriteProductIds()
 
 
 
-    private function applySort($query)
+    private function applySort($query, string $newestColumn = 'SanPham.NgayTao')
 {
     $sort = request('sort', 'newest');
 
     switch ($sort) {
 
     case 'newest':
-        $query->orderByDesc('SanPham.NgayTao')
+        $query->orderByDesc($newestColumn)
               ->orderByDesc('SanPham.SanPhamID');
         break;
 
     case 'az':
         $query->orderBy('SanPham.TenSanPham', 'asc')
-              ->orderByDesc('SanPham.NgayTao')
+              ->orderByDesc($newestColumn)
               ->orderByDesc('SanPham.SanPhamID');
         break;
 
     case 'za':
         $query->orderBy('SanPham.TenSanPham', 'desc')
-              ->orderByDesc('SanPham.NgayTao')
+              ->orderByDesc($newestColumn)
               ->orderByDesc('SanPham.SanPhamID');
         break;
 
     case 'price_asc':
         $query->orderBy('SanPham.Gia', 'asc')
-              ->orderByDesc('SanPham.NgayTao')
+              ->orderByDesc($newestColumn)
               ->orderByDesc('SanPham.SanPhamID');
         break;
 
     case 'price_desc':
         $query->orderBy('SanPham.Gia', 'desc')
-              ->orderByDesc('SanPham.NgayTao')
+              ->orderByDesc($newestColumn)
               ->orderByDesc('SanPham.SanPhamID');
         break;
 
     default:
-        $query->orderByDesc('SanPham.NgayTao')
+        $query->orderByDesc($newestColumn)
               ->orderByDesc('SanPham.SanPhamID');
         break;
 }

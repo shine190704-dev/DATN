@@ -52,8 +52,50 @@ document.addEventListener('DOMContentLoaded', function () {
     const quantityElement = document.getElementById('selectedQuantity');
     const decreaseButton = document.querySelector('.quantity-decrease');
     const increaseButton = document.querySelector('.quantity-increase');
+    const outOfStockNotice = document.getElementById('productOutOfStockNotice');
+    const addCartButton = document.querySelector('.product-add-cart');
+    const buyNowButton = document.querySelector('.product-buy-now');
     let selectedQuantity = 1;
-    let selectedStock = Number(variantData[0]?.SoLuong || 0);
+    let selectedStock = 0;
+    let isAddingToCart = false;
+
+    function getAvailableStock(variant) {
+        return Math.max(
+            0,
+            Number(variant?.SoLuong || 0) -
+                Number(variant?.SoLuongTamGiu || 0)
+        );
+    }
+
+    function updateStockControls() {
+        const hasStock = Boolean(selectedVariant) && selectedStock > 0;
+
+        if (quantityElement) {
+            quantityElement.textContent = hasStock ? selectedQuantity : 0;
+        }
+
+        if (outOfStockNotice) {
+            outOfStockNotice.hidden = hasStock;
+        }
+
+        if (decreaseButton) {
+            decreaseButton.disabled = !hasStock || selectedQuantity <= 1;
+        }
+
+        if (increaseButton) {
+            increaseButton.disabled = !hasStock || selectedQuantity >= selectedStock;
+        }
+
+        if (addCartButton) {
+            addCartButton.hidden = !hasStock;
+            addCartButton.disabled = !hasStock || isAddingToCart;
+        }
+
+        if (buyNowButton) {
+            buyNowButton.hidden = !hasStock;
+            buyNowButton.disabled = !hasStock;
+        }
+    }
 
     function updateVariant() {
         const selectedSize = document.querySelector('.variant-size.active')?.dataset.size;
@@ -63,6 +105,10 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         if (!variant) {
+            selectedVariant = null;
+            selectedStock = 0;
+            selectedQuantity = 0;
+            updateStockControls();
             return;
         }
 
@@ -72,11 +118,11 @@ document.addEventListener('DOMContentLoaded', function () {
             priceElement.textContent = Number(variant.GiaBienThe).toLocaleString('vi-VN') + ' VND';
         }
 
-        if (quantityElement) {
-            selectedStock = Number(variant.SoLuong || 0);
-            selectedQuantity = Math.min(selectedQuantity, Math.max(selectedStock, 1));
-            quantityElement.textContent = selectedQuantity;
-        }
+        selectedStock = getAvailableStock(variant);
+        selectedQuantity = selectedStock > 0
+            ? Math.min(Math.max(selectedQuantity, 1), selectedStock)
+            : 0;
+        updateStockControls();
     }
 
     sizeButtons.forEach(function (button) {
@@ -100,18 +146,21 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     decreaseButton?.addEventListener('click', function () {
+        if (selectedStock <= 0) {
+            return;
+        }
+
         selectedQuantity = Math.max(1, selectedQuantity - 1);
-        quantityElement.textContent = selectedQuantity;
+        updateStockControls();
     });
 
     increaseButton?.addEventListener('click', function () {
         if (selectedQuantity < selectedStock) {
             selectedQuantity += 1;
-            quantityElement.textContent = selectedQuantity;
+            updateStockControls();
         }
     });
 
-    const addCartButton = document.querySelector('.product-add-cart');
     const toast = document.querySelector('.cart-toast');
     let toastTimer;
 
@@ -153,7 +202,18 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        addCartButton.disabled = true;
+        if (selectedStock <= 0) {
+            showCartToast('Sản phẩm hiện đang hết hàng.');
+            return;
+        }
+
+        if (selectedQuantity < 1 || selectedQuantity > selectedStock) {
+            showCartToast('Số lượng sản phẩm không hợp lệ.');
+            return;
+        }
+
+        isAddingToCart = true;
+        updateStockControls();
 
         try {
             const response = await fetch(addCartButton.dataset.cartUrl, {
@@ -182,15 +242,14 @@ document.addEventListener('DOMContentLoaded', function () {
             console.error('Lỗi giỏ hàng:', error);
             showCartToast('Không thể kết nối đến máy chủ.');
         } finally {
-            addCartButton.disabled = false;
+            isAddingToCart = false;
+            updateStockControls();
         }
     });
 
         // =========================================================
     // MUA NGAY
     // =========================================================
-
-    const buyNowButton = document.querySelector('.product-buy-now');
 
     buyNowButton?.addEventListener('click', function () {
 
@@ -204,13 +263,13 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        if (selectedQuantity < 1) {
-            showCartToast('Số lượng sản phẩm không hợp lệ.');
+        if (selectedStock <= 0) {
+            showCartToast('Sản phẩm hiện đang hết hàng.');
             return;
         }
 
-        if (selectedStock < selectedQuantity) {
-            showCartToast('Số lượng sản phẩm trong kho không đủ.');
+        if (selectedQuantity < 1 || selectedQuantity > selectedStock) {
+            showCartToast('Số lượng sản phẩm không hợp lệ.');
             return;
         }
 

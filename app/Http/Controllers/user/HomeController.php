@@ -79,11 +79,16 @@ class HomeController extends Controller
 
         // =========================================
         // DÀNH CHO BẠN
-        // 8 sản phẩm bán ít nhất
+        // 8 sản phẩm đã mở bán ít nhất 30 ngày, bán ít nhất
         // Không trùng với SẢN PHẨM NỔI BẬT
         // =========================================
         $sanPhamDanhChoBan = SanPham::query()->from('SanPham')
             ->where('SanPham.TrangThai', 'HoatDong')
+            ->where(
+                'SanPham.NgayMoBan',
+                '<=',
+                now()->subDays(30)
+            )
 
             // Loại những sản phẩm đã nằm trong Nổi bật
             ->whereNotIn(
@@ -92,9 +97,12 @@ class HomeController extends Controller
             )
 
             // DaBan thấp nhất → bán ít nhất
-            ->orderBy('SanPham.DaBan', 'asc')
+            ->orderByRaw('COALESCE(SanPham.DaBan, 0) ASC')
 
-            // Nếu cùng DaBan → ưu tiên ID nhỏ hơn
+            // Nếu cùng DaBan → ưu tiên sản phẩm mở bán sớm hơn
+            ->orderBy('SanPham.NgayMoBan', 'asc')
+
+            // Nếu cùng ngày mở bán → giữ thứ tự ổn định
             ->orderBy('SanPham.SanPhamID', 'asc')
 
             ->limit(8)

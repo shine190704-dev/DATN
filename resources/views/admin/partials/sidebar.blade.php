@@ -100,9 +100,10 @@
                     </div>
 
 
+            
                     <a
-                        href="#"
-                        class="admin-menu-item"
+                        href="{{ route('admin.product.index') }}"
+                        class="admin-menu-item {{ request()->routeIs('admin.product.*') ? 'active' : '' }}"
                     >
 
                         <span class="admin-menu-icon">
