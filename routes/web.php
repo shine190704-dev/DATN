@@ -24,3 +24,4 @@ require __DIR__.'/admin/order.php';
 require __DIR__.'/admin/product.php';
 require __DIR__ . '/admin/inventory.php';
 require __DIR__.'/admin/supplier.php';
+require __DIR__.'/admin/system-log.php';

@@ -7,7 +7,6 @@ use App\Models\ChiTietDonHang;
 use App\Models\DonHang;
 use App\Models\LichSuDonHang;
 use App\Models\NguoiDung;
-use App\Models\NhatKyHeThong;
 use App\Models\SanPham;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -270,14 +269,56 @@ class OrderStatusService
                 'NguoiThayDoiID' => $nguoiDungID,
             ]);
 
-            NhatKyHeThong::query()->insert([
-                'PhanHe' => 'DonHang',
-                'HanhDong' => $targetStatus,
-                'DoiTuong' => 'DonHangID: '.$donHangID,
-                'MoTa' => $note ?? 'Thay đổi trạng thái đơn hàng',
-                'NgayTao' => now(),
-                'NguoiThaoTacID' => $nguoiDungID,
-            ]);
+            // Ghi nhật ký hệ thống cho Admin và Nhân viên
+        if (in_array($role, ['Admin', 'NhanVien'], true)) {
+
+            $maDonHang = $order->MaDonHang ?: '#' . $donHangID;
+
+         // Tự động tạo nội dung nhật ký
+            $moTa = match ($targetStatus) {
+
+             'DaXacNhan' =>
+                  'Xác nhận đơn hàng ' . $maDonHang,
+
+                'DangGiao' =>
+                 'Chuyển đơn hàng ' . $maDonHang . ' sang đang giao',
+
+             'DaGiao' =>
+                 'Xác nhận đã giao đơn hàng ' . $maDonHang,
+
+             'DaHuy' =>
+                 'Hủy đơn hàng ' . $maDonHang,
+
+             default =>
+                 'Cập nhật trạng thái đơn hàng ' . $maDonHang,
+            };
+
+         // Bổ sung lý do hủy nếu có
+         $ghiChu = trim($note ?? '');
+
+            if (
+             $targetStatus === 'DaHuy'
+             && $ghiChu !== ''
+             && !in_array(
+                 mb_strtolower($ghiChu, 'UTF-8'),
+                 ['không có', 'khong co'],
+                 true
+             )
+         ) {
+             $moTa .= '. Lý do: ' . $ghiChu;
+            }
+
+            // Gọi Service ghi nhật ký dùng chung
+         SystemLogService::ghiNhatKy(
+             'DonHang',
+             $targetStatus,
+                $maDonHang,
+             $moTa,
+             $nguoiDungID
+            );
+        }
+
+        return true;
 
             return true;
         });

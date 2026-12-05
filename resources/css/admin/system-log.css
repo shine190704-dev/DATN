@@ -1,0 +1,518 @@
+/* =========================================
+   1. GIAO DIỆN LỊCH SỬ HỆ THỐNG
+========================================= */
+
+.system-log-page {
+    width: 100%;
+    min-width: 0;
+    font-family: 'Merriweather', Georgia, serif;
+    color: #3A4A44;
+    padding: 20px 14px 35px;
+    box-sizing: border-box;
+}
+
+.system-log-page * {
+    box-sizing: border-box;
+}
+
+.system-log-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #59A78E;
+    margin: 0 6px 20px;
+}
+
+.system-log-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.system-log-title a:hover {
+    text-decoration: none;
+}
+
+
+/* =========================================
+   2. THANH TÌM KIẾM VÀ BỘ LỌC
+========================================= */
+
+.system-log-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 5px 12px;
+}
+
+
+/* Thanh tìm kiếm */
+
+.system-log-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 180px;
+    height: 31px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+}
+
+.system-log-search input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0 40px 0 10px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
+    outline: none;
+    background: #FFFFFF;
+    font-family: inherit;
+    font-size: 13px;
+    color: #3A4A44;
+}
+
+.system-log-search input::placeholder {
+    color: #9AB5AB;
+}
+
+.system-log-search input:focus {
+    box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.2);
+}
+
+
+/* Nút tìm kiếm */
+
+.system-log-search button {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: #FFBF24;
+    cursor: pointer;
+}
+
+.system-log-search button svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+
+/* Bộ lọc */
+
+.system-log-filter {
+    flex-shrink: 0;
+}
+
+.system-log-filter select {
+    height: 36px;
+    min-width: 150px;
+    max-width: 210px;
+    padding: 0 32px 0 14px;
+    border: 1px solid #FFD45A;
+    border-radius: 999px;
+    outline: none;
+    background-color: #FFFFFF;
+    color: #3A4A44;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+
+    appearance: none;
+    -webkit-appearance: none;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2359A78E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+.system-log-filter select:hover {
+    border-color: #FFD45A;
+    background-color: #FFFFFF;
+}
+
+.system-log-filter select:focus-visible {
+    outline: none;
+}
+
+.system-log-filter select option {
+    background: #FFFFFF;
+    color: #3A4A44;
+}
+
+
+/* =========================================
+   3. KHOẢNG THỜI GIAN TÙY CHỌN
+========================================= */
+
+.system-log-custom-date {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 5px 15px;
+}
+
+.system-log-custom-date[hidden] {
+    display: none !important;
+}
+
+.system-log-date-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.system-log-date-field label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #3F8A72;
+}
+
+.system-log-date-field input {
+    height: 36px;
+    min-width: 150px;
+    padding: 0 12px;
+    border: 1px solid #FFD45A;
+    border-radius: 8px;
+    outline: none;
+    background: #FFFFFF;
+    color: #3A4A44;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.system-log-date-field input:focus {
+    border-color: #59A78E;
+    box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.15);
+}
+
+.system-log-date-field input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.65;
+}
+
+
+/* Nút áp dụng */
+
+.system-log-apply-btn {
+    height: 36px;
+    padding: 0 18px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
+    background-color: #59A78E;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.system-log-apply-btn:hover {
+    background-color: #478F78;
+    border-color: #478F78;
+}
+
+
+/* =========================================
+   4. BẢNG LỊCH SỬ HỆ THỐNG
+========================================= */
+
+.system-log-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #8BD4B7;
+    border-radius: 10px;
+    background: #FFFFFF;
+}
+
+.system-log-table {
+    width: 100%;
+    min-width: 840px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    text-align: center;
+    font-size: 13px;
+}
+
+
+/* Tiêu đề các cột */
+
+.system-log-table thead th {
+    padding: 12px 8px;
+    background: #E4F2EC;
+    font-size: 14px;
+    font-weight: 700;
+    color: #008B85;
+    white-space: nowrap;
+    border-bottom: 1px solid #8BD4B7;
+}
+
+
+/* Dữ liệu từng dòng */
+
+.system-log-table tbody td {
+    padding: 11px 8px;
+    color: #3F8A72;
+    border-bottom: 1px solid #8BD4B7;
+    vertical-align: middle;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.system-log-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.system-log-table tbody tr:hover {
+    background: #FBFEFC;
+}
+
+
+/* =========================================
+   5. ĐỘ RỘNG CÁC CỘT
+========================================= */
+
+/* Thời gian */
+
+.system-log-table th:nth-child(1) {
+    width: 16%;
+}
+
+.system-log-table th:nth-child(2) {
+    width: 14%;
+}
+
+.system-log-table th:nth-child(3) {
+    width: 13%;
+}
+
+.system-log-table th:nth-child(4) {
+    width: 13%;
+}
+
+.system-log-table th:nth-child(5) {
+    width: 12%;
+}
+
+
+/* =========================================
+   6. ĐỊNH DẠNG DỮ LIỆU
+========================================= */
+
+/* Thời gian */
+
+.system-log-time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Nội dung nhật ký */
+
+.system-log-table th:last-child,
+.system-log-table td.system-log-description {
+    text-align: left;
+    padding-left: calc(8px + 1cm);
+}
+
+.system-log-table td.system-log-description {
+    white-space: pre-line;
+}
+
+/* =========================================
+   7. MÀU SẮC HÀNH ĐỘNG
+========================================= */
+
+.system-log-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 88px;
+    max-width: 100%;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: inherit;
+}
+
+
+/* Thêm, xác nhận, duyệt, mở khóa */
+
+.system-log-action.action-success {
+    background: #DCF5D5;
+    color: #548338;
+}
+
+
+/* Sửa, cập nhật */
+
+.system-log-action.action-warning {
+    background: #FFF0BE;
+    color: #A78024;
+}
+
+
+/* Xóa, hủy, khóa, từ chối */
+
+.system-log-action.action-danger {
+    background: #FAD7DE;
+    color: #AC566B;
+}
+
+
+/* Đăng nhập và các hành động khác */
+
+.system-log-action.action-default {
+    background: #DBEDF8;
+    color: #3F8A72;
+}
+
+
+/* =========================================
+   8. KHÔNG CÓ DỮ LIỆU
+========================================= */
+
+.system-log-table .system-log-empty {
+    text-align: center;
+    padding: 30px 12px;
+    color: #8AA79C;
+    font-size: 14px;
+    font-style: italic;
+}
+
+
+/* =========================================
+   9. THÔNG BÁO LỖI
+========================================= */
+
+.system-log-error {
+    margin: 0 5px 12px;
+    padding: 10px 14px;
+    border: 1px solid #E6B0BC;
+    border-radius: 8px;
+    background-color: #FFF0F3;
+    color: #AC566B;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.system-log-error p {
+    margin: 3px 0;
+}
+
+
+/* =========================================
+   10. PHÂN TRANG
+========================================= */
+
+.system-log-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 18px;
+}
+
+.system-log-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 5px 10px;
+    border: 1px solid #BFDCD0;
+    border-radius: 8px;
+    color: #3F8A72;
+    background-color: #FFFFFF;
+    text-decoration: none;
+    font-family: inherit;
+    font-size: 12px;
+    transition: all 0.2s;
+}
+
+.system-log-page-btn:hover {
+    background-color: #E4F2EC;
+}
+
+.system-log-page-btn.active {
+    background-color: #59A78E;
+    border-color: #59A78E;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.system-log-page-btn.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+
+/* =========================================
+   11. THANH CUỘN NGANG
+========================================= */
+
+.system-log-table-wrapper::-webkit-scrollbar {
+    height: 6px;
+}
+
+.system-log-table-wrapper::-webkit-scrollbar-track {
+    background-color: #F2F7F4;
+    border-radius: 10px;
+}
+
+.system-log-table-wrapper::-webkit-scrollbar-thumb {
+    background-color: #B8D8CA;
+    border-radius: 10px;
+}
+
+@media (max-width: 760px) {
+    .system-log-page {
+        padding: 20px 10px 30px;
+    }
+
+    .system-log-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .system-log-search {
+        flex-basis: 100%;
+    }
+
+    .system-log-filter {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .system-log-filter select {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .system-log-custom-date {
+        justify-content: flex-start;
+    }
+}
+

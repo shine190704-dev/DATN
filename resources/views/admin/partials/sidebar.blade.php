@@ -327,20 +327,27 @@
                     </a>
 
 
-                    <a
-                        href="#"
-                        class="admin-menu-item"
-                    >
+                   @if(session('AdminVaiTro') === 'Admin')
+
+                        <a
+                           href="{{ route('admin.system-log.index') }}"
+                          class="admin-menu-item {{ request()->routeIs('admin.system-log.*') ? 'active' : '' }}"
+                        >
 
                         <span class="admin-menu-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                 <circle cx="12" cy="12" r="9"/>
+                                   <path d="M12 7v5l3 2"/>
+                             </svg>
                         </span>
 
                         <span>
-                            Lịch sử hệ thống
+                                Lịch sử hệ thống
                         </span>
 
-                    </a>
+                     </a>
+
+                    @endif
 
                 </div>
 

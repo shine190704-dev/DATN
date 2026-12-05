@@ -6,12 +6,18 @@ export default defineConfig({
     plugins: [
         laravel({
             input: [
+
+                // CSS chung
                 'resources/css/app.css',
+
+                // CSS khách hàng
                 'resources/css/user/home.css',
                 'resources/css/user/profile.css',
                 'resources/css/user/address.css',
                 'resources/css/user/my-promotions.css',
                 'resources/css/user/product-detail.css',
+
+                // CSS quản trị
                 'resources/css/admin/auth.css',
                 'resources/css/admin/dashboard.css',
                 'resources/css/admin/overview.css',
@@ -19,18 +25,31 @@ export default defineConfig({
                 'resources/css/admin/promotion.css',
                 'resources/css/admin/refund.css',
                 'resources/css/admin/orders.css',
+                'resources/css/admin/product.css',
+                'resources/css/admin/inventory.css',
+                'resources/css/admin/supplier.css',
+                'resources/css/admin/system-log.css',
+
+                // JavaScript chung
+                'resources/js/app.js',
+
+                // JavaScript quản trị
                 'resources/js/admin/category.js',
                 'resources/js/admin/promotion.js',
                 'resources/js/admin/refund.js',
                 'resources/js/admin/order.js',
-                'resources/js/app.js',
-                'resources/css/admin/product.css',
-                'resources/js/admin/product.js'
+                'resources/js/admin/product.js',
+                'resources/js/admin/supplier.js',
+                'resources/js/admin/system-log.js',
+
             ],
+
             refresh: true,
         }),
+
         tailwindcss(),
     ],
+
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

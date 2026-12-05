@@ -162,7 +162,7 @@
     background: #fff;
     color: #59a78e;
     text-align: center;
-    font-size: 16px;
+    font-size: 14px;
 }
 
 
@@ -175,6 +175,7 @@
 .category-table th {
     height: 39px;
     color: #00877f;
+    font-size: 14px;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -292,6 +293,11 @@
     color: #ffdf59;
     font-size: 16px;
     font-weight: 700;
+}
+
+.category-modal #categoryModalTitle,
+.category-modal #brandModalTitle {
+    font-size: 14px;
 }
 
 /* Nút đóng popup */
