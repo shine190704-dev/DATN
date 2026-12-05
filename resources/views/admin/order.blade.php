@@ -280,12 +280,6 @@
 
         <div class="order-pagination">
 
-            <span class="order-pagination-info">
-                Hiển thị {{ $orders->firstItem() }}
-                - {{ $orders->lastItem() }}
-                / {{ $orders->total() }} đơn hàng
-            </span>
-
             <div class="order-pagination-links">
 
                 @if ($orders->onFirstPage())

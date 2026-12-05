@@ -165,6 +165,7 @@
                         class="admin-menu-item"
                     >
 
+
                         <span class="admin-menu-icon">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="m3 7.5 9 5 9-5M12 12.5V21"/></svg>
                         </span>
@@ -175,10 +176,9 @@
 
                     </a>
 
-
-                    <a
-                        href="#"
-                        class="admin-menu-item"
+                    <a 
+                        href="{{ route('admin.inventory.index') }}"
+                        class="admin-menu-item {{ request()->routeIs('admin.inventory.*') ? 'active' : '' }}"
                     >
 
                         <span class="admin-menu-icon">

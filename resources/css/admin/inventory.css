@@ -1,0 +1,402 @@
+/* =========================================
+   1. GIAO DIỆN QUẢN LÝ KHO HÀNG
+========================================= */
+
+.inventory-page {
+    width: 100%;
+    min-width: 0;
+    font-family: 'Merriweather', Georgia, serif;
+    color: #3A4A44;
+    padding: 20px 14px 35px;
+    box-sizing: border-box;
+}
+
+.inventory-page * {
+    box-sizing: border-box;
+}
+
+.inventory-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #59A78E;
+    margin: 0 6px 20px;
+}
+
+.inventory-container {
+    width: 100%;
+}
+
+
+/* =========================================
+   2. THANH TÌM KIẾM VÀ BỘ LỌC
+========================================= */
+
+.inventory-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 5px 12px;
+}
+
+
+/* Thanh tìm kiếm */
+
+.inventory-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 180px;
+    height: 31px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+}
+
+.inventory-search input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0 40px 0 10px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
+    outline: none;
+    background: #FFFFFF;
+    font-family: inherit;
+    font-size: 13px;
+    color: #3A4A44;
+}
+
+.inventory-search input::placeholder {
+    color: #9AB5AB;
+}
+
+.inventory-search input:focus {
+    box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.2);
+}
+
+
+/* Nút tìm kiếm */
+
+.inventory-search-btn {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: #FFBF24;
+    cursor: pointer;
+}
+
+.inventory-search-btn svg {
+    width: 17px;
+    height: 17px;
+}
+
+
+/* Bộ lọc */
+
+.inventory-filter {
+    flex-shrink: 0;
+}
+
+.inventory-filter select {
+    height: 36px;
+    min-width: 150px;
+    padding: 0 32px 0 14px;
+    border: 1px solid #FFD45A;
+    border-radius: 999px;
+    outline: none;
+    background-color: #FFFFFF;
+    color: #3A4A44;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+
+    appearance: none;
+    -webkit-appearance: none;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2359A78E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+.inventory-filter select:hover {
+    border-color: #59A78E;
+    background-color: #FFFFFF;
+}
+
+.inventory-filter select:focus-visible {
+    outline: 2px solid #59A78E;
+    outline-offset: 2px;
+}
+
+.inventory-filter select option {
+    background: #FFFFFF;
+    color: #3A4A44;
+}
+
+
+/* =========================================
+   3. BẢNG QUẢN LÝ KHO HÀNG
+========================================= */
+
+.inventory-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #8BD4B7;
+    border-radius: 10px;
+    background: #FFFFFF;
+}
+
+.inventory-table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+    text-align: center;
+    font-size: 13px;
+}
+
+
+/* Tiêu đề các cột */
+
+.inventory-table thead th {
+    padding: 12px 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #008B85;
+    white-space: nowrap;
+    border-bottom: 1px solid #8BD4B7;
+}
+
+
+/* Dữ liệu từng dòng */
+
+.inventory-table tbody td {
+    padding: 11px 8px;
+    color: #3F8A72;
+    border-bottom: 1px solid #8BD4B7;
+    vertical-align: middle;
+    line-height: 1.6;
+}
+
+.inventory-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.inventory-table tbody tr:hover {
+    background: #FBFEFC;
+}
+
+
+/* =========================================
+   4. ĐỊNH DẠNG CÁC CỘT
+========================================= */
+
+/* Mã hàng hóa */
+
+.inventory-sku {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+
+/* Tên sản phẩm */
+
+.inventory-product-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: #3F8A72;
+    margin-bottom: 4px;
+    min-width: 130px;
+}
+
+
+/* Kích thước và màu sắc */
+
+.inventory-variant {
+    font-size: 12px;
+    font-weight: 400;
+    color: #83AA9C;
+}
+
+
+/* Giá bán và giá vốn */
+
+.inventory-price {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* Số lượng tồn kho và đặt hàng */
+
+.inventory-quantity {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.inventory-table th:nth-child(6),
+.inventory-table th:nth-child(7),
+.inventory-table th:nth-child(8),
+.inventory-table th:nth-child(9),
+.inventory-table td:nth-child(6),
+.inventory-table td:nth-child(7),
+.inventory-table td:nth-child(8),
+.inventory-table td:nth-child(9) {
+    text-align: center;
+}
+
+
+/* =========================================
+   5. TÌNH TRẠNG TỒN KHO
+========================================= */
+
+.inventory-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 88px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+
+/* Còn hàng */
+
+.status-in-stock {
+    background-color: #DCEFC4;
+    color: #548338;
+}
+
+
+/* Sắp hết hàng: từ 1 đến 5 sản phẩm */
+
+.status-low-stock {
+    background-color: #FFF0B9;
+    color: #A78024;
+}
+
+
+/* Hết hàng: 0 sản phẩm */
+
+.status-out-stock {
+    background-color: #FAD5DC;
+    color: #AC566B;
+}
+
+
+/* =========================================
+   6. KHÔNG CÓ DỮ LIỆU
+========================================= */
+
+.inventory-table .inventory-empty {
+    text-align: center;
+    padding: 30px 12px;
+    color: #8AA79C;
+    font-size: 14px;
+    font-style: italic;
+}
+
+
+/* =========================================
+   7. PHÂN TRANG
+========================================= */
+
+.inventory-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 18px;
+}
+
+.inventory-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 5px 10px;
+    border: 1px solid #BFDCD0;
+    border-radius: 8px;
+    color: #3F8A72;
+    background-color: #FFFFFF;
+    text-decoration: none;
+    font-family: inherit;
+    font-size: 12px;
+    transition: all 0.2s;
+}
+
+.inventory-page-btn:hover {
+    background-color: #E4F2EC;
+}
+
+.inventory-page-btn.active {
+    background-color: #59A78E;
+    border-color: #59A78E;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.inventory-page-btn.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+
+/* =========================================
+   8. THANH CUỘN NGANG
+========================================= */
+
+.inventory-table-wrapper::-webkit-scrollbar {
+    height: 6px;
+}
+
+.inventory-table-wrapper::-webkit-scrollbar-track {
+    background-color: #F2F7F4;
+    border-radius: 10px;
+}
+
+.inventory-table-wrapper::-webkit-scrollbar-thumb {
+    background-color: #B8D8CA;
+    border-radius: 10px;
+}
+
+@media (max-width: 760px) {
+    .inventory-page {
+        padding: 20px 10px 30px;
+    }
+
+    .inventory-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .inventory-search {
+        flex-basis: 100%;
+    }
+
+    .inventory-filter {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .inventory-filter select {
+        width: 100%;
+        min-width: 0;
+    }
+}

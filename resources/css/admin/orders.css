@@ -352,14 +352,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: center;
+    gap: 6px;
     margin-top: 18px;
     font-size: 12px;
-}
-
-.order-pagination-info {
-    color: var(--order-green-dark);
 }
 
 .order-pagination-links {
@@ -380,6 +376,9 @@
     background: #fff;
     color: var(--order-green-dark);
     text-decoration: none;
+    font-family: inherit;
+    font-size: 12px;
+    transition: all 0.2s;
 }
 
 .order-page-link:hover {

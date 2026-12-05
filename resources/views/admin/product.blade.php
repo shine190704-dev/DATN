@@ -401,18 +401,9 @@
         PHÂN TRANG
     ========================================= --}}
 
-    <div class="product-pagination">
+    @if($products->hasPages())
 
-        <span class="product-pagination-info">
-
-            Hiển thị {{ $products->firstItem() ?? 0 }}
-            - {{ $products->lastItem() ?? 0 }}
-            trên {{ $products->total() }} sản phẩm
-
-        </span>
-
-        @if($products->hasPages())
-
+        <div class="product-pagination">
             <div class="product-pagination-links">
 
                 @if($products->onFirstPage())
@@ -455,9 +446,9 @@
 
             </div>
 
-        @endif
+        </div>
 
-    </div>
+    @endif
 
 </div>
 
