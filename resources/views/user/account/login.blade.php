@@ -13,7 +13,7 @@
             <div class="auth-success">{{ session('success') }}</div>
         @endif
 
-        <form action="{{ route('login.submit') }}" method="POST">
+        <form action="{{ route('login.submit') }}" method="POST" novalidate>
             @csrf
 
             <div class="auth-field">
@@ -28,7 +28,7 @@
                 >
 
                 @error('email')
-                    <div class="auth-error">{{ $message }}</div>
+                    <div class="auth-error" role="alert" aria-live="polite">{{ $message }}</div>
                 @enderror
             </div>
 
@@ -43,7 +43,7 @@
                 >
 
                 @error('password')
-                    <div class="auth-error">{{ $message }}</div>
+                    <div class="auth-error" role="alert" aria-live="polite">{{ $message }}</div>
                 @enderror
             </div>
 

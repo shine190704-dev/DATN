@@ -39,7 +39,7 @@
 
                 {{-- THÔNG BÁO LỖI --}}
                 @if($errors->any())
-                    <div class="admin-error-message">
+                    <div class="admin-error-message" role="alert" aria-live="polite">
                         {{ $errors->first() }}
                     </div>
                 @endif
@@ -58,6 +58,7 @@
                     action="{{ route('admin.login.submit') }}"
                     method="POST"
                     class="admin-login-form"
+                    novalidate
                 >
 
                     @csrf

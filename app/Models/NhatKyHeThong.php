@@ -16,4 +16,18 @@ class NhatKyHeThong extends LegacyModel
         'NgayTao',
         'NguoiThaoTacID',
     ];
+
+    protected $casts = [
+        'NgayTao' => 'datetime',
+    ];
+
+    // Liên kết với người thực hiện thao tác
+    public function nguoiThaoTac()
+    {
+        return $this->belongsTo(
+            NguoiDung::class,
+            'NguoiThaoTacID',
+            'NguoiDungID'
+        );
+    }
 }

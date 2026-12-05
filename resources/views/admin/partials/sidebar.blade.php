@@ -160,6 +160,30 @@
                     </div>
 
 
+
+
+                    <a
+                        href="{{ route('admin.supplier.index') }}"
+                        class="admin-menu-item {{ request()->routeIs('admin.supplier.*') ? 'active' : '' }}"
+                    >
+
+                        <span class="admin-menu-icon">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                             <rect x="3" y="4" width="12" height="13" rx="1"/>
+                             <path d="M15 9h4l3 4v4h-7"/>
+                             <circle cx="7" cy="18" r="2"/>
+                             <circle cx="18" cy="18" r="2"/>
+                            </svg>
+                        </span>
+
+                        <span>
+                          Nhà cung cấp
+                        </span>
+
+                    </a>
+
+
+
                     <a
                         href="#"
                         class="admin-menu-item"
