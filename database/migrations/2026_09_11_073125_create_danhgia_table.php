@@ -15,14 +15,14 @@ return new class extends Migration
             $table->increments('DanhGiaID');
             $table->unsignedTinyInteger('DiemDanhGia');
             $table->text('BinhLuan');
-            $table->string('TrangThai', 30)->nullable()->default('HienThi');
+            $table->string('TrangThai', 30)->default('HienThi');
             $table->dateTime('NgayTao')->useCurrent();
             $table->dateTime('NgayCapNhat')->useCurrentOnUpdate()->nullable()->useCurrent();
             $table->unsignedInteger('NguoiDungID')->index('nguoidungid');
             $table->unsignedInteger('SanPhamID')->index('sanphamid');
-            $table->unsignedInteger('DonHangID');
+            $table->unsignedInteger('DonHangID')->index('danhgia_donhangid_index');
 
-            $table->unique(['DonHangID', 'SanPhamID'], 'uq_danhgia');
+            $table->unique(['NguoiDungID', 'SanPhamID', 'DonHangID'], 'uq_danhgia');
         });
     }
 

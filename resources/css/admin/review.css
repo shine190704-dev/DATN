@@ -1,0 +1,797 @@
+/* =========================================================
+   TRANG QUẢN LÝ ĐÁNH GIÁ
+========================================================= */
+
+.review-page {
+    width: 100%;
+    min-width: 0;
+    padding: 20px 14px 35px;
+    box-sizing: border-box;
+    font-family: 'Merriweather', Georgia, serif;
+    color: #3A4A44;
+}
+
+.review-page *,
+.review-modal * {
+    box-sizing: border-box;
+}
+
+.review-page button,
+.review-page input,
+.review-page select,
+.review-modal button {
+    font-family: inherit;
+}
+
+.review-page [hidden],
+.review-modal [hidden] {
+    display: none !important;
+}
+
+
+/* =========================================================
+   TIÊU ĐỀ
+========================================================= */
+
+.review-title {
+    margin: 0 6px 20px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #59A78E;
+}
+
+.review-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.review-title a:focus-visible {
+    outline: 2px solid #59A78E;
+    outline-offset: 3px;
+}
+
+
+/* =========================================================
+   THANH TÌM KIẾM VÀ BỘ LỌC
+========================================================= */
+
+.review-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 5px 12px;
+}
+
+
+/* =========================================================
+   Ô TÌM KIẾM
+========================================================= */
+
+.review-search {
+    position: relative;
+    flex: 1;
+    min-width: 180px;
+}
+
+.review-search input {
+    width: 100%;
+    height: 31px;
+    padding: 0 40px 0 10px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #3A4A44;
+    font-size: 13px;
+    outline: none;
+    transition: box-shadow 0.2s;
+}
+
+.review-search input::placeholder {
+    color: #9AB5AB;
+}
+
+.review-search input:focus {
+    box-shadow: 0 0 0 2px rgba(89, 167, 142, 0.2);
+}
+
+.review-search-button {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #FFBF24;
+    cursor: pointer;
+}
+
+.review-search-button svg {
+    width: 17px;
+    height: 17px;
+}
+
+.review-search-button:hover {
+    color: #E5A900;
+}
+
+
+/* =========================================================
+   BỘ LỌC
+========================================================= */
+
+.review-filter select {
+    height: 36px;
+    min-width: 150px;
+    padding: 0 32px 0 14px;
+    border: 1px solid #FFD45A;
+    border-radius: 999px;
+    background-color: #FFFFFF;
+    color: #3A4A44;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2359A78E' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    transition: border-color 0.2s;
+}
+
+.review-filter select:hover {
+    border-color: #59A78E;
+}
+
+.review-filter select:focus {
+    border-color: #59A78E;
+    box-shadow: 0 0 0 2px rgba(89, 167, 142, 0.15);
+}
+
+
+/* =========================================================
+   KHOẢNG THỜI GIAN TÙY CHỌN
+========================================================= */
+
+.review-custom-date {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 5px 15px;
+    padding: 12px;
+    background: #F5FAF7;
+    border: 1px solid #D5E9E1;
+    border-radius: 8px;
+}
+
+.review-date-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.review-date-field label {
+    color: #3F8A72;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.review-date-field input {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid #BFDCD0;
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: #3A4A44;
+    font-size: 12px;
+    outline: none;
+}
+
+.review-date-field input:focus {
+    border-color: #59A78E;
+}
+
+.review-apply-button {
+    height: 34px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 999px;
+    background: #FFD65A;
+    color: #2F6F5B;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.review-apply-button:hover {
+    background: #F5C744;
+}
+
+
+/* =========================================================
+   THÔNG BÁO
+========================================================= */
+
+.review-alert {
+    margin: 0 5px 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.review-alert-success {
+    background: #E4F2EC;
+    border: 1px solid #BFDCD0;
+    color: #2F6F5B;
+}
+
+.review-alert-error {
+    background: #FCE8EC;
+    border: 1px solid #F2C5CE;
+    color: #AC566B;
+}
+
+
+/* =========================================================
+   KHUNG BẢNG
+========================================================= */
+
+.review-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #8BD4B7;
+    border-radius: 10px;
+    background: #FFFFFF;
+}
+
+
+/* =========================================================
+   BẢNG DANH SÁCH ĐÁNH GIÁ
+========================================================= */
+
+.review-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    text-align: center;
+    font-size: 13px;
+}
+
+.review-table th {
+    padding: 10px 8px;
+    border-bottom: 1px solid #8BD4B7;
+    background: #FFFFFF;
+    color: #008B85;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.review-table td {
+    padding: 9px 8px;
+    border-bottom: 1px solid #D5E9E1;
+    color: #3F8A72;
+    line-height: 1.6;
+    vertical-align: middle;
+}
+
+.review-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.review-table tbody tr:hover {
+    background: #FBFEFC;
+}
+
+
+/* =========================================================
+   ĐỘ RỘNG CÁC CỘT
+========================================================= */
+
+.review-table th:nth-child(1) {
+    width: 12%;
+    white-space: nowrap;
+}
+
+.review-table th:nth-child(2) {
+    width: 15%;
+}
+
+.review-table th:nth-child(3) {
+    width: 12%;
+}
+
+.review-table th:nth-child(4) {
+    width: 11%;
+}
+
+.review-table th:nth-child(5) {
+    width: 20%;
+}
+
+.review-table th:nth-child(6) {
+    width: 12%;
+}
+
+.review-table th:nth-child(7) {
+    width: 10%;
+}
+
+.review-table th:nth-child(8) {
+    width: 8%;
+}
+
+
+/* =========================================================
+   MÃ ĐƠN HÀNG
+========================================================= */
+
+.review-order-code {
+    font-size: 12px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   TÊN SẢN PHẨM
+========================================================= */
+
+.review-product-name {
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   TÊN KHÁCH HÀNG
+========================================================= */
+
+.review-customer-name {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   SỐ SAO ĐÁNH GIÁ
+========================================================= */
+
+.review-rating {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+}
+
+.review-star {
+    color: #DCE4E0;
+    font-size: 17px;
+    line-height: 1;
+}
+
+.review-star.active {
+    color: #FFC83D;
+}
+
+
+/* =========================================================
+   NỘI DUNG BÌNH LUẬN
+========================================================= */
+
+.review-comment-cell {
+    max-width: 220px;
+}
+
+.review-comment-preview {
+    display: -webkit-box;
+    margin-left: 1cm;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    text-align: left;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   NGÀY ĐÁNH GIÁ
+========================================================= */
+
+.review-date {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   TRẠNG THÁI ĐÁNH GIÁ
+========================================================= */
+
+.review-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 70px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #EEF2F0;
+    color: #82968D;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* Hiển thị */
+
+.review-status-visible {
+    background: #DCEFC4;
+    color: #548338;
+}
+
+/* Đã ẩn */
+
+.review-status-hidden {
+    background: #FAD5DC;
+    color: #AC566B;
+}
+
+
+/* =========================================================
+   NÚT XEM CHI TIẾT
+========================================================= */
+
+.review-detail-button {
+    min-height: 29px;
+    padding: 5px 15px;
+    border: none;
+    border-radius: 999px;
+    background: #59A78E;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.review-detail-button:hover {
+    background: #3F8A72;
+}
+
+.review-detail-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   KHÔNG CÓ DỮ LIỆU
+========================================================= */
+
+.review-table td.review-empty {
+    padding: 30px;
+    color: #8AA79C;
+    font-size: 14px;
+    font-style: italic;
+    text-align: center;
+}
+
+
+/* =========================================================
+   PHÂN TRANG
+========================================================= */
+
+.review-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 18px;
+}
+
+.review-page-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 30px;
+    padding: 5px 10px;
+    border: 1px solid #BFDCD0;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #3F8A72;
+    font-size: 12px;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.review-page-button:hover {
+    background: #E4F2EC;
+}
+
+.review-page-button.active {
+    background: #59A78E;
+    border-color: #59A78E;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.review-page-button.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+
+/* =========================================================
+   THANH CUỘN BẢNG
+========================================================= */
+
+.review-table-wrapper::-webkit-scrollbar {
+    height: 6px;
+}
+
+.review-table-wrapper::-webkit-scrollbar-track {
+    background: #F2F7F4;
+}
+
+.review-table-wrapper::-webkit-scrollbar-thumb {
+    background: #B8D8CA;
+    border-radius: 10px;
+}
+
+
+/* =========================================================
+   POPUP CHI TIẾT ĐÁNH GIÁ
+========================================================= */
+
+.review-modal {
+    position: fixed;
+    inset: 0;
+    width: 500px;
+    max-width: calc(100vw - 30px);
+    max-height: calc(100dvh - 40px);
+    margin: auto;
+    padding: 0;
+    border: none;
+    border-radius: 15px;
+    background: #59A78E;
+    color: #3A4A44;
+    font-family: 'Merriweather', Georgia, serif;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.18);
+    overflow-y: auto;
+}
+
+.review-modal::backdrop {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+
+/* =========================================================
+   HEADER POPUP
+========================================================= */
+
+.review-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 20px 20px 15px;
+}
+
+.review-modal-header h2 {
+    margin: 0;
+    color: #FFD65A;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.review-modal-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #FFFFFF;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.review-modal-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+
+/* =========================================================
+   NỘI DUNG POPUP
+========================================================= */
+
+.review-modal-body {
+    padding: 0 20px 20px;
+}
+
+.review-detail-card {
+    padding: 18px;
+    border-radius: 10px;
+    background: #FFFFFF;
+}
+
+
+/* =========================================================
+   THÔNG TIN CHI TIẾT
+========================================================= */
+
+.review-detail-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 9px 0;
+    color: #2F6F5B;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.review-detail-label {
+    flex-shrink: 0;
+    color: #3F8A72;
+    font-weight: 600;
+}
+
+.review-detail-row strong,
+.review-detail-row > span:not(.review-detail-label) {
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.review-detail-row strong {
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   SỐ SAO TRONG POPUP
+========================================================= */
+
+.review-rating-large {
+    gap: 4px;
+}
+
+.review-rating-large .review-star {
+    font-size: 24px;
+}
+
+
+/* =========================================================
+   NỘI DUNG ĐÁNH GIÁ ĐẦY ĐỦ
+========================================================= */
+
+.review-detail-comment {
+    margin-top: 12px;
+    padding-top: 15px;
+    border-top: 1px solid #D5E9E1;
+}
+
+.review-detail-comment label {
+    display: block;
+    margin-bottom: 8px;
+    color: #2F6F5B;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.review-full-comment {
+    min-height: 85px;
+    max-height: 180px;
+    padding: 12px;
+    overflow-y: auto;
+    border: 1px solid #D5E9E1;
+    border-radius: 8px;
+    background: #F5FAF7;
+    color: #3F8A72;
+    font-size: 13px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   THÔNG BÁO LỖI TRONG POPUP
+========================================================= */
+
+.review-modal-error {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #F2C5CE;
+    border-radius: 6px;
+    background: #FCE8EC;
+    color: #AC566B;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   CÁC NÚT THAO TÁC POPUP
+========================================================= */
+
+.review-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.review-modal-cancel,
+.review-modal-status-button {
+    min-height: 36px;
+    padding: 8px 18px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+
+/* Nút đóng */
+
+.review-modal-cancel {
+    border: 1px solid #FFFFFF;
+    background: transparent;
+    color: #FFFFFF;
+}
+
+.review-modal-cancel:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+
+/* Nút ẩn hoặc hiện lại đánh giá */
+
+.review-modal-status-button {
+    border: 1px solid #FFD65A;
+    background: #FFD65A;
+    color: #2F6F5B;
+}
+
+.review-modal-status-button:hover {
+    background: #F5C744;
+    border-color: #F5C744;
+}
+
+.review-modal-status-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+    .review-page {
+        padding: 16px 8px 24px;
+    }
+
+    .review-table {
+        min-width: 680px;
+    }
+}
+

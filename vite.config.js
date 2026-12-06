@@ -29,8 +29,9 @@ export default defineConfig({
                 'resources/css/admin/inventory.css',
                 'resources/css/admin/supplier.css',
                 'resources/css/admin/system-log.css',
+                'resources/css/admin/review.css',
 
-                // JavaScript chung
+                
                 'resources/js/app.js',
 
                 // JavaScript quản trị
@@ -41,6 +42,7 @@ export default defineConfig({
                 'resources/js/admin/product.js',
                 'resources/js/admin/supplier.js',
                 'resources/js/admin/system-log.js',
+                'resources/js/admin/review.js',
 
             ],
 

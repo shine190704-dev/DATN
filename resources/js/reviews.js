@@ -61,13 +61,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const nameEl =
         document.getElementById('reviewProductName');
 
-    const sizeEl =
-        document.getElementById('reviewProductSize');
-
-    const colorEl =
-        document.getElementById('reviewProductColor');
-
-
     // ID sản phẩm
     const productIdEl =
         document.getElementById('reviewProductId');
@@ -78,140 +71,48 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 
-    /* =========================================================
-       MỞ POPUP
-    ========================================================= */
+    function openReviewDialog(button, reset) {
+        const image = button.getAttribute('data-product-image');
+        const productName = button.getAttribute('data-product-name') || '';
+        const productId = button.getAttribute('data-product-id') || '';
+        const orderId = button.getAttribute('data-order-id') || '';
 
-    openButtons.forEach(function (button) {
-
-        button.addEventListener('click', function () {
-
-            const image =
-                button.getAttribute('data-product-image');
-
-            const productName =
-                button.getAttribute('data-product-name') || '';
-
-            const productSize =
-                button.getAttribute('data-product-size') || '-';
-
-            const productColor =
-                button.getAttribute('data-product-color') || '';
-
-            const productId =
-                button.getAttribute('data-product-id') || '';
-
-            const orderId =
-                button.getAttribute('data-order-id') || '';
-
-
-            /* ========================================
-               THÔNG TIN SẢN PHẨM
-            ======================================== */
-
-            if (nameEl) {
-                nameEl.textContent = productName;
-            }
-
-            if (sizeEl) {
-                sizeEl.textContent = productSize;
-            }
-
-            if (colorEl) {
-                colorEl.textContent =
-                    productColor || '-';
-            }
-
-
-            /* ========================================
-               ID GỬI CONTROLLER
-            ======================================== */
-
-            if (productIdEl) {
-                productIdEl.value = productId;
-            }
-
-            if (orderIdEl) {
-                orderIdEl.value = orderId;
-            }
-
-
-            /* ========================================
-               ẢNH SẢN PHẨM
-            ======================================== */
-
-            if (imgEl) {
-
-                if (image) {
-
-                    imgEl.src = image;
-                    imgEl.style.display = '';
-
-                } else {
-
-                    imgEl.removeAttribute('src');
-                    imgEl.style.display = 'none';
-
-                }
-
-            }
-
-
-            /* ========================================
-               RESET FORM
-            ======================================== */
-
-            resetForm();
-
-
-            /* ========================================
-               MỞ POPUP
-            ======================================== */
-
-            if (!dialog.open) {
-                dialog.showModal();
-            }
-
-        });
-
-    });
-
-
-
-    /* =========================================================
-       TỰ ĐỘNG MỞ LẠI POPUP KHI VALIDATE LỖI
-    ========================================================= */
-
-    const validationError =
-        dialog.getAttribute('data-validation-error');
-
-    const oldProductId =
-        dialog.getAttribute('data-old-product-id');
-
-    const oldOrderId =
-        dialog.getAttribute('data-old-order-id');
-
-
-    if (
-        validationError === '1' &&
-        oldProductId &&
-        oldOrderId
-    ) {
-
-        const errorButton = document.querySelector(
-            '[data-review-open][data-product-id="' +
-            oldProductId +
-            '"][data-order-id="' +
-            oldOrderId +
-            '"]'
-        );
-
-
-        if (errorButton) {
-            errorButton.click();
+        if (nameEl) {
+            nameEl.textContent = productName;
         }
 
+        if (productIdEl) {
+            productIdEl.value = productId;
+        }
+
+        if (orderIdEl) {
+            orderIdEl.value = orderId;
+        }
+
+        if (imgEl) {
+            if (image) {
+                imgEl.src = image;
+                imgEl.style.display = '';
+            } else {
+                imgEl.removeAttribute('src');
+                imgEl.style.display = 'none';
+            }
+        }
+
+        if (reset) {
+            resetForm();
+        }
+
+        if (!dialog.open) {
+            dialog.showModal();
+        }
     }
+
+    openButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+            openReviewDialog(button, true);
+        });
+    });
 
 
 
@@ -272,30 +173,6 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('reviewRating');
 
 
-    starButtons.forEach(function (star) {
-
-        star.addEventListener('click', function () {
-
-            const value =
-                parseInt(
-                    star.getAttribute('data-star'),
-                    10
-                );
-
-
-            setStars(value);
-
-
-            if (ratingInput) {
-                ratingInput.value = value;
-            }
-
-        });
-
-    });
-
-
-
     function setStars(value) {
 
         starButtons.forEach(function (star) {
@@ -335,42 +212,71 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('reviewFormError');
 
 
-    function showFormError(message) {
-
+    function showFormError(message, field) {
         if (!formError) {
             return;
         }
 
-        formError.textContent = message;
-        formError.hidden = false;
+        clearFormError(field);
 
+        const errorMessage = document.createElement('div');
+        errorMessage.setAttribute('data-review-error', field);
+        errorMessage.textContent = message;
+        formError.appendChild(errorMessage);
+        formError.hidden = false;
     }
 
 
-    function clearFormError() {
-
+    function clearFormError(field) {
         if (!formError) {
             return;
         }
 
-        formError.textContent = '';
-        formError.hidden = true;
+        Array.from(formError.children).forEach(function (error) {
+            if (!field || error.getAttribute('data-review-error') === field) {
+                error.remove();
+            }
+        });
 
+        formError.hidden = formError.childElementCount === 0;
     }
 
 
     if (reviewForm) {
 
         reviewForm.addEventListener('submit', function (event) {
+            let valid = true;
+            let firstInvalidField = null;
+            const rating = Number(ratingInput ? ratingInput.value : NaN);
 
-            if (comment && !comment.value.trim()) {
-                event.preventDefault();
-                showFormError('Vui lòng nhập bình luận.');
-                comment.focus();
+            if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+                showFormError('Vui lòng chọn từ 1 đến 5 sao.', 'DiemDanhGia');
+                valid = false;
+                firstInvalidField = starButtons[0] || null;
+            } else {
+                clearFormError('DiemDanhGia');
             }
 
-        });
+            const commentValue = comment ? comment.value : '';
+            if (!commentValue.trim()) {
+                showFormError('Vui lòng nhập bình luận.', 'BinhLuan');
+                valid = false;
+                firstInvalidField = firstInvalidField || comment;
+            } else if (commentValue.length > 500) {
+                showFormError('Bình luận tối đa 500 ký tự.', 'BinhLuan');
+                valid = false;
+                firstInvalidField = firstInvalidField || comment;
+            } else {
+                clearFormError('BinhLuan');
+            }
 
+            if (!valid) {
+                event.preventDefault();
+                if (firstInvalidField) {
+                    firstInvalidField.focus();
+                }
+            }
+        });
     }
 
 
@@ -385,13 +291,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 charCount.textContent =
                     comment.value.length;
 
-                if (comment.value.trim()) {
-                    clearFormError();
+                if (comment.value.trim() && comment.value.length <= 500) {
+                    clearFormError('BinhLuan');
                 }
-
             }
         );
-
     }
 
 
@@ -401,28 +305,64 @@ document.addEventListener('DOMContentLoaded', function () {
     ========================================================= */
 
     function resetForm() {
-
-        // Bỏ chọn sao
         setStars(0);
 
-
-        // Xóa số sao
         if (ratingInput) {
             ratingInput.value = '';
         }
 
-
-        // Xóa bình luận
         if (comment) {
             comment.value = '';
         }
 
-
-        // Reset bộ đếm
         if (charCount) {
             charCount.textContent = '0';
         }
 
+        clearFormError();
+    }
+
+    starButtons.forEach(function (star) {
+        star.addEventListener('click', function () {
+            const value = parseInt(star.getAttribute('data-star'), 10);
+
+            setStars(value);
+
+            if (ratingInput) {
+                ratingInput.value = value;
+            }
+
+            clearFormError('DiemDanhGia');
+        });
+    });
+
+    const initialRating = Number(ratingInput ? ratingInput.value : NaN);
+    if (Number.isInteger(initialRating) && initialRating >= 1 && initialRating <= 5) {
+        setStars(initialRating);
+    } else {
+        setStars(0);
+    }
+
+    if (comment && charCount) {
+        charCount.textContent = comment.value.length;
+    }
+
+    const validationError = dialog.getAttribute('data-validation-error');
+    const oldProductId = dialog.getAttribute('data-old-product-id');
+    const oldOrderId = dialog.getAttribute('data-old-order-id');
+
+    if (validationError === '1' && oldProductId && oldOrderId) {
+        const errorButton = document.querySelector(
+            '[data-review-open][data-product-id="' +
+            oldProductId +
+            '"][data-order-id="' +
+            oldOrderId +
+            '"]'
+        );
+
+        if (errorButton) {
+            openReviewDialog(errorButton, false);
+        }
     }
 
 });

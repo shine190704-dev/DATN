@@ -32,10 +32,10 @@ class ReviewController extends Controller
         // SẢN PHẨM CHƯA ĐÁNH GIÁ
         // ========================================
 
-        $pendingReviews = ChiTietDonHang::query()->from('ChiTietDonHang as ct')
+        $pendingReviews = ChiTietDonHang::query()->from('chitietdonhang as ct')
 
             ->join(
-                'DonHang as dh',
+                'donhang as dh',
                 'dh.DonHangID',
                 '=',
                 'ct.DonHangID'
@@ -52,12 +52,21 @@ class ReviewController extends Controller
                 'HoanThanh'
             )
 
+            // Chỉ lấy một dòng đại diện cho mỗi sản phẩm trong đơn hàng
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('chitietdonhang as ct2')
+                    ->whereColumn('ct2.DonHangID', 'ct.DonHangID')
+                    ->whereColumn('ct2.SanPhamID', 'ct.SanPhamID')
+                    ->whereColumn('ct2.ChiTietDonHangID', '<', 'ct.ChiTietDonHangID');
+            })
+
             // Chưa có đánh giá
             ->whereNotExists(function ($query) {
 
                 $query->select(DB::raw(1))
 
-                    ->from('DanhGia as dg')
+                    ->from('danhgia as dg')
 
                     ->whereColumn(
                         'dg.DonHangID',
@@ -81,9 +90,7 @@ class ReviewController extends Controller
                 'ct.DonHangID',
                 'ct.SanPhamID',
                 'ct.TenSanPham',
-                'ct.MauSac',
                 'ct.HinhAnh',
-                'ct.KichThuoc',
 
                 'dh.MaDonHang',
                 'dh.NgayCapNhat as NgayNhan'
@@ -100,39 +107,40 @@ class ReviewController extends Controller
         // SẢN PHẨM ĐÃ ĐÁNH GIÁ
         // ========================================
 
-        $reviewedReviews = DanhGia::query()->from('DanhGia as dg')
+        $firstOrderItems = ChiTietDonHang::query()
+            ->selectRaw('MIN(ChiTietDonHangID) as ChiTietDonHangID, DonHangID, SanPhamID')
+            ->groupBy('DonHangID', 'SanPhamID');
+
+        $reviewedReviews = DanhGia::query()->from('danhgia as dg')
 
             ->join(
-                'DonHang as dh',
+                'donhang as dh',
                 'dh.DonHangID',
                 '=',
                 'dg.DonHangID'
             )
 
             ->join(
-                'SanPham as sp',
+                'sanpham as sp',
                 'sp.SanPhamID',
                 '=',
                 'dg.SanPhamID'
             )
 
-            ->leftJoin(
-                'ChiTietDonHang as ct',
+            ->leftJoinSub(
+                $firstOrderItems,
+                'first_ct',
                 function ($join) {
-
-                    $join->on(
-                        'ct.DonHangID',
-                        '=',
-                        'dg.DonHangID'
-                    );
-
-                    $join->on(
-                        'ct.SanPhamID',
-                        '=',
-                        'dg.SanPhamID'
-                    );
-
+                    $join->on('first_ct.DonHangID', '=', 'dg.DonHangID')
+                        ->on('first_ct.SanPhamID', '=', 'dg.SanPhamID');
                 }
+            )
+
+            ->leftJoin(
+                'chitietdonhang as ct',
+                'ct.ChiTietDonHangID',
+                '=',
+                'first_ct.ChiTietDonHangID'
             )
 
             ->where(
@@ -161,11 +169,7 @@ class ReviewController extends Controller
 
                 'sp.TenSanPham',
 
-                'ct.MauSac',
-
                 'ct.HinhAnh',
-
-                'ct.KichThuoc'
             )
 
             ->orderByDesc(
@@ -190,7 +194,7 @@ class ReviewController extends Controller
         // USER
         // ========================================
 
-        $user = NguoiDung::query()->from('NguoiDung')
+        $user = NguoiDung::query()->from('nguoidung')
             ->where(
                 'NguoiDungID',
                 $userId
@@ -318,122 +322,57 @@ class ReviewController extends Controller
         // CỦA NGƯỜI DÙNG HAY KHÔNG
         // ========================================
 
-        $item = ChiTietDonHang::query()->from('ChiTietDonHang as ct')
+        $error = DB::transaction(function () use ($data, $userId) {
+            $order = DB::table('donhang')
+                ->where('DonHangID', $data['DonHangID'])
+                ->where('NguoiDungID', $userId)
+                ->where('TrangThai', 'HoanThanh')
+                ->lockForUpdate()
+                ->first();
 
-            ->join(
-                'DonHang as dh',
-                'dh.DonHangID',
-                '=',
-                'ct.DonHangID'
-            )
+            if (!$order) {
+                return 'Sản phẩm không thuộc đơn hàng của bạn hoặc đơn hàng chưa hoàn thành.';
+            }
 
-            ->where(
-                'ct.DonHangID',
-                $data['DonHangID']
-            )
+            $item = DB::table('chitietdonhang')
+                ->where('DonHangID', $order->DonHangID)
+                ->where('SanPhamID', $data['SanPhamID'])
+                ->orderBy('ChiTietDonHangID')
+                ->first(['SanPhamID', 'DonHangID']);
 
-            ->where(
-                'ct.SanPhamID',
-                $data['SanPhamID']
-            )
+            if (!$item) {
+                return 'Sản phẩm không thuộc đơn hàng của bạn hoặc đơn hàng chưa hoàn thành.';
+            }
 
-            ->where(
-                'dh.NguoiDungID',
-                $userId
-            )
+            $alreadyReviewed = DB::table('danhgia')
+                ->where('NguoiDungID', $userId)
+                ->where('SanPhamID', $item->SanPhamID)
+                ->where('DonHangID', $item->DonHangID)
+                ->exists();
 
-            ->where(
-                'dh.TrangThai',
-                'HoanThanh'
-            )
+            if ($alreadyReviewed) {
+                return 'Bạn đã đánh giá sản phẩm này rồi.';
+            }
 
-            ->select(
-                'ct.SanPhamID',
-                'ct.DonHangID'
-            )
+            DB::table('danhgia')->insert([
+                'DiemDanhGia' => (int) $data['DiemDanhGia'],
+                'BinhLuan' => $data['BinhLuan'],
+                'TrangThai' => 'HienThi',
+                'NgayTao' => now(),
+                'NgayCapNhat' => now(),
+                'NguoiDungID' => $userId,
+                'SanPhamID' => $item->SanPhamID,
+                'DonHangID' => $item->DonHangID,
+            ]);
 
-            ->first();
+            return null;
+        });
 
-
-        if (!$item) {
-
+        if ($error !== null) {
             return back()
                 ->withInput()
-                ->withErrors([
-                    'DiemDanhGia' =>
-                        'Sản phẩm không thuộc đơn hàng của bạn hoặc đơn hàng chưa hoàn thành.',
-                ]);
-
+                ->withErrors(['DiemDanhGia' => $error]);
         }
-
-
-        // ========================================
-        // KIỂM TRA ĐÃ ĐÁNH GIÁ CHƯA
-        // ========================================
-
-        $alreadyReviewed = DanhGia::query()->from('DanhGia')
-
-            ->where(
-                'NguoiDungID',
-                $userId
-            )
-
-            ->where(
-                'SanPhamID',
-                $item->SanPhamID
-            )
-
-            ->where(
-                'DonHangID',
-                $item->DonHangID
-            )
-
-            ->exists();
-
-
-        if ($alreadyReviewed) {
-
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'DiemDanhGia' =>
-                        'Bạn đã đánh giá sản phẩm này rồi.',
-                ]);
-
-        }
-
-
-        // ========================================
-        // LƯU ĐÁNH GIÁ
-        // ========================================
-
-        DanhGia::query()->from('DanhGia')->insert([
-
-            'DiemDanhGia' =>
-                (int) $data['DiemDanhGia'],
-
-            'BinhLuan' =>
-                $data['BinhLuan'] ?? null,
-
-            'TrangThai' =>
-                'HienThi',
-
-            'NgayTao' =>
-                now(),
-
-            'NgayCapNhat' =>
-                now(),
-
-            'NguoiDungID' =>
-                $userId,
-
-            'SanPhamID' =>
-                $item->SanPhamID,
-
-            'DonHangID' =>
-                $item->DonHangID,
-
-        ]);
 
 
         // ========================================

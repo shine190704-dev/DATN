@@ -129,7 +129,7 @@
 .review-order-info {
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 10px;
     flex-wrap: wrap;
     font-size: 12px;
 }
@@ -151,6 +151,11 @@
 .review-order-status.reviewed {
     background: rgba(255, 255, 255, 0.9);
     color: #3F8A72;
+}
+
+.review-order-status.reviewed.review-hidden {
+    background: #FAD5DC;
+    color: #AC566B;
 }
 
 
@@ -264,6 +269,34 @@
     font-weight: 700;
     line-height: 1.6;
     overflow-wrap: anywhere;
+}
+
+.review-hidden-notice {
+    margin: 0 22px 18px;
+    padding: 14px 16px;
+    border-left: 4px solid #59A78E;
+    border-radius: 8px;
+    background: #FFFFFF;
+}
+
+.review-hidden-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    color: #C05B70;
+    font-size: 14px;
+}
+
+.review-hidden-title i {
+    font-size: 14px;
+}
+
+.review-hidden-notice p {
+    margin: 0;
+    color: #81988F;
+    font-size: 12px;
+    line-height: 1.6;
 }
 
 

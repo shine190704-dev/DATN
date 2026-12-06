@@ -190,7 +190,7 @@
             {{-- NGƯỜI ĐÁNH GIÁ + NGÀY --}}
             <div class="product-review-meta">
                 <span>
-                    {{ $review->Ho }} {{ $review->Ten }}
+                    {{ $review->Ho }} {{ $review->Ten }},
                 </span>
 
                 <span>

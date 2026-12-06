@@ -130,20 +130,6 @@
                                 {{ $item->TenSanPham }}
                             </h3>
 
-                            <p>
-                                Kích thước:
-                                <strong>
-                                    {{ $item->KichThuoc ?: '-' }}
-                                </strong>
-
-                                &nbsp;·&nbsp;
-
-                                Màu:
-                                <strong>
-                                    {{ $item->MauSac ?: '-' }}
-                                </strong>
-                            </p>
-
                         </div>
 
 
@@ -158,10 +144,6 @@
                             data-order-id="{{ $item->DonHangID }}"
 
                             data-product-name="{{ $item->TenSanPham }}"
-
-                            data-product-size="{{ $item->KichThuoc }}"
-
-                            data-product-color="{{ $item->MauSac }}"
 
                             data-product-image="{{ !empty($item->HinhAnh) ? asset('images/' . $item->HinhAnh) : '' }}"
                         >
@@ -217,8 +199,8 @@
                         </div>
 
 
-                        <span class="review-order-status reviewed">
-                            Đã đánh giá
+                        <span class="review-order-status reviewed {{ $item->TrangThai === 'DaAn' ? 'review-hidden' : '' }}">
+                            {{ $item->TrangThai === 'DaAn' ? 'Đã ẩn' : 'Đã đánh giá' }}
                         </span>
 
                     </div>
@@ -253,21 +235,6 @@
                                 {{ $item->TenSanPham }}
                             </h3>
 
-                            <p>
-                                Kích thước:
-                                <strong>
-                                    {{ $item->KichThuoc ?: '-' }}
-                                </strong>
-
-                                &nbsp;·&nbsp;
-
-                                Màu:
-                                <strong>
-                                    {{ $item->MauSac ?: '-' }}
-                                </strong>
-                            </p>
-
-
                             {{-- SAO --}}
                             <div class="review-stars-small">
 
@@ -289,7 +256,19 @@
 
 
                     {{-- NỘI DUNG ĐÁNH GIÁ --}}
-                    @if(!empty($item->NoiDung))
+                    @if($item->TrangThai === 'DaAn')
+
+                        <div class="review-hidden-notice" role="status">
+                            <div class="review-hidden-title">
+                                <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+                                <strong>Đánh giá đã bị ẩn</strong>
+                            </div>
+                            <p>
+                                Đánh giá của bạn hiện không được hiển thị công khai trên trang sản phẩm.
+                            </p>
+                        </div>
+
+                    @elseif(!empty($item->NoiDung))
 
                         <div class="review-content-text">
                             {{ $item->NoiDung }}
@@ -376,20 +355,6 @@
                     Sản phẩm
                 </h3>
 
-                <p>
-                    Kích thước:
-                    <strong id="reviewProductSize">
-                        -
-                    </strong>
-
-                    &nbsp;·&nbsp;
-
-                    Màu:
-                    <strong id="reviewProductColor">
-                        -
-                    </strong>
-                </p>
-
             </div>
 
         </div>
@@ -444,6 +409,7 @@
                 type="hidden"
                 name="DiemDanhGia"
                 id="reviewRating"
+                value="{{ old('DiemDanhGia') }}"
             >
 
         </div>
@@ -483,8 +449,10 @@
                     aria-live="polite"
                     @if(!$errors->any()) hidden @endif
                 >
-                    @foreach($errors->all() as $message)
-                        <div>{{ $message }}</div>
+                    @foreach($errors->getMessages() as $field => $messages)
+                        @foreach($messages as $message)
+                            <div data-review-error="{{ $field }}">{{ $message }}</div>
+                        @endforeach
                     @endforeach
                 </div>
 
