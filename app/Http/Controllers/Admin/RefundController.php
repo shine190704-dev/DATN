@@ -34,14 +34,14 @@ class RefundController extends Controller
 
         if (
             !$adminId ||
-            !in_array($role, ['Admin', 'NhanVien'], true)
+            $role !== 'Admin'
         ) {
             abort(403, 'Bạn không có quyền truy cập chức năng này.');
         }
 
         $admin = NguoiDung::where('NguoiDungID', $adminId)
             ->where('TrangThai', 'HoatDong')
-            ->whereIn('VaiTro', ['Admin', 'NhanVien'])
+            ->where('VaiTro', 'Admin')
             ->first();
 
         if (!$admin) {

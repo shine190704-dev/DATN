@@ -36,6 +36,12 @@ class AdminOverviewController extends Controller
         }
 
         $vaiTro = $request->session()->get('AdminVaiTro');
+        abort_unless(
+            $vaiTro === 'Admin',
+            403,
+            'Chỉ Admin được xem thống kê.'
+        );
+
         $laAdmin = $vaiTro === 'Admin';
 
         /*

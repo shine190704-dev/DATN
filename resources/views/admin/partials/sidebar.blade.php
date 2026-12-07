@@ -27,11 +27,20 @@
                         TỔNG QUAN
                     </div>
 
-                    {{-- Thống kê -> trang tổng quan (trang chính sau đăng nhập) --}}
+                    {{-- Thống kê chỉ dành cho Admin --}}
+                    @if (session('AdminVaiTro') === 'Admin')
                     <a
                         href="{{ route('admin.overview') }}"
                         class="admin-menu-item {{ request()->routeIs('admin.overview') ? 'active' : '' }}"
                     >
+                    @else
+                    <a
+                        href="javascript:void(0)"
+                        class="admin-menu-item disabled"
+                        aria-disabled="true"
+                        title="Chỉ Admin được xem thống kê"
+                    >
+                    @endif
 
                         <span class="admin-menu-icon">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
@@ -73,10 +82,19 @@
                     
 
 
+                    @if (session('AdminVaiTro') === 'Admin')
                     <a
                         href="{{ route('admin.refund.index') }}"
                         class="admin-menu-item {{ request()->routeIs('admin.refund.*') ? 'active' : '' }}"
                     >
+                    @else
+                    <a
+                        href="javascript:void(0)"
+                        class="admin-menu-item disabled"
+                        aria-disabled="true"
+                        title="Chỉ Admin được xem yêu cầu hoàn tiền"
+                    >
+                    @endif
 
                         <span class="admin-menu-icon">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h3"/><path d="m14 16 2 2 3-3"/></svg>
@@ -305,55 +323,71 @@
 
                 {{-- HỆ THỐNG --}}
 
-                <div class="admin-menu-section">
+    <div class="admin-menu-section">
 
-                    <div class="admin-menu-title">
-                        HỆ THỐNG
-                    </div>
+        <div class="admin-menu-title">
+            HỆ THỐNG
+        </div>
 
+        {{-- TÀI KHOẢN NHÂN VIÊN --}}
 
-                    <a
-                        href="#"
-                        class="admin-menu-item"
-                    >
+        @if (session('AdminVaiTro') === 'Admin')
+        <a
+            href="{{ route('admin.employee.index') }}"
+            class="admin-menu-item {{ request()->routeIs('admin.employee.*') ? 'active' : '' }}"
+        >
+        @else
+        <a
+            href="javascript:void(0)"
+            class="admin-menu-item disabled"
+            aria-disabled="true"
+            title="Chỉ Admin được quản lý tài khoản nhân viên"
+        >
+        @endif
 
-                        <span class="admin-menu-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-                        </span>
+            <span class="admin-menu-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="7" r="4"/>
+                    <path d="M4 21a8 8 0 0 1 16 0"/>
+                </svg>
+            </span>
 
-                        <span>
-                            Tài khoản nhân viên
-                        </span>
+            <span>
+                Tài khoản nhân viên
+            </span>
 
-                    </a>
+        </a>
 
+        {{-- LỊCH SỬ HỆ THỐNG --}}
 
-                   @if(session('AdminVaiTro') === 'Admin')
+        @if (session('AdminVaiTro') === 'Admin')
+        <a
+            href="{{ route('admin.system-log.index') }}"
+            class="admin-menu-item {{ request()->routeIs('admin.system-log.*') ? 'active' : '' }}"
+        >
+        @else
+        <a
+            href="javascript:void(0)"
+            class="admin-menu-item disabled"
+            aria-disabled="true"
+            title="Chỉ Admin được xem lịch sử hệ thống"
+        >
+        @endif
 
-                        <a
-                           href="{{ route('admin.system-log.index') }}"
-                          class="admin-menu-item {{ request()->routeIs('admin.system-log.*') ? 'active' : '' }}"
-                        >
+            <span class="admin-menu-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M12 7v5l3 2"/>
+                </svg>
+            </span>
 
-                        <span class="admin-menu-icon">
-                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                 <circle cx="12" cy="12" r="9"/>
-                                   <path d="M12 7v5l3 2"/>
-                             </svg>
-                        </span>
+            <span>
+                Lịch sử hệ thống
+            </span>
 
-                        <span>
-                                Lịch sử hệ thống
-                        </span>
+        </a>
 
-                     </a>
-
-                    @endif
-
-                </div>
-
-            </nav>
-
+    </div>
 
             {{-- =================================================
                  THÔNG TIN TÀI KHOẢN

@@ -13,6 +13,7 @@ class NguoiDung extends LegacyModel
         'Ten',
         'Email',
         'SoDienThoai',
+        'NgaySinh',
         'MatKhau',
         'VaiTro',
         'TrangThai',
@@ -21,6 +22,7 @@ class NguoiDung extends LegacyModel
         'NgayTao',
         'NgayCapNhat',
     ];
+
 
     protected $hidden = [
         'MatKhau',

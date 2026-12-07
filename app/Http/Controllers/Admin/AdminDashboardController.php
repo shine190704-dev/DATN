@@ -37,6 +37,10 @@ class AdminDashboardController extends Controller
                 ]);
         }
 
-        return redirect()->route('admin.overview');
+        return redirect()->route(
+            $vaiTro === 'Admin'
+                ? 'admin.overview'
+                : 'admin.order.index'
+        );
     }
 }

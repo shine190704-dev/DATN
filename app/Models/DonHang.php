@@ -25,6 +25,25 @@ class DonHang extends LegacyModel
         'NgayTao',
         'NgayCapNhat',
         'NguoiDungID',
+        'NguoiTaoDonID',
         'MaGiamGiaID',
     ];
+
+    public function nguoiDung()
+    {
+        return $this->belongsTo(
+            NguoiDung::class,
+            'NguoiDungID',
+            'NguoiDungID'
+        );
+    }
+
+    public function nguoiTaoDon()
+    {
+        return $this->belongsTo(
+            NguoiDung::class,
+            'NguoiTaoDonID',
+            'NguoiDungID'
+        );
+    }
 }

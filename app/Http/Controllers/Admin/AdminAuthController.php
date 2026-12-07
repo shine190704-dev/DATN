@@ -97,7 +97,11 @@ class AdminAuthController extends Controller
         ]);
 
         return redirect()
-            ->route('admin.overview')
+            ->route(
+                $nguoiDung->VaiTro === 'Admin'
+                    ? 'admin.overview'
+                    : 'admin.order.index'
+            )
             ->with('success', 'Đăng nhập quản trị thành công.');
     }
 

@@ -609,6 +609,9 @@ $subtotal = $items->sum(function ($item) {
                     'NguoiDungID' =>
                         $nguoiDungID,
 
+                    'NguoiTaoDonID' =>
+                        $nguoiDungID,
+
                     'MaDonHang' =>
                         '',
 
