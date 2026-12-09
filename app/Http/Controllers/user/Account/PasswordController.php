@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\user\Account;
 
 
-use App\Models\DanhMuc;
 use App\Models\NguoiDung;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -22,29 +21,7 @@ class PasswordController extends Controller
 
     public function index()
     {
-        if (!session()->has('NguoiDungID')) {
-            return redirect()->route('login');
-        }
-
-        $nguoiDungID = session('NguoiDungID');
-
-        // Lấy thông tin người dùng
-        $user = NguoiDung::query()->from('NguoiDung')
-            ->where('NguoiDungID', $nguoiDungID)
-            ->first();
-
-        if (!$user) {
-            return redirect()->route('login');
-        }
-
-        // Lấy danh mục cho navbar
-        $danhMucs = DanhMuc::query()
-            ->get();
-
-        return view(
-            'user.account.change-password',
-            compact('user', 'danhMucs')
-        );
+        return redirect()->route('profile');
     }
 
 
@@ -65,7 +42,7 @@ class PasswordController extends Controller
 
                 'new_password' => [
                     'required',
-                    'min:6',
+                    'min:8',
                     'confirmed',
                     'different:current_password',
                 ],
@@ -79,7 +56,7 @@ class PasswordController extends Controller
                     => 'Vui lòng nhập mật khẩu mới.',
 
                 'new_password.min'
-                    => 'Mật khẩu mới phải có ít nhất 6 ký tự.',
+                    => 'Mật khẩu mới phải có ít nhất 8 ký tự.',
 
                 'new_password.regex'
                     => 'Mật khẩu mới phải gồm cả chữ và số.',

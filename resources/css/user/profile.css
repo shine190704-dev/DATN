@@ -623,3 +623,608 @@
 .password-section .account-edit-form {
     margin-top: 18px;
 }
+
+
+/* =================================================
+   THÔNG TIN CÁ NHÂN KHÁCH HÀNG - GIAO DIỆN MỚI
+================================================= */
+
+.account-content.customer-profile-content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 55px;
+    box-sizing: border-box;
+    font-family: 'Merriweather', Georgia, serif;
+}
+
+.customer-profile-wrapper {
+    width: 100%;
+    max-width: 850px;
+    margin: 0 auto;
+}
+
+/* =================================================
+   TIÊU ĐỀ
+================================================= */
+
+.customer-profile-content .customer-profile-title {
+    margin: 0 0 25px;
+    color: #59A78E;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.customer-profile-success {
+    margin-bottom: 16px;
+    padding: 11px 14px;
+    border: 1px solid #A8D9C6;
+    border-radius: 8px;
+    background: #E8F6F0;
+    color: #2F6F5B;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* =================================================
+   KHUNG THÔNG TIN CÁ NHÂN
+================================================= */
+
+.customer-profile-card {
+    width: 100%;
+    padding: 35px 40px;
+    background: #FFFFFF;
+    border: 1px solid #8BD4B7;
+    border-radius: 12px;
+    box-sizing: border-box;
+}
+
+.customer-profile-card-title {
+    margin: 0 0 28px;
+    color: #59A78E;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.customer-profile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+    row-gap: 28px;
+}
+
+.customer-profile-field {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #FFD65A;
+}
+
+.customer-profile-field span {
+    color: #59A78E;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.customer-profile-field strong {
+    color: #3F8A72;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.customer-profile-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 13px;
+    border-radius: 18px;
+    background: #E5F3E5;
+    color: #548338;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* =================================================
+   CÁC NÚT CHỨC NĂNG
+================================================= */
+
+.customer-profile-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 35px;
+}
+
+.customer-profile-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 10px 24px;
+
+    border: 1px solid transparent;
+    border-radius: 25px;
+
+    font-family: 'Merriweather', Georgia, serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-decoration: none;
+
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background-color 0.2s ease;
+}
+
+.customer-profile-actions .customer-profile-btn {
+    min-width: 190px;
+}
+
+/* Nút xanh */
+
+.profile-btn-green {
+    background: #59A78E;
+    color: #FFD65A;
+}
+
+.profile-btn-green:hover {
+    background: #478F78;
+}
+
+/* Nút vàng */
+
+.profile-btn-yellow {
+    background: #FFD65A;
+    color: #2F6F5B;
+}
+
+.profile-btn-yellow:hover {
+    background: #FFCA35;
+}
+
+/* Nút trắng */
+
+.profile-btn-white {
+    background: #FFFFFF;
+    color: #2F6F5B;
+}
+
+.profile-btn-white:hover {
+    background: #EAF4EF;
+}
+
+.customer-profile-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.customer-profile-btn:focus-visible {
+    outline: 2px solid #2F6F5B;
+    outline-offset: 3px;
+}
+
+/* =================================================
+   POPUP OVERLAY
+================================================= */
+
+.customer-profile-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.35);
+
+    font-family: 'Merriweather', Georgia, serif;
+    box-sizing: border-box;
+}
+
+.customer-profile-overlay[hidden],
+.customer-profile-overlay [hidden],
+#customerProfileConfig[hidden] {
+    display: none !important;
+}
+
+/* =================================================
+   KHUNG POPUP
+================================================= */
+
+.customer-profile-modal {
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    max-width: 550px;
+    max-height: 90vh;
+    max-height: 90dvh;
+
+    padding: 20px;
+
+    background: #59A78E;
+    border-radius: 20px;
+
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.15);
+    box-sizing: border-box;
+}
+
+.customer-password-modal {
+    max-width: 480px;
+}
+
+/* =================================================
+   HEADER POPUP
+================================================= */
+
+.customer-profile-modal-header {
+    position: relative;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 30px;
+    margin-bottom: 18px;
+    padding: 0 28px;
+}
+
+.customer-profile-modal-header h2 {
+    margin: 0;
+    color: #FFD65A;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* Nút đóng popup */
+
+.customer-profile-close {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+    padding: 0;
+
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #FFFFFF;
+
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.customer-profile-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* =================================================
+   FORM POPUP
+================================================= */
+
+.customer-profile-modal form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+}
+
+.customer-profile-modal-body {
+    flex: 1;
+    min-height: 0;
+
+    padding: 25px;
+    background: #FFFFFF;
+    border-radius: 14px;
+
+    overflow-y: auto;
+    box-sizing: border-box;
+}
+
+.customer-profile-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+
+    min-width: 0;
+    margin-bottom: 20px;
+}
+
+.customer-profile-form-group:last-child {
+    margin-bottom: 0;
+}
+
+.customer-profile-form-group label {
+    color: #3F8A72;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.customer-profile-form-group label span {
+    color: #AC566B;
+}
+
+/* =================================================
+   INPUT
+================================================= */
+
+.customer-profile-form-group input {
+    display: block;
+
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: 0 12px;
+
+    border: 1px solid #B6D9C9;
+    border-radius: 8px;
+    background: #FFFFFF;
+
+    color: #3A4A44;
+    font-family: 'Merriweather', Georgia, serif;
+    font-size: 13px;
+
+    outline: none;
+    box-sizing: border-box;
+
+    transition: border-color 0.2s ease;
+}
+
+.customer-profile-form-group input::placeholder {
+    color: #9AB5AB;
+    opacity: 1;
+}
+
+.customer-profile-form-group input:focus {
+    border-color: #59A78E;
+    box-shadow: 0 0 0 2px rgba(89, 167, 142, 0.12);
+}
+
+.customer-profile-form-group input[readonly] {
+    background: #F1F7F4;
+    color: #83AA9C;
+    cursor: not-allowed;
+}
+
+.customer-profile-form-group input[type="date"] {
+    color-scheme: light;
+}
+
+.customer-profile-form-group input[type="date"]
+::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.65;
+}
+
+/* =================================================
+   INPUT MẬT KHẨU
+================================================= */
+
+.customer-password-input {
+    position: relative;
+    width: 100%;
+}
+
+.customer-password-input input {
+    padding-right: 45px;
+}
+
+.customer-toggle-password {
+    position: absolute;
+    z-index: 10;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 28px;
+    height: 28px;
+    padding: 4px;
+
+    border: none;
+    background: transparent;
+
+    color: #59A78E;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.customer-toggle-password svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+    pointer-events: none;
+}
+
+.customer-toggle-password svg[hidden] {
+    display: none;
+}
+
+.customer-toggle-password:hover {
+    color: #2F6F5B;
+}
+
+.customer-toggle-password:focus-visible {
+    outline: 1px solid #59A78E;
+    border-radius: 4px;
+}
+
+/* =================================================
+   THÔNG BÁO LỖI VÀ GHI CHÚ
+================================================= */
+
+.customer-profile-error {
+    display: block;
+    color: #AC566B;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+#profilePasswordError {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #F1BBC8;
+    border-radius: 8px;
+    background: #FDE9ED;
+}
+
+.customer-profile-error[hidden] {
+    display: none;
+}
+
+.customer-profile-note {
+    display: block;
+    color: #83AA9C;
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.customer-profile-form-group input.is-invalid {
+    border-color: #D88B9C;
+    background: #FFF9FA;
+}
+
+/* =================================================
+   FOOTER POPUP
+================================================= */
+
+.customer-profile-modal-footer {
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 15px;
+    margin-top: 20px;
+}
+
+.customer-profile-modal-footer .customer-profile-btn {
+    width: 155px;
+    min-height: 40px;
+    padding: 10px 15px;
+}
+
+/* =================================================
+   THANH CUỘN POPUP
+================================================= */
+
+.customer-profile-modal-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.customer-profile-modal-body::-webkit-scrollbar-track {
+    background: #F2F7F4;
+    border-radius: 10px;
+}
+
+.customer-profile-modal-body::-webkit-scrollbar-thumb {
+    background: #B8D8CA;
+    border-radius: 10px;
+}
+
+.customer-profile-password-notice {
+    margin-top: 14px;
+    padding: 11px 13px;
+    border: 1px solid #C6E3D5;
+    border-radius: 8px;
+    background: #F0F8F4;
+    color: #3F8A72;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+    .customer-profile-page {
+        flex-direction: column;
+    }
+
+    .customer-profile-page .account-sidebar {
+        width: 100%;
+        min-height: auto;
+        transform: none;
+        border-right: 0;
+        border-bottom: 1px solid #FFD45A;
+        padding: 18px 20px;
+    }
+
+    .customer-profile-page .account-menu {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .account-content.customer-profile-content {
+        align-items: flex-start;
+        padding: 28px 20px;
+    }
+}
+
+@media (max-width: 560px) {
+    .customer-profile-card {
+        padding: 24px 18px;
+    }
+
+    .customer-profile-grid {
+        grid-template-columns: 1fr;
+        row-gap: 18px;
+    }
+
+    .customer-profile-actions {
+        gap: 10px;
+    }
+
+    .customer-profile-actions .customer-profile-btn {
+        width: 100%;
+    }
+
+    .customer-profile-overlay {
+        padding: 12px;
+    }
+
+    .customer-profile-modal {
+        max-height: 94vh;
+        max-height: 94dvh;
+        padding: 14px;
+    }
+
+    .customer-profile-modal-body {
+        padding: 18px;
+    }
+
+    .customer-profile-modal-footer {
+        gap: 10px;
+    }
+
+    .customer-profile-modal-footer .customer-profile-btn {
+        width: 50%;
+    }
+}

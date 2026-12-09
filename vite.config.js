@@ -34,6 +34,7 @@ export default defineConfig({
 
                 
                 'resources/js/app.js',
+                'resources/js/auth.js',
 
                 // JavaScript quản trị
                 'resources/js/admin/category.js',

@@ -43,31 +43,7 @@ class ProfileController extends Controller
 
     public function edit()
     {
-        // Kiểm tra đã đăng nhập
-        if (!session()->has('NguoiDungID')) {
-            return redirect()->route('login');
-        }
-
-        // Lấy thông tin người dùng đang đăng nhập
-        $user = NguoiDung::query()->from('NguoiDung')
-            ->where('NguoiDungID', session('NguoiDungID'))
-            ->first();
-
-        if (!$user) {
-            session()->forget('NguoiDungID');
-
-            return redirect()->route('login');
-        }
-
-        // Lấy danh mục cho navbar
-        $danhMucs = DanhMuc::query()
-            ->where('TrangThai', 'HoatDong')
-            ->get();
-
-        return view('user.account.profile-edit', compact(
-            'user',
-            'danhMucs'
-        ));
+        return redirect()->route('profile');
     }
 
     public function update(Request $request)
@@ -116,19 +92,19 @@ class ProfileController extends Controller
             'before_or_equal:today',
         ],
     ], [
-        'HoTen.required' => 'Vui lòng nhập họ và tên.',
-        'HoTen.regex' => 'Họ và tên chỉ được chứa chữ cái và khoảng trắng.',
-        'HoTen.max' => 'Họ và tên không được vượt quá 200 ký tự.',
+        'HoTen.required' => 'Họ và tên không hợp lệ.',
+        'HoTen.regex' => 'Họ và tên không hợp lệ.',
+        'HoTen.max' => 'Họ và tên không hợp lệ.',
 
-        'SoDienThoai.required' => 'Vui lòng nhập số điện thoại.',
-        'SoDienThoai.regex' => 'Số điện thoại phải có 10 chữ số và bắt đầu bằng 0.',
+        'SoDienThoai.required' => 'Số điện thoại không hợp lệ.',
+        'SoDienThoai.regex' => 'Số điện thoại không hợp lệ.',
 
-        'Email.required' => 'Vui lòng nhập email.',
-        'Email.email' => 'Email không đúng định dạng.',
-        'Email.max' => 'Email không được vượt quá 255 ký tự.',
+        'Email.required' => 'Email không hợp lệ.',
+        'Email.email' => 'Email không hợp lệ.',
+        'Email.max' => 'Email không hợp lệ.',
 
         'NgaySinh.date' => 'Ngày sinh không hợp lệ.',
-        'NgaySinh.before_or_equal' => 'Ngày sinh không được lớn hơn ngày hiện tại.',
+        'NgaySinh.before_or_equal' => 'Ngày sinh không hợp lệ.',
     ]);
 
     // Chuẩn hóa họ tên
