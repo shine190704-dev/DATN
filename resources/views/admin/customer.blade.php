@@ -1,0 +1,570 @@
+
+@extends('layouts.admin')
+
+@section('title', 'Quản lý khách hàng')
+
+@section('content')
+
+@vite([
+    'resources/css/admin/customer.css',
+    'resources/js/admin/customer.js'
+])
+
+<div class="customer-page">
+
+    <h1 class="customer-title">
+        QUẢN LÝ KHÁCH HÀNG
+    </h1>
+
+    {{-- ========================================
+         1. TÌM KIẾM VÀ LỌC KHÁCH HÀNG
+    ======================================== --}}
+
+    <form action="{{ route('admin.customer.index') }}"
+          method="GET"
+          class="customer-toolbar"
+          id="customerFilterForm">
+
+        <div class="customer-search">
+
+            <input type="text"
+                   name="search"
+                   value="{{ $keyword }}"
+                   placeholder="Tìm kiếm khách hàng..."
+                   autocomplete="off">
+
+            <button type="submit"
+                    class="customer-search-btn"
+                    aria-label="Tìm kiếm">
+
+                <svg width="18" height="18"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="2">
+
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m20 20-4-4"/>
+
+                </svg>
+
+            </button>
+
+        </div>
+
+        <div class="customer-filter">
+
+            <select name="status"
+                    id="customerStatusFilter"
+                    aria-label="Lọc trạng thái">
+
+                <option value="">
+                    Trạng thái
+                </option>
+
+                <option value="HoatDong"
+                    {{ $status === 'HoatDong' ? 'selected' : '' }}>
+                    Hoạt động
+                </option>
+
+                <option value="DaKhoa"
+                    {{ $status === 'DaKhoa' ? 'selected' : '' }}>
+                    Đã khóa
+                </option>
+
+            </select>
+
+        </div>
+
+    </form>
+
+    {{-- Thông báo thao tác thành công --}}
+
+    <div id="customerSuccessMessage"
+         class="customer-success-message"
+         role="status"
+         hidden>
+    </div>
+
+    {{-- ========================================
+         2. BẢNG DANH SÁCH KHÁCH HÀNG
+    ======================================== --}}
+
+    <div class="customer-table-wrapper">
+
+        <table class="customer-table">
+
+            <thead>
+                <tr>
+                    <th>Mã KH</th>
+                    <th>Họ và tên</th>
+                    <th>Email</th>
+                    <th>Số điện thoại</th>
+                    <th>Ngày đăng ký</th>
+                    <th>Trạng thái</th>
+                    <th>Chi tiết</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @forelse ($customers as $customer)
+
+                    <tr>
+
+                        {{-- Mã khách hàng --}}
+
+                        <td class="customer-code">
+                            KH{{ str_pad(
+                                $customer->NguoiDungID,
+                                3,
+                                '0',
+                                STR_PAD_LEFT
+                            ) }}
+                        </td>
+
+                        {{-- Họ và tên --}}
+
+                        <td class="customer-name">
+                            {{ trim($customer->Ho . ' ' . $customer->Ten) }}
+                        </td>
+
+                        {{-- Email --}}
+
+                        <td class="customer-email">
+                            {{ $customer->Email }}
+                        </td>
+
+                        {{-- Số điện thoại --}}
+
+                        <td class="customer-phone">
+                            {{ $customer->SoDienThoai }}
+                        </td>
+
+                        {{-- Ngày đăng ký --}}
+
+                        <td>
+                            {{ $customer->NgayTao
+                                ? \Carbon\Carbon::parse(
+                                    $customer->NgayTao
+                                  )->format('d/m/Y')
+                                : '—'
+                            }}
+                        </td>
+
+                        {{-- Trạng thái --}}
+
+                        <td>
+
+                            @if ($customer->TrangThai === 'HoatDong')
+
+                                <span class="customer-status status-active">
+                                    Hoạt động
+                                </span>
+
+                            @elseif ($customer->TrangThai === 'DaKhoa')
+
+                                <span class="customer-status status-locked">
+                                    Đã khóa
+                                </span>
+
+                            @else
+
+                                <span class="customer-status status-unknown">
+                                    Chưa xác định
+                                </span>
+
+                            @endif
+
+                        </td>
+
+                        {{-- Nút xem chi tiết --}}
+
+                        <td>
+
+                            <button type="button"
+                                    class="customer-view-btn"
+                                    data-id="{{ $customer->NguoiDungID }}">
+
+                                Xem
+
+                            </button>
+
+                        </td>
+
+                    </tr>
+
+                @empty
+
+                    <tr>
+                        <td colspan="7"
+                            class="customer-empty">
+
+                            Không tìm thấy khách hàng.
+
+                        </td>
+                    </tr>
+
+                @endforelse
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    {{-- ========================================
+         3. PHÂN TRANG
+    ======================================== --}}
+
+    @if ($customers->hasPages())
+
+        <div class="customer-pagination">
+
+            {{-- Trang trước --}}
+
+            @if ($customers->onFirstPage())
+
+                <span class="customer-page-btn disabled">
+                    &lsaquo;
+                </span>
+
+            @else
+
+                <a href="{{ $customers->previousPageUrl() }}"
+                   class="customer-page-btn">
+
+                    &lsaquo;
+
+                </a>
+
+            @endif
+
+            {{-- Số trang --}}
+
+            @php
+                $startPage = max(
+                    1,
+                    $customers->currentPage() - 2
+                );
+
+                $endPage = min(
+                    $customers->lastPage(),
+                    $customers->currentPage() + 2
+                );
+            @endphp
+
+            @for ($page = $startPage; $page <= $endPage; $page++)
+
+                @if ($page === $customers->currentPage())
+
+                    <span class="customer-page-btn active">
+                        {{ $page }}
+                    </span>
+
+                @else
+
+                    <a href="{{ $customers->url($page) }}"
+                       class="customer-page-btn">
+
+                        {{ $page }}
+
+                    </a>
+
+                @endif
+
+            @endfor
+
+            {{-- Trang tiếp theo --}}
+
+            @if ($customers->hasMorePages())
+
+                <a href="{{ $customers->nextPageUrl() }}"
+                   class="customer-page-btn">
+
+                    &rsaquo;
+
+                </a>
+
+            @else
+
+                <span class="customer-page-btn disabled">
+                    &rsaquo;
+                </span>
+
+            @endif
+
+        </div>
+
+    @endif
+
+</div>
+
+{{-- ========================================
+     4. POPUP CHI TIẾT KHÁCH HÀNG
+======================================== --}}
+
+<div class="customer-modal-overlay"
+     id="customerDetailModal"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="customerDetailTitle"
+     hidden>
+
+    <div class="customer-modal customer-detail-modal">
+
+        {{-- Tiêu đề popup --}}
+
+        <div class="customer-modal-header">
+
+            <h2 id="customerDetailTitle">
+                CHI TIẾT KHÁCH HÀNG
+            </h2>
+
+            <button type="button"
+                    class="customer-modal-close"
+                    data-close-modal="customerDetailModal"
+                    aria-label="Đóng">
+
+                &times;
+
+            </button>
+
+        </div>
+
+        {{-- Nội dung popup --}}
+
+        <div class="customer-modal-body">
+
+            <div id="customerDetailError"
+                 class="customer-error-message"
+                 role="alert"
+                 hidden>
+            </div>
+
+            {{-- Mã khách hàng và họ tên --}}
+
+            <div class="customer-form-row">
+
+                <div class="customer-form-group">
+
+                    <label for="detailCustomerCode">
+                        Mã khách hàng
+                    </label>
+
+                    <input type="text"
+                           id="detailCustomerCode"
+                           readonly>
+
+                </div>
+
+                <div class="customer-form-group">
+
+                    <label for="detailCustomerName">
+                        Họ và tên
+                    </label>
+
+                    <input type="text"
+                           id="detailCustomerName"
+                           readonly>
+
+                </div>
+
+            </div>
+
+            {{-- Email --}}
+
+            <div class="customer-form-group">
+
+                <label for="detailCustomerEmail">
+                    Email
+                </label>
+
+                <input type="text"
+                       id="detailCustomerEmail"
+                       readonly>
+
+            </div>
+
+            {{-- Số điện thoại --}}
+
+            <div class="customer-form-group">
+
+                <label for="detailCustomerPhone">
+                    Số điện thoại
+                </label>
+
+                <input type="text"
+                       id="detailCustomerPhone"
+                       readonly>
+
+            </div>
+
+            {{-- Ngày sinh và ngày đăng ký --}}
+
+            <div class="customer-form-row">
+
+                <div class="customer-form-group">
+
+                    <label for="detailCustomerBirthday">
+                        Ngày sinh
+                    </label>
+
+                    <input type="text"
+                           id="detailCustomerBirthday"
+                           readonly>
+
+                </div>
+
+                <div class="customer-form-group">
+
+                    <label for="detailCustomerCreatedAt">
+                        Ngày đăng ký
+                    </label>
+
+                    <input type="text"
+                           id="detailCustomerCreatedAt"
+                           readonly>
+
+                </div>
+
+            </div>
+
+            {{-- Trạng thái --}}
+
+            <div class="customer-form-group">
+
+                <label>Trạng thái</label>
+
+                <div class="customer-detail-status">
+
+                    <span id="detailCustomerStatus"
+                          class="customer-status status-unknown">
+                        —
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {{-- Hai nút thao tác căn giữa --}}
+
+        <div class="customer-modal-footer">
+
+            <button type="button"
+                    class="customer-btn customer-btn-close"
+                    data-close-modal="customerDetailModal">
+
+                Đóng
+
+            </button>
+
+            {{-- Chỉ Admin được khóa hoặc mở khóa --}}
+
+            @if (session('AdminVaiTro') === 'Admin')
+
+                <button type="button"
+                        class="customer-btn customer-btn-yellow"
+                        id="btnToggleCustomerStatus"
+                        disabled>
+
+                    Khóa tài khoản
+
+                </button>
+
+            @endif
+
+        </div>
+
+    </div>
+
+</div>
+
+{{-- ========================================
+     5. POPUP XÁC NHẬN KHÓA / MỞ KHÓA
+======================================== --}}
+
+@if (session('AdminVaiTro') === 'Admin')
+
+    <div class="customer-modal-overlay customer-confirm-overlay"
+         id="customerConfirmModal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="customerConfirmTitle"
+         hidden>
+
+        <div class="customer-modal customer-confirm-modal">
+
+            <div class="customer-modal-header">
+
+                <h2 id="customerConfirmTitle">
+                    XÁC NHẬN KHÓA TÀI KHOẢN
+                </h2>
+
+                <button type="button"
+                        class="customer-modal-close"
+                        data-close-modal="customerConfirmModal"
+                        aria-label="Đóng">
+
+                    &times;
+
+                </button>
+
+            </div>
+
+            <div class="customer-modal-body customer-confirm-body">
+
+                <p id="customerConfirmMessage"
+                   class="customer-confirm-message">
+                </p>
+
+                <div id="customerConfirmError"
+                     class="customer-error-message"
+                     role="alert"
+                     hidden>
+                </div>
+
+            </div>
+
+            <div class="customer-modal-footer">
+
+                <button type="button"
+                        class="customer-btn customer-btn-close"
+                        data-close-modal="customerConfirmModal">
+
+                    Hủy bỏ
+
+                </button>
+
+                <button type="button"
+                        class="customer-btn customer-btn-yellow"
+                        id="btnConfirmCustomerStatus">
+
+                    Xác nhận
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+@endif
+
+{{-- ========================================
+     6. CẤU HÌNH DỮ LIỆU CHO JAVASCRIPT
+======================================== --}}
+
+<div id="customerPageConfig"
+     data-index-url="{{ route('admin.customer.index') }}"
+     data-show-url="{{ route('admin.customer.show', ['id' => '__ID__']) }}"
+     data-status-url="{{ route('admin.customer.updateStatus', ['id' => '__ID__']) }}"
+     data-csrf-token="{{ csrf_token() }}"
+     data-role="{{ session('AdminVaiTro') }}"
+     hidden>
+</div>
+
+@endsection

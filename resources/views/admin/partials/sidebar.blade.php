@@ -237,48 +237,71 @@
                 </div>
 
 
-                {{-- KHÁCH HÀNG --}}
+                
+{{-- KHÁCH HÀNG --}}
 
-                <div class="admin-menu-section">
+<div class="admin-menu-section">
 
-                    <div class="admin-menu-title">
-                        KHÁCH HÀNG
-                    </div>
+    <div class="admin-menu-title">
+        KHÁCH HÀNG
+    </div>
 
+    {{-- QUẢN LÝ KHÁCH HÀNG --}}
 
-                    <a
-                        href="#"
-                        class="admin-menu-item"
-                    >
+    <a
+        href="{{ \Illuminate\Support\Facades\Route::has('admin.customer.index') ? route('admin.customer.index') : '#' }}"
+        class="admin-menu-item {{ request()->routeIs('admin.customer.*') ? 'active' : '' }}"
+    >
 
-                        <span class="admin-menu-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1H3Z"/><path d="M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20h-4"/></svg>
-                        </span>
+        <span class="admin-menu-icon">
 
-                        <span>
-                            Người dùng
-                        </span>
+            <svg viewBox="0 0 24 24"
+                 aria-hidden="true"
+                 focusable="false">
 
-                    </a>
+                <circle cx="9" cy="8" r="3"/>
 
+                <path d="M3 20v-1a6 6 0 0 1 12 0v1H3Z"/>
 
-                    <a
-                        href="{{ route('admin.review.index') }}"
-                        class="admin-menu-item {{ request()->routeIs('admin.review.*') ? 'active' : '' }}"
-                    >
-                    
+                <path d="M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20h-4"/>
 
-                        <span class="admin-menu-icon">
-                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>
-                        </span>
+            </svg>
 
-                        <span>
-                            Đánh giá
-                        </span>
+        </span>
 
-                    </a>
+        <span>
+            Khách hàng
+        </span>
 
-                </div>
+    </a>
+
+    {{-- QUẢN LÝ ĐÁNH GIÁ --}}
+
+    <a
+        href="{{ route('admin.review.index') }}"
+        class="admin-menu-item {{ request()->routeIs('admin.review.*') ? 'active' : '' }}"
+    >
+
+        <span class="admin-menu-icon">
+
+            <svg viewBox="0 0 24 24"
+                 aria-hidden="true"
+                 focusable="false">
+
+                <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z"/>
+
+            </svg>
+
+        </span>
+
+        <span>
+            Đánh giá
+        </span>
+
+    </a>
+
+</div>
+
 
 
                 {{-- KHUYẾN MÃI --}}
@@ -389,39 +412,45 @@
 
     </div>
 
-            {{-- =================================================
-                 THÔNG TIN TÀI KHOẢN
-            ================================================== --}}
+            
+{{-- =================================================
+     THÔNG TIN TÀI KHOẢN
+================================================== --}}
 
-            <div class="admin-sidebar-account">
+<div class="admin-sidebar-account">
 
-                <a
-                    href="{{ url('/admin/profile') }}"
-                    class="admin-account-icon"
-                    aria-label="Trang cá nhân"
-                >
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M6.5 19a6 6 0 0 1 11 0"/></svg>
-                </a>
+    <a
+        href="{{ \Illuminate\Support\Facades\Route::has('admin.account.index') ? route('admin.account.index') : '#' }}"
+        class="admin-account-icon"
+        aria-label="Thông tin tài khoản"
+        title="Thông tin tài khoản"
+    >
+        <svg viewBox="0 0 24 24"
+             aria-hidden="true"
+             focusable="false">
 
+            <circle cx="12" cy="12" r="10"/>
+            <circle cx="12" cy="9" r="3"/>
+            <path d="M6.5 19a6 6 0 0 1 11 0"/>
 
-                <div class="admin-account-info">
+        </svg>
 
-                    <strong>
+    </a>
 
-                        {{ session('AdminHo') }}
-                        {{ session('AdminTen') }}
+    <div class="admin-account-info">
 
-                    </strong>
+        <strong>
+            {{ session('AdminHo') }}
+            {{ session('AdminTen') }}
+        </strong>
 
-                    <span>
+        <span>
+            {{ session('AdminEmail') }}
+        </span>
 
-                        {{ session('AdminEmail') }}
+    </div>
 
-                    </span>
-
-                </div>
-
-            </div>
+</div>
 
 
             {{-- =================================================

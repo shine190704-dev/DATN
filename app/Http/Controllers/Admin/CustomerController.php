@@ -1,0 +1,230 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\NguoiDung;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class CustomerController extends Controller
+{
+    // ========================================
+    // 1. KIỂM TRA QUYỀN TRUY CẬP
+    // ========================================
+
+    private function checkAccess($adminOnly = false)
+    {
+        $userId = session('AdminNguoiDungID');
+        $role = session('AdminVaiTro');
+
+        if (!$userId || !in_array($role, ['Admin', 'NhanVien'], true)) {
+            abort(403, 'Bạn không có quyền truy cập.');
+        }
+
+        $user = NguoiDung::where('NguoiDungID', $userId)
+            ->where('VaiTro', $role)
+            ->where('TrangThai', 'HoatDong')
+            ->first();
+
+        if (!$user) {
+            abort(403, 'Tài khoản không hợp lệ hoặc đã bị khóa.');
+        }
+
+        if ($adminOnly && $user->VaiTro !== 'Admin') {
+            abort(403, 'Chỉ Admin mới có quyền thực hiện thao tác này.');
+        }
+
+        return $user;
+    }
+
+    // ========================================
+    // 2. DANH SÁCH KHÁCH HÀNG
+    // ========================================
+
+    public function index(Request $request)
+    {
+        $this->checkAccess();
+
+        $request->validate([
+            'search' => ['nullable', 'string', 'max:200'],
+            'status' => [
+                'nullable',
+                Rule::in(['HoatDong', 'DaKhoa'])
+            ],
+        ]);
+
+        $keyword = trim($request->input('search') ?? '');
+        $status = $request->input('status');
+
+        // Chỉ lấy tài khoản khách hàng
+        $query = NguoiDung::query()
+            ->select([
+                'NguoiDungID',
+                'Ho',
+                'Ten',
+                'Email',
+                'SoDienThoai',
+                'NgaySinh',
+                'TrangThai',
+                'NgayTao',
+            ])
+            ->where('VaiTro', 'KhachHang');
+
+        // Tìm kiếm khách hàng
+        if ($keyword !== '') {
+
+            $query->where(function ($q) use ($keyword) {
+
+                $q->where('Ho', 'like', "%{$keyword}%")
+                    ->orWhere('Ten', 'like', "%{$keyword}%")
+                    ->orWhereRaw(
+                        "CONCAT_WS(' ', Ho, Ten) LIKE ?",
+                        ["%{$keyword}%"]
+                    )
+                    ->orWhere('Email', 'like', "%{$keyword}%")
+                    ->orWhere('SoDienThoai', 'like', "%{$keyword}%");
+
+                // Tìm theo ID
+                if (ctype_digit($keyword)) {
+                    $q->orWhere('NguoiDungID', $keyword);
+                }
+
+                // Tìm theo mã KH, ví dụ KH002
+                if (preg_match('/^KH(\d+)$/i', $keyword, $matches)) {
+                    $q->orWhere('NguoiDungID', (int) $matches[1]);
+                }
+            });
+        }
+
+        // Lọc trạng thái tài khoản
+        if ($status) {
+            $query->where('TrangThai', $status);
+        }
+
+        // Sắp xếp và phân trang
+        $customers = $query
+            ->orderByDesc('NgayTao')
+            ->orderByDesc('NguoiDungID')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.customer', compact(
+            'customers',
+            'keyword',
+            'status'
+        ));
+    }
+
+    // ========================================
+    // 3. XEM CHI TIẾT KHÁCH HÀNG
+    // ========================================
+
+    public function show($id)
+    {
+        $this->checkAccess();
+
+        $customer = NguoiDung::where('NguoiDungID', $id)
+            ->where('VaiTro', 'KhachHang')
+            ->firstOrFail();
+
+        return response()->json([
+            'success' => true,
+
+            'data' => [
+                'NguoiDungID' => $customer->NguoiDungID,
+
+                'MaKhachHang' => 'KH' . str_pad(
+                    $customer->NguoiDungID,
+                    3,
+                    '0',
+                    STR_PAD_LEFT
+                ),
+
+                'Ho' => $customer->Ho,
+
+                'Ten' => $customer->Ten,
+
+                'HoTen' => trim(
+                    $customer->Ho . ' ' . $customer->Ten
+                ),
+
+                'Email' => $customer->Email,
+
+                'SoDienThoai' => $customer->SoDienThoai,
+
+                'NgaySinh' => $customer->NgaySinh,
+
+                'NgayTao' => $customer->NgayTao,
+
+                'TrangThai' => $customer->TrangThai,
+            ],
+        ]);
+    }
+
+    // ========================================
+    // 4. KHÓA / MỞ KHÓA TÀI KHOẢN
+    // ========================================
+
+    public function updateStatus(Request $request, $id)
+    {
+        // Chỉ Admin được thay đổi trạng thái
+        $this->checkAccess(true);
+
+        $validated = $request->validate([
+            'TrangThai' => [
+                'required',
+                Rule::in(['HoatDong', 'DaKhoa'])
+            ],
+        ]);
+
+        return DB::transaction(function () use ($validated, $id) {
+
+            $customer = NguoiDung::where('NguoiDungID', $id)
+                ->where('VaiTro', 'KhachHang')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $newStatus = $validated['TrangThai'];
+
+            // Không cập nhật nếu trạng thái không thay đổi
+            if ($customer->TrangThai === $newStatus) {
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Trạng thái tài khoản không thay đổi.',
+                    'data' => [
+                        'NguoiDungID' => $customer->NguoiDungID,
+                        'TrangThai' => $customer->TrangThai,
+                    ],
+                ]);
+            }
+
+            // Cập nhật trạng thái
+            $customer->TrangThai = $newStatus;
+            $customer->NgayCapNhat = now();
+
+            // Vô hiệu hóa mã đặt lại mật khẩu khi khóa
+            if ($newStatus === 'DaKhoa') {
+                $customer->MaDatLaiMatKhau = null;
+                $customer->ThoiGianHetHanMaDatLaiMatKhau = null;
+            }
+
+            $customer->save();
+
+            return response()->json([
+                'success' => true,
+
+                'message' => $newStatus === 'DaKhoa'
+                    ? 'Khóa tài khoản khách hàng thành công.'
+                    : 'Mở khóa tài khoản khách hàng thành công.',
+
+                'data' => [
+                    'NguoiDungID' => $customer->NguoiDungID,
+                    'TrangThai' => $customer->TrangThai,
+                ],
+            ]);
+        });
+    }
+}

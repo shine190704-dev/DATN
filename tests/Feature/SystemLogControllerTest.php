@@ -132,4 +132,17 @@ class SystemLogControllerTest extends TestCase
             ->assertDontSee('customer-only-action')
             ->assertDontSee('Khách hàng');
     }
+
+    public function test_system_log_rejects_stale_admin_session_with_reauthentication_message(): void
+    {
+        $this->withSession([
+            'AdminNguoiDungID' => 999,
+            'AdminVaiTro' => 'Admin',
+        ])
+            ->get(route('admin.system-log.index'))
+            ->assertForbidden()
+            ->assertSeeText(
+                'Phiên đăng nhập không còn khớp với tài khoản Admin đang hoạt động. Vui lòng đăng xuất rồi đăng nhập lại.'
+            );
+    }
 }

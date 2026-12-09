@@ -17,8 +17,12 @@ class SystemLogController extends Controller
     {
         $adminID = session('AdminNguoiDungID');
 
-        if (!$adminID || session('AdminVaiTro') !== 'Admin') {
-            abort(403, 'Bạn không có quyền truy cập.');
+        if (!$adminID) {
+            abort(403, 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.');
+        }
+
+        if (session('AdminVaiTro') !== 'Admin') {
+            abort(403, 'Chỉ tài khoản Admin mới có quyền truy cập lịch sử hệ thống.');
         }
 
         $admin = NguoiDung::where('NguoiDungID', $adminID)
@@ -27,7 +31,10 @@ class SystemLogController extends Controller
             ->first();
 
         if (!$admin) {
-            abort(403, 'Bạn không có quyền truy cập.');
+            abort(
+                403,
+                'Phiên đăng nhập không còn khớp với tài khoản Admin đang hoạt động. Vui lòng đăng xuất rồi đăng nhập lại.'
+            );
         }
     }
 
