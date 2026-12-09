@@ -925,4 +925,1427 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     });
 
+
+
+
+    // ========================================
+    // 10. TẠO ĐƠN HÀNG HỘ KHÁCH HÀNG
+    // ========================================
+
+    const createModal = document.getElementById('orderCreateModal');
+    const createForm = document.getElementById('orderCreateForm');
+
+    const btnCreateOrder = document.getElementById('btnCreateOrder');
+    const btnCreateSubmit = document.getElementById('btnSubmitCreateOrder');
+    const btnCreateCancel = document.getElementById('btnCancelCreateOrder');
+
+    const createError = document.getElementById('orderCreateError');
+    const createSuccess = document.getElementById('orderCreateSuccess');
+
+    const customerId = document.getElementById('createCustomerId');
+    const customerSearch = document.getElementById('createCustomerSearch');
+    const customerResults = document.getElementById('createCustomerResults');
+    const customerSearchGroup = document.getElementById('createCustomerSearchGroup');
+    const selectedCustomer = document.getElementById('createSelectedCustomer');
+
+    const recipientName = document.getElementById('createRecipientName');
+    const recipientPhone = document.getElementById('createRecipientPhone');
+    const recipientAddress = document.getElementById('createRecipientAddress');
+    const province = document.getElementById('createProvince');
+
+    const productSearch = document.getElementById('createProductSearch');
+    const productResults = document.getElementById('createProductResults');
+    const createProductList = document.getElementById('createProductList');
+
+    const btnSearchCustomer = document.getElementById('btnSearchCustomer');
+    const btnSearchProduct = document.getElementById('btnSearchProduct');
+
+    let createItems = new Map();
+    let isCreatingOrder = false;
+
+    let customerSearchRequest = null;
+    let productSearchRequest = null;
+
+    // ========================================
+    // HÀM HỖ TRỢ TẠO PHẦN TỬ
+    // ========================================
+
+    function createElement(tag, className, text) {
+
+        const element = document.createElement(tag);
+
+        if (className) {
+            element.className = className;
+        }
+
+        if (text !== undefined && text !== null) {
+            element.textContent = text;
+        }
+
+        return element;
+    }
+
+    // ========================================
+    // THÔNG BÁO LỖI
+    // ========================================
+
+    function showCreateError(message) {
+
+        hideCreateSuccess();
+
+        createError.textContent = message;
+        createError.hidden = false;
+    }
+
+    function hideCreateError() {
+
+        createError.textContent = '';
+        createError.hidden = true;
+    }
+
+    function showCreateSuccess(message) {
+
+        hideCreateError();
+
+        createSuccess.textContent = message;
+        createSuccess.hidden = false;
+    }
+
+    function hideCreateSuccess() {
+
+        createSuccess.textContent = '';
+        createSuccess.hidden = true;
+    }
+
+    function showSearchMessage(container, message) {
+
+        container.replaceChildren(
+            createElement(
+                'div',
+                'order-create-message',
+                message
+            )
+        );
+    }
+
+    // ========================================
+    // HỦY YÊU CẦU TÌM KIẾM
+    // ========================================
+
+    function abortCustomerSearch() {
+
+        if (customerSearchRequest) {
+
+            customerSearchRequest.abort();
+            customerSearchRequest = null;
+        }
+
+        btnSearchCustomer.disabled = false;
+    }
+
+    function abortProductSearch() {
+
+        if (productSearchRequest) {
+
+            productSearchRequest.abort();
+            productSearchRequest = null;
+        }
+
+        btnSearchProduct.disabled = false;
+    }
+
+    // ========================================
+    // XÓA KHÁCH HÀNG ĐÃ CHỌN
+    // ========================================
+
+    function clearSelectedCustomer() {
+
+        customerId.value = '';
+
+        selectedCustomer.replaceChildren();
+        selectedCustomer.hidden = true;
+    }
+
+    // ========================================
+    // RESET FORM
+    // ========================================
+
+    function resetCreateForm() {
+
+        abortCustomerSearch();
+        abortProductSearch();
+
+        createForm.reset();
+
+        createItems.clear();
+
+        clearSelectedCustomer();
+
+        customerSearchGroup.hidden = true;
+
+        customerResults.replaceChildren();
+        productResults.replaceChildren();
+
+        hideCreateError();
+        hideCreateSuccess();
+
+        renderCreateProducts();
+        updateCreateTotal();
+    }
+
+    // ========================================
+    // MỞ POPUP TẠO ĐƠN HÀNG
+    // ========================================
+
+    function openCreateModal() {
+
+        if (isCreatingOrder || isSubmitting) return;
+
+        resetCreateForm();
+
+        showModal(createModal);
+
+        recipientName.focus();
+    }
+
+    // ========================================
+    // ĐÓNG POPUP TẠO ĐƠN HÀNG
+    // ========================================
+
+    function closeCreateModal() {
+
+        if (isCreatingOrder) return;
+
+        abortCustomerSearch();
+        abortProductSearch();
+
+        hideModal(createModal);
+
+        btnCreateOrder.focus();
+    }
+
+    // ========================================
+    // CHUYỂN ĐỔI LOẠI KHÁCH HÀNG
+    // ========================================
+
+    function getCustomerType() {
+
+        return createForm.querySelector(
+            'input[name="customerType"]:checked'
+        )?.value || 'guest';
+    }
+
+    createForm.querySelectorAll(
+        'input[name="customerType"]'
+    ).forEach(function (radio) {
+
+        radio.addEventListener('change', function () {
+
+            abortCustomerSearch();
+
+            clearSelectedCustomer();
+
+            customerSearch.value = '';
+            customerResults.replaceChildren();
+
+            recipientName.value = '';
+            recipientPhone.value = '';
+
+            customerSearchGroup.hidden =
+                getCustomerType() !== 'member';
+
+            hideCreateError();
+
+            if (getCustomerType() === 'member') {
+
+                customerSearch.focus();
+
+            } else {
+
+                recipientName.focus();
+            }
+        });
+    });
+
+    // ========================================
+    // TÌM KIẾM KHÁCH HÀNG
+    // ========================================
+
+    async function searchCreateCustomers() {
+
+        if (isCreatingOrder) return;
+
+        if (getCustomerType() !== 'member') return;
+
+        const keyword = customerSearch.value.trim();
+
+        abortCustomerSearch();
+
+        clearSelectedCustomer();
+
+        customerResults.replaceChildren();
+
+        if (!keyword) {
+
+            showSearchMessage(
+                customerResults,
+                'Vui lòng nhập tên, email hoặc số điện thoại.'
+            );
+
+            return;
+        }
+
+        const controller = new AbortController();
+
+        customerSearchRequest = controller;
+
+        btnSearchCustomer.disabled = true;
+
+        showSearchMessage(
+            customerResults,
+            'Đang tìm kiếm khách hàng...'
+        );
+
+        try {
+
+            const url = new URL(
+                config.searchCustomersUrl,
+                window.location.origin
+            );
+
+            url.searchParams.set('search', keyword);
+
+            const response = await fetch(url, {
+
+                method: 'GET',
+
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+
+                signal: controller.signal
+            });
+
+            const result = await readResponse(response);
+
+            if (customerSearchRequest !== controller) return;
+
+            renderCustomerResults(result.data || []);
+
+        } catch (error) {
+
+            if (error.name === 'AbortError') return;
+
+            if (customerSearchRequest !== controller) return;
+
+            showSearchMessage(
+                customerResults,
+                error.message
+            );
+
+        } finally {
+
+            if (customerSearchRequest === controller) {
+
+                customerSearchRequest = null;
+
+                btnSearchCustomer.disabled = false;
+            }
+        }
+    }
+
+    // ========================================
+    // HIỂN THỊ KẾT QUẢ KHÁCH HÀNG
+    // ========================================
+
+    function renderCustomerResults(customers) {
+
+        customerResults.replaceChildren();
+
+        if (customers.length === 0) {
+
+            showSearchMessage(
+                customerResults,
+                'Không tìm thấy khách hàng phù hợp.'
+            );
+
+            return;
+        }
+
+        customers.forEach(function (customer) {
+
+            const row = createElement(
+                'div',
+                'order-customer-result'
+            );
+
+            const info = createElement(
+                'div',
+                'order-customer-result-info'
+            );
+
+            const fullName = [
+                customer.Ho,
+                customer.Ten
+            ].filter(Boolean).join(' ');
+
+            info.append(
+
+                createElement(
+                    'strong',
+                    '',
+                    fullName
+                ),
+
+                createElement(
+                    'span',
+                    '',
+                    customer.Email
+                ),
+
+                createElement(
+                    'span',
+                    '',
+                    customer.SoDienThoai
+                )
+            );
+
+            const button = createElement(
+                'button',
+                'order-select-customer-btn',
+                'Chọn'
+            );
+
+            button.type = 'button';
+
+            button.addEventListener('click', function () {
+
+                if (isCreatingOrder) return;
+
+                selectCreateCustomer(customer);
+            });
+
+            row.append(info, button);
+
+            customerResults.appendChild(row);
+        });
+    }
+
+    // ========================================
+    // CHỌN KHÁCH HÀNG
+    // ========================================
+
+    function selectCreateCustomer(customer) {
+
+        const fullName = [
+            customer.Ho,
+            customer.Ten
+        ].filter(Boolean).join(' ');
+
+        customerId.value = customer.NguoiDungID;
+
+        // Tự động điền thông tin người nhận
+        recipientName.value = fullName;
+        recipientPhone.value = customer.SoDienThoai || '';
+
+        selectedCustomer.replaceChildren(
+
+            createElement(
+                'strong',
+                '',
+                'Khách hàng: ' + fullName
+            ),
+
+            createElement(
+                'div',
+                '',
+                'Email: ' + (customer.Email || '—')
+            ),
+
+            createElement(
+                'div',
+                '',
+                'Số điện thoại: ' +
+                (customer.SoDienThoai || '—')
+            )
+        );
+
+        selectedCustomer.hidden = false;
+
+        customerSearch.value = '';
+        customerResults.replaceChildren();
+
+        hideCreateError();
+    }
+
+    // Khi sửa nội dung tìm kiếm,
+    // yêu cầu chọn lại đúng tài khoản
+
+    customerSearch.addEventListener('input', function () {
+
+        abortCustomerSearch();
+
+        clearSelectedCustomer();
+
+        customerResults.replaceChildren();
+    });
+
+    // ========================================
+    // TÌM KIẾM SẢN PHẨM
+    // ========================================
+
+    async function searchCreateProducts() {
+
+        if (isCreatingOrder) return;
+
+        hideCreateSuccess();
+
+        const keyword = productSearch.value.trim();
+
+        abortProductSearch();
+
+        const controller = new AbortController();
+
+        productSearchRequest = controller;
+
+        btnSearchProduct.disabled = true;
+
+        showSearchMessage(
+            productResults,
+            'Đang tìm kiếm sản phẩm...'
+        );
+
+        try {
+
+            const url = new URL(
+                config.searchProductsUrl,
+                window.location.origin
+            );
+
+            url.searchParams.set('search', keyword);
+
+            const response = await fetch(url, {
+
+                method: 'GET',
+
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+
+                signal: controller.signal
+            });
+
+            const result = await readResponse(response);
+
+            if (productSearchRequest !== controller) return;
+
+            renderCreateProductResults(result.data || []);
+
+        } catch (error) {
+
+            if (error.name === 'AbortError') return;
+
+            if (productSearchRequest !== controller) return;
+
+            showSearchMessage(
+                productResults,
+                error.message
+            );
+
+        } finally {
+
+            if (productSearchRequest === controller) {
+
+                productSearchRequest = null;
+
+                btnSearchProduct.disabled = false;
+            }
+        }
+    }
+
+    productSearch.addEventListener('input', function () {
+
+        abortProductSearch();
+
+        productResults.replaceChildren();
+        hideCreateSuccess();
+    });
+
+    // ========================================
+    // HIỂN THỊ KẾT QUẢ SẢN PHẨM
+    // ========================================
+
+    function renderCreateProductResults(products) {
+
+        productResults.replaceChildren();
+
+        if (products.length === 0) {
+
+            showSearchMessage(
+                productResults,
+                'Không tìm thấy sản phẩm còn hàng.'
+            );
+
+            return;
+        }
+
+        products.forEach(function (product) {
+
+            const row = createElement(
+                'div',
+                'order-create-product-result'
+            );
+
+            // Hình ảnh
+
+            const image = createElement(
+                'img',
+                'order-create-product-image'
+            );
+
+            image.alt = product.TenSanPham || 'Sản phẩm';
+            image.loading = 'lazy';
+
+            const imageUrl = getImageUrl(product.HinhAnh);
+
+            if (imageUrl) {
+
+                image.src = imageUrl;
+
+            } else {
+
+                image.hidden = true;
+            }
+
+            image.addEventListener('error', function () {
+
+                image.hidden = true;
+            });
+
+            // Thông tin sản phẩm
+
+            const info = createElement(
+                'div',
+                'order-create-product-info'
+            );
+
+            const variantText = [
+                product.MauSac,
+                product.KichThuoc
+            ].filter(Boolean).join(' - ');
+
+            info.append(
+
+                createElement(
+                    'strong',
+                    '',
+                    product.TenSanPham
+                ),
+
+                createElement(
+                    'span',
+                    '',
+                    variantText
+                ),
+
+                createElement(
+                    'span',
+                    '',
+                    'SKU: ' + (product.MaSKU || '—')
+                ),
+
+                createElement(
+                    'span',
+                    '',
+                    'Tồn khả dụng: ' +
+                    product.SoLuongCoTheBan
+                )
+            );
+
+            // Giá bán
+
+            const price = createElement(
+                'div',
+                'order-create-product-price',
+                formatMoney(product.GiaBienThe)
+            );
+
+            // Nút thêm sản phẩm
+
+            const button = createElement(
+                'button',
+                'order-add-product-btn',
+                '+ Thêm'
+            );
+
+            button.type = 'button';
+
+            button.disabled =
+                Number(product.SoLuongCoTheBan) <= 0;
+
+            button.addEventListener('click', function () {
+
+                addCreateProduct(product);
+            });
+
+            row.append(image, info, price, button);
+
+            productResults.appendChild(row);
+        });
+    }
+
+    // ========================================
+    // THÊM SẢN PHẨM VÀO ĐƠN HÀNG
+    // ========================================
+
+    function addCreateProduct(product) {
+
+        if (isCreatingOrder) return;
+
+        hideCreateError();
+
+        const id = Number(product.BienTheID);
+        const available = Number(product.SoLuongCoTheBan);
+        const price = Number(product.GiaBienThe);
+
+        if (
+            !Number.isInteger(id) ||
+            id <= 0 ||
+            !Number.isInteger(available) ||
+            available <= 0 ||
+            !Number.isFinite(price) ||
+            price <= 0
+        ) {
+
+            showCreateError(
+                'Sản phẩm hoặc tồn kho không hợp lệ.'
+            );
+
+            return;
+        }
+
+        const existing = createItems.get(id);
+
+        if (existing) {
+
+            if (
+                existing.SoLuong + 1 >
+                Math.min(available, 10000)
+            ) {
+
+                showCreateError(
+                    'Số lượng vượt quá tồn kho hoặc giới hạn cho phép.'
+                );
+
+                return;
+            }
+
+            existing.SoLuong += 1;
+
+            existing.SoLuongCoTheBan = available;
+            existing.GiaBienThe = price;
+
+        } else {
+
+            if (createItems.size >= 100) {
+
+                showCreateError(
+                    'Chỉ được chọn tối đa 100 biến thể.'
+                );
+
+                return;
+            }
+
+            createItems.set(id, {
+
+                BienTheID: id,
+
+                SanPhamID: product.SanPhamID,
+
+                TenSanPham: product.TenSanPham,
+
+                MauSac: product.MauSac,
+
+                KichThuoc: product.KichThuoc,
+
+                MaSKU: product.MaSKU,
+
+                HinhAnh: product.HinhAnh,
+
+                GiaBienThe: price,
+
+                SoLuongCoTheBan: available,
+
+                SoLuong: 1
+            });
+        }
+
+        productSearch.value = '';
+        productResults.replaceChildren();
+
+        renderCreateProducts();
+
+        updateCreateTotal();
+
+        showCreateSuccess(
+            existing
+                ? `Đã tăng số lượng ${product.TenSanPham} trong đơn hàng.`
+                : `Đã thêm ${product.TenSanPham} vào đơn hàng.`
+        );
+    }
+
+    // ========================================
+    // HIỂN THỊ SẢN PHẨM ĐÃ CHỌN
+    // ========================================
+
+    function renderCreateProducts() {
+
+        createProductList.replaceChildren();
+
+        if (createItems.size === 0) {
+
+            const row = document.createElement('tr');
+
+            const cell = createElement(
+                'td',
+                'order-create-empty',
+                'Chưa có sản phẩm nào được chọn.'
+            );
+
+            cell.colSpan = 6;
+
+            row.appendChild(cell);
+
+            createProductList.appendChild(row);
+
+            return;
+        }
+
+        createItems.forEach(function (item, id) {
+
+            const row = document.createElement('tr');
+
+            // Cột sản phẩm
+
+            const nameCell = document.createElement('td');
+
+            const nameInfo = createElement(
+                'div',
+                'order-create-item-name'
+            );
+
+            nameInfo.append(
+
+                createElement(
+                    'strong',
+                    '',
+                    item.TenSanPham
+                ),
+
+                createElement(
+                    'span',
+                    '',
+                    [
+                        item.MauSac,
+                        item.KichThuoc
+                    ].filter(Boolean).join(' - ')
+                )
+            );
+
+            nameCell.appendChild(nameInfo);
+
+            // Cột đơn giá
+
+            const priceCell = createElement(
+                'td',
+                '',
+                formatMoney(item.GiaBienThe)
+            );
+
+            // Cột tồn kho khả dụng
+
+            const stockCell = createElement(
+                'td',
+                '',
+                item.SoLuongCoTheBan
+            );
+
+            // Cột số lượng
+
+            const qtyCell = document.createElement('td');
+
+            const qtyInput = createElement(
+                'input',
+                'order-create-qty'
+            );
+
+            qtyInput.type = 'number';
+            qtyInput.min = '1';
+
+            qtyInput.max = String(
+                Math.min(item.SoLuongCoTheBan, 10000)
+            );
+
+            qtyInput.step = '1';
+            qtyInput.value = item.SoLuong;
+
+            qtyInput.setAttribute(
+                'aria-label',
+                'Số lượng ' + item.TenSanPham
+            );
+
+            qtyCell.appendChild(qtyInput);
+
+            // Cột thành tiền
+
+            const totalCell = createElement(
+                'td',
+                '',
+                formatMoney(
+                    item.GiaBienThe * item.SoLuong
+                )
+            );
+
+            // Thay đổi số lượng
+
+            qtyInput.addEventListener('change', function () {
+
+                if (isCreatingOrder) return;
+
+                hideCreateError();
+
+                const maxQty = Math.min(
+                    item.SoLuongCoTheBan,
+                    10000
+                );
+
+                let qty = Number(qtyInput.value);
+
+                if (!Number.isInteger(qty) || qty < 1) {
+
+                    qty = 1;
+                }
+
+                if (qty > maxQty) {
+
+                    qty = maxQty;
+
+                    showCreateError(
+                        'Số lượng vượt quá tồn kho hoặc giới hạn cho phép.'
+                    );
+                }
+
+                item.SoLuong = qty;
+
+                qtyInput.value = qty;
+
+                totalCell.textContent = formatMoney(
+                    item.GiaBienThe * qty
+                );
+
+                updateCreateTotal();
+            });
+
+            // Cột xóa sản phẩm
+
+            const removeCell = document.createElement('td');
+
+            const removeButton = createElement(
+                'button',
+                'order-remove-product-btn',
+                '×'
+            );
+
+            removeButton.type = 'button';
+
+            removeButton.setAttribute(
+                'aria-label',
+                'Xóa ' + item.TenSanPham
+            );
+
+            removeButton.addEventListener('click', function () {
+
+                if (isCreatingOrder) return;
+
+                createItems.delete(id);
+
+                hideCreateError();
+
+                renderCreateProducts();
+
+                updateCreateTotal();
+            });
+
+            removeCell.appendChild(removeButton);
+
+            row.append(
+
+                nameCell,
+                priceCell,
+                stockCell,
+                qtyCell,
+                totalCell,
+                removeCell
+            );
+
+            createProductList.appendChild(row);
+        });
+    }
+
+    // ========================================
+    // TÍNH PHÍ VẬN CHUYỂN
+    // ========================================
+
+    function calculateCreateShipping() {
+
+        const city = province.value.trim();
+
+        if (!city) return null;
+
+        const normalized = city
+
+            .normalize('NFD')
+
+            .replace(/[\u0300-\u036f]/g, '')
+
+            .replace(/đ/g, 'd')
+
+            .replace(/Đ/g, 'D')
+
+            .toLowerCase();
+
+        // TP.HCM: Miễn phí
+        // Các tỉnh thành khác: 35.000đ
+
+        return normalized === 'thanh pho ho chi minh'
+            ? 0
+            : 35000;
+    }
+
+    // ========================================
+    // TÍNH TỔNG TIỀN ĐƠN HÀNG
+    // ========================================
+
+    function updateCreateTotal() {
+
+        let subtotal = 0;
+
+        createItems.forEach(function (item) {
+
+            subtotal +=
+                item.GiaBienThe * item.SoLuong;
+        });
+
+        const shippingFee = calculateCreateShipping();
+
+        const total = subtotal + (shippingFee ?? 0);
+
+        setText(
+            'createSubtotal',
+            formatMoney(subtotal)
+        );
+
+        setText(
+            'createShippingFee',
+
+            shippingFee === null
+                ? '—'
+                : shippingFee === 0
+                    ? 'Miễn phí'
+                    : formatMoney(shippingFee)
+        );
+
+        setText(
+            'createGrandTotal',
+            formatMoney(total)
+        );
+    }
+
+    province.addEventListener(
+        'change',
+        updateCreateTotal
+    );
+
+    // ========================================
+    // KIỂM TRA DỮ LIỆU TẠO ĐƠN
+    // ========================================
+
+    function validateCreateOrder() {
+
+        hideCreateError();
+
+        // Kiểm tra tài khoản khách hàng
+
+        if (getCustomerType() === 'member') {
+
+            if (!customerId.value) {
+
+                showCreateError(
+                    'Vui lòng chọn tài khoản khách hàng.'
+                );
+
+                return false;
+            }
+
+        }
+
+        // Kiểm tra tên người nhận
+
+        if (!recipientName.value.trim()) {
+
+            showCreateError(
+                'Vui lòng nhập tên người nhận.'
+            );
+
+            recipientName.focus();
+
+            return false;
+        }
+
+        // Kiểm tra số điện thoại
+
+        if (!/^0[0-9]{9}$/.test(
+            recipientPhone.value.trim()
+        )) {
+
+            showCreateError(
+                'Số điện thoại phải có 10 chữ số và bắt đầu bằng số 0.'
+            );
+
+            recipientPhone.focus();
+
+            return false;
+        }
+
+        // Kiểm tra tỉnh thành
+
+        if (!province.value) {
+
+            showCreateError(
+                'Vui lòng chọn tỉnh/thành phố.'
+            );
+
+            province.focus();
+
+            return false;
+        }
+
+        // Kiểm tra địa chỉ
+
+        if (!recipientAddress.value.trim()) {
+
+            showCreateError(
+                'Vui lòng nhập địa chỉ nhận hàng.'
+            );
+
+            recipientAddress.focus();
+
+            return false;
+        }
+
+        const fullAddress =
+            recipientAddress.value.trim() +
+            ', ' +
+            province.value;
+
+        if ([...fullAddress].length > 225) {
+
+            showCreateError(
+                'Địa chỉ đầy đủ không được vượt quá 225 ký tự.'
+            );
+
+            return false;
+        }
+
+        // Kiểm tra danh sách sản phẩm
+
+        if (createItems.size === 0) {
+
+            showCreateError(
+                'Vui lòng chọn ít nhất một sản phẩm.'
+            );
+
+            return false;
+        }
+
+        for (const item of createItems.values()) {
+
+            if (
+                !Number.isInteger(item.SoLuong) ||
+                item.SoLuong < 1 ||
+                item.SoLuong > item.SoLuongCoTheBan ||
+                item.SoLuong > 10000
+            ) {
+
+                showCreateError(
+                    'Số lượng sản phẩm không hợp lệ: ' +
+                    item.TenSanPham
+                );
+
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // ========================================
+    // GỬI YÊU CẦU TẠO ĐƠN HÀNG
+    // ========================================
+
+    async function submitCreateOrder(event) {
+
+        event.preventDefault();
+
+        if (isCreatingOrder) return;
+
+        if (!validateCreateOrder()) return;
+
+        // Chuẩn bị dữ liệu gửi về Controller
+
+        const payload = {
+
+            NguoiDungID:
+
+                getCustomerType() === 'member'
+
+                    ? Number(customerId.value)
+
+                    : null,
+
+            TenNguoiNhan:
+                recipientName.value.trim(),
+
+            SoDienThoaiNguoiNhan:
+                recipientPhone.value.trim(),
+
+            DiaChi:
+                recipientAddress.value.trim(),
+
+            ThanhPho:
+                province.value,
+
+            items: Array.from(
+                createItems.values()
+            ).map(function (item) {
+
+                return {
+
+                    BienTheID: item.BienTheID,
+
+                    SoLuong: item.SoLuong
+                };
+            })
+        };
+
+        // Ngăn gửi yêu cầu nhiều lần
+
+        isCreatingOrder = true;
+
+        abortCustomerSearch();
+        abortProductSearch();
+
+        const controls = Array.from(
+            createForm.querySelectorAll(
+                'input, select, textarea, button'
+            )
+        );
+
+        const previousStates = controls.map(
+            element => element.disabled
+        );
+
+        controls.forEach(function (element) {
+
+            element.disabled = true;
+        });
+
+        btnCreateSubmit.textContent =
+            'Đang tạo đơn hàng...';
+
+        hideCreateError();
+
+        let created = false;
+
+        try {
+
+            const response = await fetch(
+                config.storeUrl,
+                {
+
+                    method: 'POST',
+
+                    headers: {
+
+                        'Content-Type': 'application/json',
+
+                        'Accept': 'application/json',
+
+                        'X-CSRF-TOKEN': config.csrfToken,
+
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+
+                    body: JSON.stringify(payload)
+                }
+            );
+
+            const result = await readResponse(response);
+
+            created = true;
+
+            // Lưu thông báo thành công
+
+            try {
+
+                sessionStorage.setItem(
+
+                    'adminOrderSuccess',
+
+                    result.data?.MaDonHang
+
+                        ? 'Tạo đơn hàng #' +
+                          result.data.MaDonHang +
+                          ' thành công.'
+
+                        : result.message ||
+                          'Tạo đơn hàng thành công.'
+                );
+
+            } catch {
+
+                // Không ảnh hưởng đến việc tạo đơn
+            }
+
+            // Quay về danh sách tất cả đơn hàng
+
+            window.location.assign(config.indexUrl);
+
+        } catch (error) {
+
+            showCreateError(error.message);
+
+            createError.scrollIntoView({
+
+                block: 'nearest'
+            });
+
+        } finally {
+
+            if (!created) {
+
+                isCreatingOrder = false;
+
+                controls.forEach(function (element, index) {
+
+                    element.disabled = previousStates[index];
+                });
+
+                btnCreateSubmit.textContent =
+                    'Tạo đơn hàng';
+            }
+        }
+    }
+
+    // ========================================
+    // SỰ KIỆN NÚT TẠO ĐƠN HÀNG
+    // ========================================
+
+    btnCreateOrder.addEventListener(
+        'click',
+        openCreateModal
+    );
+
+    document.getElementById('orderCreateClose')
+        .addEventListener(
+            'click',
+            closeCreateModal
+        );
+
+    btnCreateCancel.addEventListener(
+        'click',
+        closeCreateModal
+    );
+
+    btnSearchCustomer.addEventListener(
+        'click',
+        searchCreateCustomers
+    );
+
+    btnSearchProduct.addEventListener(
+        'click',
+        searchCreateProducts
+    );
+
+    createForm.addEventListener(
+        'submit',
+        submitCreateOrder
+    );
+
+    // ========================================
+    // NHẤN ENTER ĐỂ TÌM KIẾM
+    // ========================================
+
+    customerSearch.addEventListener(
+        'keydown',
+        function (event) {
+
+            if (event.key === 'Enter') {
+
+                event.preventDefault();
+
+                searchCreateCustomers();
+            }
+        }
+    );
+
+    productSearch.addEventListener(
+        'keydown',
+        function (event) {
+
+            if (event.key === 'Enter') {
+
+                event.preventDefault();
+
+                searchCreateProducts();
+            }
+        }
+    );
+
+    // ========================================
+    // NHẤN BÊN NGOÀI ĐỂ ĐÓNG POPUP
+    // ========================================
+
+    createModal.addEventListener(
+        'click',
+        function (event) {
+
+            if (event.target === createModal) {
+
+                closeCreateModal();
+            }
+        }
+    );
+
+    // ========================================
+    // NHẤN ESC ĐỂ ĐÓNG POPUP
+    // ========================================
+
+    document.addEventListener(
+        'keydown',
+        function (event) {
+
+            if (
+                event.key === 'Escape' &&
+                !createModal.hidden
+            ) {
+
+                closeCreateModal();
+            }
+        }
+    );
+
+
 });

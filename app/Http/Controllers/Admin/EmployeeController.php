@@ -53,20 +53,24 @@ class EmployeeController extends Controller
 
         // Tìm kiếm nhân viên
         if ($keyword !== '') {
-            $query->where(function ($q) use ($keyword) {
+            $sqlite = $query->getConnection()->getDriverName() === 'sqlite';
+            $fullName = $sqlite
+                ? "Ho || ' ' || Ten"
+                : "CONCAT(Ho, ' ', Ten)";
+            $employeeCode = $sqlite
+                ? "'NV' || printf('%03d', NguoiDungID)"
+                : "CONCAT('NV', LPAD(NguoiDungID, 3, '0'))";
+
+            $query->where(function ($q) use ($keyword, $fullName, $employeeCode) {
                 $q->where('Ho', 'like', "%{$keyword}%")
                     ->orWhere('Ten', 'like', "%{$keyword}%")
                     ->orWhere('Email', 'like', "%{$keyword}%")
                     ->orWhere('SoDienThoai', 'like', "%{$keyword}%")
+                    ->orWhereRaw("$fullName LIKE ?", ["%{$keyword}%"])
                     ->orWhereRaw(
-                        "CONCAT(Ho, ' ', Ten) LIKE ?",
-                        ["%{$keyword}%"]
+                        "$employeeCode LIKE ?",
+                        ["%" . strtoupper($keyword) . "%"]
                     );
-
-                // Tìm kiếm theo mã nhân viên: NV001, NV002...
-                if (preg_match('/^(NV)?0*(\d+)$/i', $keyword, $matches)) {
-                    $q->orWhere('NguoiDungID', (int) $matches[2]);
-                }
             });
         }
 

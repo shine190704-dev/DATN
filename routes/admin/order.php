@@ -7,13 +7,28 @@ Route::prefix('admin/orders')
     ->name('admin.order.')
     ->group(function () {
 
+        // Danh sách đơn hàng
         Route::get('/', [OrderController::class, 'index'])
             ->name('index');
 
+        // Tìm kiếm khách hàng
+        Route::get('/search-customers', [OrderController::class, 'searchCustomers'])
+            ->name('searchCustomers');
+
+        // Tìm kiếm sản phẩm và biến thể
+        Route::get('/search-products', [OrderController::class, 'searchProducts'])
+            ->name('searchProducts');
+
+        // Tạo đơn hàng hộ khách hàng
+        Route::post('/', [OrderController::class, 'store'])
+            ->name('store');
+
+        // Xem chi tiết đơn hàng
         Route::get('/{id}', [OrderController::class, 'show'])
             ->whereNumber('id')
             ->name('show');
 
+        // Cập nhật trạng thái đơn hàng
         Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])
             ->whereNumber('id')
             ->name('updateStatus');

@@ -35,7 +35,7 @@
                 type="text"
                 name="keyword"
                 value="{{ $keyword ?? '' }}"
-                placeholder="Tìm kiếm nhân viên..."
+                placeholder="Tìm theo tên hoặc mã nhân viên..."
                 autocomplete="off"
             >
 
@@ -643,7 +643,7 @@
 
             </div>
 
-            <form id="employeeResetForm">
+            <form id="employeeResetForm" novalidate>
 
                 @csrf
 

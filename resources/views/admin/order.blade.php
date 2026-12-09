@@ -105,8 +105,10 @@
     </div>
 
     {{-- ========================================
-         TÌM KIẾM ĐƠN HÀNG
-    ======================================== --}}
+     TÌM KIẾM VÀ TẠO ĐƠN HÀNG
+======================================== --}}
+
+<div class="order-toolbar">
 
     <form
         action="{{ route('admin.order.index') }}"
@@ -144,6 +146,18 @@
         </button>
 
     </form>
+
+    {{-- Nút tạo đơn hàng hộ khách hàng --}}
+    <button
+        type="button"
+        class="order-create-btn"
+        id="btnCreateOrder"
+    >
+        <span>+</span>
+        Tạo đơn hàng
+    </button>
+
+</div>
 
     {{-- ========================================
          BẢNG DANH SÁCH ĐƠN HÀNG
@@ -580,9 +594,471 @@
 
 </div>
 
+
+
+{{-- ========================================
+     POPUP TẠO ĐƠN HÀNG
+======================================== --}}
+
+<div
+    class="order-modal-overlay"
+    id="orderCreateModal"
+    aria-hidden="true"
+    hidden
+>
+
+    <div
+        class="order-create-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="orderCreateTitle"
+    >
+
+        {{-- Nút đóng popup --}}
+        <button
+            type="button"
+            class="order-modal-close"
+            id="orderCreateClose"
+            aria-label="Đóng"
+        >
+            ×
+        </button>
+
+        {{-- Tiêu đề --}}
+        <div class="order-create-heading">
+
+            <h3 id="orderCreateTitle">
+                TẠO ĐƠN HÀNG
+            </h3>
+
+        </div>
+
+        {{-- Form tạo đơn hàng --}}
+        <form id="orderCreateForm">
+
+            @csrf
+
+            {{-- Thông báo lỗi --}}
+            <div
+                id="orderCreateError"
+                class="order-create-error"
+                role="alert"
+                hidden
+            ></div>
+
+            <div class="order-create-body">
+
+                {{-- ========================================
+                     1. THÔNG TIN KHÁCH HÀNG
+                ======================================== --}}
+
+                <section class="order-create-section">
+
+                    <h4>1. THÔNG TIN KHÁCH HÀNG</h4>
+
+                    <div class="order-customer-types">
+
+                        <label class="order-radio-option">
+
+                            <input
+                                type="radio"
+                                name="customerType"
+                                value="guest"
+                                checked
+                            >
+
+                            <span>
+                                Khách hàng chưa có tài khoản
+                            </span>
+
+                        </label>
+
+                        <label class="order-radio-option">
+
+                            <input
+                                type="radio"
+                                name="customerType"
+                                value="member"
+                            >
+
+                            <span>
+                                Khách hàng đã có tài khoản
+                            </span>
+
+                        </label>
+
+                    </div>
+
+                    {{-- ID khách hàng được chọn --}}
+                    <input
+                        type="hidden"
+                        name="NguoiDungID"
+                        id="createCustomerId"
+                        value=""
+                    >
+
+                    {{-- Tìm kiếm khách hàng có tài khoản --}}
+                    <div id="createCustomerSearchGroup" hidden>
+
+                        <div class="order-create-search">
+
+                            <input
+                                type="text"
+                                id="createCustomerSearch"
+                                maxlength="100"
+                                placeholder="Nhập tên, email hoặc số điện thoại..."
+                                aria-label="Tìm kiếm khách hàng"
+                            >
+
+                            <button
+                                type="button"
+                                id="btnSearchCustomer"
+                                class="order-create-search-btn"
+                                aria-label="Tìm kiếm"
+                            >
+
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                >
+                                    <circle cx="11" cy="11" r="7"/>
+                                    <path d="M16 16l5 5"/>
+                                </svg>
+
+                            </button>
+
+                        </div>
+
+                        {{-- Kết quả tìm kiếm --}}
+                        <div
+                            id="createCustomerResults"
+                            class="order-customer-results"
+                            aria-live="polite"
+                        ></div>
+
+                        {{-- Khách hàng đã chọn --}}
+                        <div
+                            id="createSelectedCustomer"
+                            class="order-selected-customer"
+                            hidden
+                        ></div>
+
+                    </div>
+
+                </section>
+
+                {{-- ========================================
+                     2. THÔNG TIN NGƯỜI NHẬN
+                ======================================== --}}
+
+                <section class="order-create-section">
+
+                    <h4>2. THÔNG TIN NGƯỜI NHẬN</h4>
+
+                    <div class="order-create-grid">
+
+                        {{-- Họ và tên --}}
+                        <div class="order-create-field">
+
+                            <label for="createRecipientName">
+                                Họ và tên <span>*</span>
+                            </label>
+
+                            <input
+                                type="text"
+                                id="createRecipientName"
+                                name="TenNguoiNhan"
+                                maxlength="150"
+                                placeholder="Nhập họ và tên"
+                                required
+                            >
+
+                        </div>
+
+                        {{-- Số điện thoại --}}
+                        <div class="order-create-field">
+
+                            <label for="createRecipientPhone">
+                                Số điện thoại <span>*</span>
+                            </label>
+
+                            <input
+                                type="tel"
+                                id="createRecipientPhone"
+                                name="SoDienThoaiNguoiNhan"
+                                maxlength="10"
+                                minlength="10"
+                                pattern="0[0-9]{9}"
+                                inputmode="numeric"
+                                placeholder="Nhập số điện thoại"
+                                required
+                            >
+
+                        </div>
+
+                        {{-- Tỉnh thành --}}
+                        <div class="order-create-field order-create-full">
+
+                            <label for="createProvince">
+                                Tỉnh/Thành phố <span>*</span>
+                            </label>
+
+                            <select
+                                id="createProvince"
+                                name="ThanhPho"
+                                required
+                            >
+
+                                <option value="">
+                                    Chọn tỉnh/thành phố
+                                </option>
+
+                                @foreach ($provinces as $province)
+
+                                    <option value="{{ $province }}">
+                                        {{ $province }}
+                                    </option>
+
+                                @endforeach
+
+                            </select>
+
+                        </div>
+
+                        {{-- Địa chỉ nhận hàng --}}
+                        <div class="order-create-field order-create-full">
+
+                            <label for="createRecipientAddress">
+                                Địa chỉ nhận hàng <span>*</span>
+                            </label>
+
+                            <textarea
+                                id="createRecipientAddress"
+                                name="DiaChi"
+                                rows="2"
+                                maxlength="225"
+                                placeholder="Số nhà, tên đường, phường/xã..."
+                                required
+                            ></textarea>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+                {{-- ========================================
+                     3. SẢN PHẨM ĐẶT HÀNG
+                ======================================== --}}
+
+                <section class="order-create-section">
+
+                    <h4>3. SẢN PHẨM ĐẶT HÀNG</h4>
+
+                    {{-- Tìm kiếm sản phẩm --}}
+                    <div class="order-create-search">
+
+                        <input
+                            type="text"
+                            id="createProductSearch"
+                            maxlength="200"
+                            placeholder="Tìm kiếm tên sản phẩm hoặc SKU..."
+                            aria-label="Tìm kiếm sản phẩm"
+                        >
+
+                        <button
+                            type="button"
+                            id="btnSearchProduct"
+                            class="order-create-search-btn"
+                            aria-label="Tìm kiếm"
+                        >
+
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                            >
+                                <circle cx="11" cy="11" r="7"/>
+                                <path d="M16 16l5 5"/>
+                            </svg>
+
+                        </button>
+
+                    </div>
+
+                    {{-- Danh sách kết quả tìm kiếm --}}
+                    <div
+                        id="createProductResults"
+                        class="order-create-product-results"
+                        aria-live="polite"
+                    ></div>
+
+                    <div
+                        id="orderCreateSuccess"
+                        class="order-create-success"
+                        role="status"
+                        aria-live="polite"
+                        hidden
+                    ></div>
+
+                    {{-- Danh sách sản phẩm đã chọn --}}
+                    <div class="order-create-table-wrap">
+
+                        <table class="order-create-table">
+
+                            <thead>
+
+                                <tr>
+                                    <th>Sản phẩm</th>
+                                    <th>Đơn giá</th>
+                                    <th>Tồn khả dụng</th>
+                                    <th>Số lượng</th>
+                                    <th>Thành tiền</th>
+                                    <th>Xóa</th>
+                                </tr>
+
+                            </thead>
+
+                            <tbody id="createProductList">
+
+                                <tr id="createProductEmpty">
+
+                                    <td
+                                        colspan="6"
+                                        class="order-create-empty"
+                                    >
+                                        Chưa có sản phẩm nào được chọn.
+                                    </td>
+
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </section>
+
+                {{-- ========================================
+                     4. THANH TOÁN
+                ======================================== --}}
+
+                <section class="order-create-section">
+
+                    <h4>4. THANH TOÁN</h4>
+
+                    <div class="order-create-payment">
+
+                        <span>Phương thức thanh toán</span>
+
+                        <span class="order-payment order-payment-cod">
+                            COD
+                        </span>
+
+                        <input
+                            type="hidden"
+                            name="PhuongThucThanhToan"
+                            value="cod"
+                        >
+
+                    </div>
+
+                    <div class="order-create-payment-note">
+                        Thanh toán khi nhận hàng
+                    </div>
+
+                    <div class="order-create-summary">
+
+                        {{-- Tiền sản phẩm --}}
+                        <div class="order-create-summary-row">
+
+                            <span>Tiền sản phẩm</span>
+
+                            <strong id="createSubtotal">
+                                0đ
+                            </strong>
+
+                        </div>
+
+                        {{-- Phí vận chuyển --}}
+                        <div class="order-create-summary-row">
+
+                            <span>Phí vận chuyển</span>
+
+                            <strong id="createShippingFee">
+                                —
+                            </strong>
+
+                        </div>
+
+                        {{-- Giảm giá --}}
+                        <div class="order-create-summary-row">
+
+                            <span>Giảm giá</span>
+
+                            <strong>0đ</strong>
+
+                        </div>
+
+                        <div class="order-create-summary-divider"></div>
+
+                        {{-- Tổng thanh toán --}}
+                        <div class="order-create-summary-row order-create-total">
+
+                            <span>Tổng thanh toán</span>
+
+                            <strong id="createGrandTotal">
+                                0đ
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+            {{-- ========================================
+                 NÚT THAO TÁC
+            ======================================== --}}
+
+            <div class="order-create-footer">
+
+                <button
+                    type="button"
+                    class="order-create-cancel"
+                    id="btnCancelCreateOrder"
+                >
+                    Hủy bỏ
+                </button>
+
+                <button
+                    type="submit"
+                    class="order-create-submit"
+                    id="btnSubmitCreateOrder"
+                >
+                    Tạo đơn hàng
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+
 {{-- ========================================
      CẤU HÌNH JAVASCRIPT
 ======================================== --}}
+
+
 
 <div
     id="orderPageConfig"
@@ -597,6 +1073,21 @@
         'updateStatusUrl' => route(
             'admin.order.updateStatus',
             ['id' => '__ID__']
+        ),
+
+        // Route tìm kiếm khách hàng
+        'searchCustomersUrl' => route(
+            'admin.order.searchCustomers'
+        ),
+
+        // Route tìm kiếm sản phẩm
+        'searchProductsUrl' => route(
+            'admin.order.searchProducts'
+        ),
+
+        // Route tạo đơn hàng
+        'storeUrl' => route(
+            'admin.order.store'
         ),
 
         'csrfToken' => csrf_token(),
