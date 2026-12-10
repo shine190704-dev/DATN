@@ -23,6 +23,7 @@ use App\Models\ThuongHieu;
 use App\Models\User;
 use App\Models\YeuCauHoanTien;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -88,6 +89,15 @@ class EloquentModelConversionTest extends TestCase
 
         $this->assertInstanceOf(NguoiDung::class, $user);
         $this->assertSame(1, $user->getKey());
+    }
+
+    public function test_nguoi_dung_casts_email_verification_date_as_datetime(): void
+    {
+        $user = new NguoiDung;
+        $user->NgayXacThucEmail = '2026-12-10 12:00:00';
+
+        $this->assertContains('NgayXacThucEmail', $user->getFillable());
+        $this->assertInstanceOf(Carbon::class, $user->NgayXacThucEmail);
     }
 
     public function test_category_admin_page_renders_through_the_admin_layout(): void

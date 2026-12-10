@@ -14,6 +14,7 @@ class NguoiDung extends LegacyModel
         'Email',
         'SoDienThoai',
         'NgaySinh',
+        'NgayXacThucEmail',
         'MatKhau',
         'VaiTro',
         'TrangThai',
@@ -27,5 +28,9 @@ class NguoiDung extends LegacyModel
     protected $hidden = [
         'MatKhau',
         'MaDatLaiMatKhau',
+    ];
+
+    protected $casts = [
+        'NgayXacThucEmail' => 'datetime',
     ];
 }

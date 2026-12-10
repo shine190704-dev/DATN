@@ -3,6 +3,10 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\user\Account\AuthController;
 
+// =========================================================
+// ĐĂNG NHẬP - ĐĂNG KÝ - ĐĂNG XUẤT
+// =========================================================
+
 Route::get('/dang-nhap', [AuthController::class, 'showLogin'])
     ->name('login');
 
@@ -10,14 +14,35 @@ Route::get('/dang-ky', [AuthController::class, 'showRegister'])
     ->name('register');
 
 Route::post('/dang-ky', [AuthController::class, 'register'])
+    ->middleware('throttle:5,1')
     ->name('register.submit');
 
 Route::post('/dang-nhap', [AuthController::class, 'login'])
-    ->middleware('throttle:5,1') // tối đa 5 lần / 1 phút, chống brute-force mật khẩu
+    ->middleware('throttle:5,1')
     ->name('login.submit');
 
 Route::post('/dang-xuat', [AuthController::class, 'logout'])
     ->name('logout');
+
+
+// =========================================================
+// XÁC THỰC EMAIL ĐĂNG KÝ
+// =========================================================
+
+// Trang thông báo yêu cầu xác thực email
+Route::get('/xac-thuc-email', [AuthController::class, 'showVerifyEmail'])
+    ->name('verification.notice');
+
+// Xử lý đường dẫn xác thực được gửi qua email
+Route::get('/xac-thuc-email/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+    ->whereNumber('id')
+    ->middleware('throttle:10,1')
+    ->name('verification.verify');
+
+// Gửi lại email xác thực
+Route::post('/xac-thuc-email/gui-lai', [AuthController::class, 'resendVerificationEmail'])
+    ->middleware('throttle:1,1')
+    ->name('verification.resend');
 
 
 // =========================================================
@@ -28,10 +53,10 @@ Route::get('/quen-mat-khau', [AuthController::class, 'showForgotPassword'])
     ->name('password.request');
 
 Route::post('/quen-mat-khau', [AuthController::class, 'sendResetLink'])
-    ->middleware('throttle:3,1') // tối đa 3 lần / 1 phút, chống spam gửi mail
+    ->middleware('throttle:3,1')
     ->name('password.email');
 
-// Trang hiển thị form nhập mật khẩu mới (link trong email trỏ vào đây)
+// Trang hiển thị form nhập mật khẩu mới
 Route::get('/dat-lai-mat-khau/{token}', [AuthController::class, 'showResetPassword'])
     ->name('password.reset');
 

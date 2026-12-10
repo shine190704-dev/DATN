@@ -22,6 +22,12 @@
                 </div>
             @endif
 
+            @if (session('error'))
+                <div class="customer-profile-error" role="alert">
+                    {{ session('error') }}
+                </div>
+            @endif
+
             <section class="customer-profile-card" aria-labelledby="customerProfileCardTitle">
 
                 <h2
@@ -129,7 +135,7 @@
             <div class="customer-profile-modal-body">
 
                 <div class="customer-profile-form-group">
-                    <label for="HoTen">Họ và tên <span>*</span></label>
+                    <label for="HoTen">Họ và tên</label>
                     <input
                         type="text"
                         id="HoTen"
@@ -150,7 +156,7 @@
                 </div>
 
                 <div class="customer-profile-form-group">
-                    <label for="SoDienThoai">Số điện thoại <span>*</span></label>
+                    <label for="SoDienThoai">Số điện thoại</label>
                     <input
                         type="tel"
                         id="SoDienThoai"
@@ -174,13 +180,13 @@
                 </div>
 
                 <div class="customer-profile-form-group">
-                    <label for="Email">Email <span>*</span></label>
+                    <label for="Email">Email</label>
                     <input
                         type="email"
                         id="Email"
                         name="Email"
                         value="{{ old('Email', $user->Email) }}"
-                        maxlength="255"
+                        maxlength="100"
                         autocomplete="email"
                         aria-describedby="EmailError"
                         aria-invalid="{{ $errors->has('Email') ? 'true' : 'false' }}"
@@ -271,7 +277,10 @@
 
             <div class="customer-profile-modal-body">
 
-                @if ($errors->has('current_password') || $errors->has('new_password'))
+                @if (
+                        $errors->has('new_password') ||
+                        ($errors->has('current_password') && !session()->hasOldInput('Email'))
+                    )
                     <div
                         id="profilePasswordError"
                         class="customer-profile-error"
@@ -291,7 +300,7 @@
                 @endif
 
                 <div class="customer-profile-form-group">
-                    <label for="current_password">Mật khẩu hiện tại <span>*</span></label>
+                    <label for="current_password">Mật khẩu hiện tại</label>
                     <div class="customer-password-input">
                         <input
                             type="password"
@@ -322,7 +331,7 @@
                 </div>
 
                 <div class="customer-profile-form-group">
-                    <label for="new_password">Mật khẩu mới <span>*</span></label>
+                    <label for="new_password">Mật khẩu mới</label>
                     <div class="customer-password-input">
                         <input
                             type="password"
@@ -355,7 +364,7 @@
                 </div>
 
                 <div class="customer-profile-form-group">
-                    <label for="new_password_confirmation">Xác nhận mật khẩu mới <span>*</span></label>
+                    <label for="new_password_confirmation">Xác nhận mật khẩu mới</label>
                     <div class="customer-password-input">
                         <input
                             type="password"
@@ -414,8 +423,21 @@
 
 <div
     id="customerProfileConfig"
-    data-open-password="{{ $errors->has('current_password') || $errors->has('new_password') ? 'true' : 'false' }}"
-    data-open-edit="{{ $errors->has('HoTen') || $errors->has('SoDienThoai') || $errors->has('Email') || $errors->has('NgaySinh') ? 'true' : 'false' }}"
+
+    data-open-password="{{
+        $errors->has('new_password') ||
+        ($errors->has('current_password') && !session()->hasOldInput('Email'))
+        ? 'true' : 'false'
+    }}"
+
+    data-open-edit="{{
+        $errors->has('HoTen') ||
+        $errors->has('SoDienThoai') ||
+        $errors->has('Email') ||
+        $errors->has('NgaySinh')
+        ? 'true' : 'false'
+    }}"
+
     hidden
 ></div>
 

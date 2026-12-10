@@ -1162,69 +1162,14 @@
     line-height: 1.7;
 }
 
-@media (max-width: 900px) {
-    .customer-profile-page {
-        flex-direction: column;
-    }
+/* Thông báo lỗi gửi email */
 
-    .customer-profile-page .account-sidebar {
-        width: 100%;
-        min-height: auto;
-        transform: none;
-        border-right: 0;
-        border-bottom: 1px solid #FFD45A;
-        padding: 18px 20px;
-    }
-
-    .customer-profile-page .account-menu {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
-
-    .account-content.customer-profile-content {
-        align-items: flex-start;
-        padding: 28px 20px;
-    }
-}
-
-@media (max-width: 560px) {
-    .customer-profile-card {
-        padding: 24px 18px;
-    }
-
-    .customer-profile-grid {
-        grid-template-columns: 1fr;
-        row-gap: 18px;
-    }
-
-    .customer-profile-actions {
-        gap: 10px;
-    }
-
-    .customer-profile-actions .customer-profile-btn {
-        width: 100%;
-    }
-
-    .customer-profile-overlay {
-        padding: 12px;
-    }
-
-    .customer-profile-modal {
-        max-height: 94vh;
-        max-height: 94dvh;
-        padding: 14px;
-    }
-
-    .customer-profile-modal-body {
-        padding: 18px;
-    }
-
-    .customer-profile-modal-footer {
-        gap: 10px;
-    }
-
-    .customer-profile-modal-footer .customer-profile-btn {
-        width: 50%;
-    }
+.customer-profile-wrapper > .customer-profile-error {
+    margin-bottom: 16px;
+    padding: 11px 14px;
+    border: 1px solid #F1BBC8;
+    border-radius: 8px;
+    background: #FDE9ED;
+    color: #AC566B;
+    font-size: 13px;
 }

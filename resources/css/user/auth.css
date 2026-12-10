@@ -264,3 +264,102 @@
     margin-bottom: 8px;
 }
 
+/* =========================
+   XÁC THỰC EMAIL
+========================= */
+
+.verify-email-page {
+    padding-top: 65px;
+    padding-bottom: 80px;
+}
+
+.verify-email-page .verify-email-box {
+    width: 420px;
+    min-height: unset;
+    padding: 25px 40px 28px;
+}
+
+.verify-email-page .auth-box h2 {
+    margin-bottom: 18px;
+}
+
+/* Nội dung hướng dẫn */
+
+.verify-email-description {
+    margin: 0 0 18px;
+    color: #FFFFFF;
+    font-size: 12px;
+    line-height: 1.7;
+    text-align: center;
+}
+
+.verify-email-description strong {
+    color: #FFD45A;
+}
+
+/* Thông báo */
+
+.verify-email-page .auth-success {
+    margin: 0 0 12px;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.verify-email-page .auth-error {
+    margin: 0 0 12px;
+}
+
+/* Ô nhập email */
+
+.verify-email-page .auth-field {
+    margin-bottom: 12px;
+}
+
+.verify-email-page .auth-field input {
+    height: 35px;
+}
+
+/* Ghi chú */
+
+.verify-email-note {
+    margin: 0 0 16px;
+    color: #FFFFFF;
+    font-size: 10px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* Nút thao tác */
+
+.verify-email-page .forgot-password-actions {
+    gap: 12px;
+}
+
+.verify-email-page .auth-button {
+    height: 35px;
+    font-size: 12px;
+}
+
+/* Xác thực thành công */
+
+.verify-email-icon {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 12px;
+    color: #FFD45A;
+}
+
+.verify-email-actions {
+    display: flex;
+    justify-content: center;
+}
+
+.verify-email-actions .auth-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 180px;
+    margin-top: 0;
+    text-decoration: none;
+}
+

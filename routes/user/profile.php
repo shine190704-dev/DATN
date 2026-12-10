@@ -23,6 +23,19 @@ Route::put('/thong-tin-ca-nhan', [ProfileController::class, 'update'])
 
 
 // =========================
+// XÁC THỰC THAY ĐỔI EMAIL
+// =========================
+
+Route::get(
+    '/thong-tin-ca-nhan/xac-thuc-email/{id}',
+    [ProfileController::class, 'verifyEmailChange']
+)
+    ->whereNumber('id')
+    ->middleware('throttle:10,1')
+    ->name('profile.email.verify');
+
+
+// =========================
 // ĐỔI MẬT KHẨU
 // =========================
 

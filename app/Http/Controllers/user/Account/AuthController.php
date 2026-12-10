@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -480,7 +482,7 @@ Mail::html(
         // đồng thời, đảm bảo cột Email và SoDienThoai có UNIQUE
         // constraint ở tầng database để tránh trùng do race condition.
         try {
-            NguoiDung::query()->from('NguoiDung')->insert([
+            $id = NguoiDung::query()->insertGetId([
                 'Ho' => $ho,
 
                 'Ten' => $ten,
@@ -499,10 +501,12 @@ Mail::html(
 
                 'TrangThai' => 'HoatDong',
 
+                'NgayXacThucEmail' => null,
+
                 'NgayTao' => now(),
 
                 'NgayCapNhat' => now(),
-            ]);
+            ], 'NguoiDungID');
         } catch (\Illuminate\Database\QueryException $e) {
             // Bắt lỗi trùng dữ liệu do race condition (nếu có unique constraint ở DB)
             return back()
@@ -517,12 +521,16 @@ Mail::html(
         // ĐĂNG KÝ THÀNH CÔNG
         // =====================================================
 
-        return redirect()
-            ->route('login')
-            ->with(
-                'success',
-                'Đăng ký tài khoản thành công. Vui lòng đăng nhập.'
-            );
+        $nguoiDung = NguoiDung::findOrFail($id);
+        $request->session()->put('PendingVerificationID', $id);
+
+        if (!$this->sendVerificationEmail($nguoiDung)) {
+            return redirect()->route('verification.notice')
+                ->with('error', 'Chưa thể gửi email. Vui lòng thử gửi lại sau 60 giây.');
+        }
+
+        return redirect()->route('verification.notice')
+            ->with('success', 'Liên kết xác thực đã được gửi đến email của bạn.');
     }
 
 
@@ -598,6 +606,15 @@ Mail::html(
         }
 
 
+        // Chỉ khách hàng phải xác thực email trước khi đăng nhập.
+        if ($nguoiDung->VaiTro === 'KhachHang' && !$nguoiDung->NgayXacThucEmail) {
+            $request->session()->put('PendingVerificationID', $nguoiDung->NguoiDungID);
+            return redirect()->route('verification.notice')
+                ->with('error', 'Vui lòng xác thực email trước khi đăng nhập.');
+        }
+
+        $request->session()->forget('PendingVerificationID');
+
         // =====================================================
         // ĐỔI SESSION ID TRƯỚC KHI LƯU DỮ LIỆU ĐĂNG NHẬP
         // (chống session fixation attack)
@@ -635,6 +652,113 @@ Mail::html(
     }
 
 
+
+    // =========================================================
+    // XÁC THỰC EMAIL ĐĂNG KÝ
+    // =========================================================
+    private function sendVerificationEmail(NguoiDung $nguoiDung): bool
+    {
+        $key = 'dollie-email-verification:' . $nguoiDung->NguoiDungID;
+
+        // Giới hạn gửi theo tài khoản, kể cả khi đổi địa chỉ IP.
+        if (!RateLimiter::attempt($key, 1, function () {}, 60)) {
+            return false;
+        }
+
+        $link = URL::temporarySignedRoute('verification.verify', now()->addMinutes(15), [
+            'id' => $nguoiDung->NguoiDungID,
+            'hash' => hash('sha256', $nguoiDung->Email),
+        ]);
+        $name = e($nguoiDung->Ho . ' ' . $nguoiDung->Ten);
+        $link = e($link);
+
+        try {
+            Mail::html(<<<HTML
+<div style="background-color:#E8F4EF;border:1px solid #59A78E;border-radius:12px;max-width:600px;margin:30px auto;padding:35px;font-family:Arial,sans-serif;color:#333333;box-sizing:border-box;">
+    <h2 style="margin:0 0 25px;text-align:center;color:#59A78E;font-size:26px;">Dollie</h2>
+    <h3 style="margin:0 0 30px;text-align:center;font-size:20px;">Xác thực tài khoản</h3>
+    <p>Xin chào {$name},</p>
+    <p>Cảm ơn bạn đã đăng ký tài khoản tại Dollie.</p>
+    <p>Nhấn vào nút bên dưới để xác thực địa chỉ email:</p>
+    <div style="text-align:center;margin:30px 0;">
+        <a href="{$link}" style="display:inline-block;padding:13px 28px;background-color:#FFD45A;color:#333333;text-decoration:none;border-radius:8px;font-weight:bold;font-size:14px;">XÁC THỰC EMAIL</a>
+    </div>
+    <p>Liên kết này có hiệu lực trong <strong>15 phút</strong>.</p>
+    <p>Nếu bạn không yêu cầu đăng ký tài khoản, vui lòng bỏ qua email này.</p>
+    <hr style="border:none;border-top:1px solid #59A78E;margin:30px 0 20px;">
+    <p style="margin:0;text-align:center;color:#777777;font-size:13px;">Trân trọng,<br><strong>Dollie</strong></p>
+</div>
+HTML, function ($message) use ($nguoiDung) {
+                $message->to($nguoiDung->Email)->subject('Dollie - Xác thực tài khoản');
+            });
+            return true;
+        } catch (\Throwable $e) {
+            // Không hiển thị thông tin cấu hình SMTP cho khách hàng.
+            report($e);
+            return false;
+        }
+    }
+
+    public function showVerifyEmail(Request $request)
+    {
+        $danhMucs = DanhMuc::query()->where('TrangThai', 'HoatDong')->get();
+        $nguoiDung = NguoiDung::query()
+            ->where('VaiTro', 'KhachHang')
+            ->whereNull('NgayXacThucEmail')
+            ->find($request->session()->get('PendingVerificationID'));
+        $email = $nguoiDung?->Email;
+        return view('user.account.verify-email', compact('danhMucs', 'email'));
+    }
+
+    public function verifyEmail(Request $request, $id, $hash)
+    {
+        if (!$request->hasValidSignature()) {
+            return redirect()->route('verification.notice')
+                ->with('error', 'Liên kết xác thực không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại email.');
+        }
+
+        $verified = DB::transaction(function () use ($id, $hash) {
+            $nguoiDung = NguoiDung::query()->where('VaiTro', 'KhachHang')
+                ->lockForUpdate()->find($id);
+            if (!$nguoiDung || $nguoiDung->TrangThai !== 'HoatDong'
+                || !hash_equals(hash('sha256', $nguoiDung->Email), $hash)) {
+                return false;
+            }
+            if (!$nguoiDung->NgayXacThucEmail) {
+                $nguoiDung->NgayXacThucEmail = now();
+                $nguoiDung->NgayCapNhat = now();
+                $nguoiDung->save();
+            }
+            return true;
+        });
+
+        if (!$verified) {
+            return redirect()->route('verification.notice')
+                ->with('error', 'Không thể xác thực tài khoản bằng liên kết này.');
+        }
+
+        $request->session()->forget('PendingVerificationID');
+        return redirect()->route('verification.notice')
+            ->with('verified', true)
+            ->with('success', 'Xác thực email thành công. Vui lòng đăng nhập.');
+    }
+
+    public function resendVerificationEmail(Request $request)
+    {
+        $request->validate(['email' => 'required|email|max:100'], [
+            'email.required' => 'Vui lòng nhập email.',
+            'email.email' => 'Email không đúng định dạng.',
+        ]);
+        $nguoiDung = NguoiDung::query()->where('Email', $request->email)
+            ->where('VaiTro', 'KhachHang')->where('TrangThai', 'HoatDong')
+            ->whereNull('NgayXacThucEmail')->first();
+        if ($nguoiDung) {
+            $this->sendVerificationEmail($nguoiDung);
+        }
+        // Thông báo chung để không tiết lộ tài khoản có tồn tại hay không.
+        return redirect()->route('verification.notice')
+            ->with('success', 'Nếu tài khoản đủ điều kiện, email xác thực sẽ được gửi. Vui lòng kiểm tra hộp thư hoặc thử lại sau 60 giây.');
+    }
 
     public function logout(Request $request)
 {

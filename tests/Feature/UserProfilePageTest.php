@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class UserProfilePageTest extends TestCase
@@ -26,6 +27,10 @@ class UserProfilePageTest extends TestCase
             $table->string('VaiTro');
             $table->string('TrangThai');
             $table->string('MatKhau');
+            $table->string('MaDatLaiMatKhau')->nullable();
+            $table->dateTime('ThoiGianHetHanMaDatLaiMatKhau')->nullable();
+            $table->dateTime('NgayXacThucEmail')->nullable();
+            $table->dateTime('NgayCapNhat')->nullable();
         });
 
         Schema::create('danhmuc', function (Blueprint $table): void {
@@ -56,6 +61,10 @@ class UserProfilePageTest extends TestCase
             ->assertSee('id="profileEditForm"', false)
             ->assertSee('id="profilePasswordForm"', false)
             ->assertSee('id="SoDienThoaiError"', false)
+            ->assertDontSee('Bạn cần xác thực email mới trong vòng 15 phút.')
+            ->assertDontSee('id="emailChangePasswordGroup"', false)
+            ->assertDontSee('id="email_change_password"', false)
+            ->assertDontSee('<span>*</span>', false)
             ->assertDontSee('Vai trò')
             ->assertSee('Nguyen Van An');
     }
@@ -94,10 +103,43 @@ class UserProfilePageTest extends TestCase
             ])
             ->assertRedirect(route('profile'))
             ->assertSessionHas('errors', function ($errors): bool {
-                return $errors->first('HoTen') === 'Họ và tên không hợp lệ.'
+                return $errors->first('HoTen') === 'Vui lòng nhập họ và tên.'
                     && $errors->first('SoDienThoai') === 'Số điện thoại không hợp lệ.'
                     && $errors->first('Email') === 'Email không hợp lệ.'
                     && $errors->first('NgaySinh') === 'Ngày sinh không hợp lệ.';
             });
+    }
+
+    public function test_email_change_confirmation_does_not_require_a_password_hash(): void
+    {
+        $url = URL::temporarySignedRoute(
+            'profile.email.verify',
+            now()->addMinutes(15),
+            [
+                'id' => 1,
+                'email' => 'an.new@example.com',
+                'old_hash' => hash('sha256', 'an@example.test'),
+            ]
+        );
+
+        $this->get($url)
+            ->assertRedirect(route('login'));
+
+        $user = DB::table('nguoidung')
+            ->where('NguoiDungID', 1)
+            ->first();
+
+        $this->assertSame('an.new@example.com', $user->Email);
+        $this->assertNotNull($user->NgayXacThucEmail);
+    }
+
+    public function test_email_change_message_template_renders(): void
+    {
+        $html = view('user.account.verify-email-change', [
+            'hoTen' => 'Nguyen Van An',
+            'link' => 'https://example.test/verify',
+        ])->render();
+
+        $this->assertStringContainsString('XÁC NHẬN EMAIL', $html);
     }
 }
