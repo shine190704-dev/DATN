@@ -2,8 +2,17 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Carbon;
+
 class DonHang extends LegacyModel
 {
+    public const PAYOS_LABEL = 'Thanh toán online qua VietQR';
+    public const PARTIALLY_PAID = 'ThanhToanMotPhan';
+    public const EXPIRED_PAYMENT = 'HetHanThanhToan';
+    public const CANCELLED_PAYMENT = 'HuyThanhToan';
+    public const UNPAID_STATUSES = ['ChuaThanhToan', 'Chưa thanh toán', 'unpaid'];
+    public const PAID_STATUSES = ['DaThanhToan', 'Đã thanh toán', 'paid'];
+
     protected $table = 'donhang';
 
     protected $primaryKey = 'DonHangID';
@@ -28,6 +37,34 @@ class DonHang extends LegacyModel
         'NguoiTaoDonID',
         'MaGiamGiaID',
     ];
+
+    public static function payOSPaymentLabel(?string $status): string
+    {
+        return match (true) {
+            $status === self::PARTIALLY_PAID => 'Đã thanh toán một phần',
+            $status === self::EXPIRED_PAYMENT => 'Hết hạn thanh toán',
+            $status === self::CANCELLED_PAYMENT => 'Đã hủy thanh toán',
+            in_array($status, self::PAID_STATUSES, true) => 'Đã thanh toán',
+            in_array($status, self::UNPAID_STATUSES, true) => 'Chưa thanh toán',
+            default => $status ?: '—',
+        };
+    }
+
+    public function payOSPaymentDeadline(): ?Carbon
+    {
+        if ($this->ThoiHanThanhToan) {
+            return Carbon::parse($this->ThoiHanThanhToan);
+        }
+
+        return $this->NgayTao
+            ? Carbon::parse($this->NgayTao)->addMinutes(15)
+            : null;
+    }
+
+    public static function formatPaymentDeadline(?string $deadline): ?string
+    {
+        return $deadline ? Carbon::parse($deadline)->tz('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') : null;
+    }
 
     public function nguoiDung()
     {

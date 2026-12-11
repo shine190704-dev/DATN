@@ -13,6 +13,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use PayOS\Models\V2\PaymentRequests\PaymentLink;
+use PayOS\Models\V2\PaymentRequests\PaymentLinkStatus;
 
 class OrderStatusService
 {
@@ -20,6 +22,7 @@ class OrderStatusService
     private const SYSTEM_ROLE = 'HeThong';
     private const SYSTEM_STATUS = 'VoHieuHoa';
     private const AUTO_COMPLETION_NOTE = 'Tự động hoàn thành sau 7 ngày khách chưa xác nhận nhận hàng.';
+    private const AUTO_PAYOS_EXPIRATION_NOTE = 'Tự động hủy đơn PayOS hết hạn; link đã đóng và chưa nhận tiền.';
 
     private const UNPAID_STATUSES = [
         'ChuaThanhToan',
@@ -70,6 +73,47 @@ class OrderStatusService
         }
 
         return $completed;
+    }
+
+    public function autoCancelExpiredPayOSOrders(): int
+    {
+        $now = now();
+        $fallbackDeadline = $now->copy()->subMinutes(15);
+        $orderIDs = DonHang::query()
+            ->whereRaw("LOWER(TRIM(COALESCE(PhuongThucThanhToan, ''))) = ?", ['payos'])
+            ->whereIn('TrangThai', ['MoiTao', 'ChoXacNhan', 'Chờ xác nhận'])
+            ->whereIn('TrangThaiThanhToan', self::UNPAID_STATUSES)
+            ->where(function ($query) use ($now, $fallbackDeadline): void {
+                $query->where('ThoiHanThanhToan', '<=', $now)
+                    ->orWhere(function ($query) use ($fallbackDeadline): void {
+                        $query->whereNull('ThoiHanThanhToan')
+                            ->whereNotNull('NgayTao')
+                            ->where('NgayTao', '<=', $fallbackDeadline);
+                    });
+            })
+            ->orderBy('DonHangID')
+            ->pluck('DonHangID');
+
+        if ($orderIDs->isEmpty()) {
+            return 0;
+        }
+
+        $systemUserID = $this->ensureSystemUser();
+        $cancelled = 0;
+
+        foreach ($orderIDs as $orderID) {
+            if ($this->change(
+                (int) $orderID,
+                'DaHuy',
+                'system',
+                self::AUTO_PAYOS_EXPIRATION_NOTE,
+                $systemUserID
+            )) {
+                $cancelled++;
+            }
+        }
+
+        return $cancelled;
     }
 
     public function change(
@@ -150,18 +194,21 @@ class OrderStatusService
 
             if (
                 $role === self::SYSTEM_ROLE &&
-                (
-                    $currentStatus !== 'DaGiao' ||
-                    $targetStatus !== 'HoanThanh' ||
-                    ! $this->isDeliveryConfirmationExpired($donHangID)
+                ! $this->isAllowedSystemTransition(
+                    $order,
+                    $currentStatus,
+                    $targetStatus,
+                    $donHangID
                 )
             ) {
                 return false;
             }
 
+            $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
+
             if (
                 $targetStatus === 'DaXacNhan' &&
-                strtolower(trim((string) $order->PhuongThucThanhToan)) !== 'cod' &&
+                $paymentMethod !== 'cod' &&
                 ! $this->isPaid($order->TrangThaiThanhToan)
             ) {
                 return false;
@@ -169,7 +216,7 @@ class OrderStatusService
 
             if (
                 $targetStatus === 'DaHuy' &&
-                strtolower(trim((string) $order->PhuongThucThanhToan)) !== 'cod' &&
+                $paymentMethod !== 'cod' &&
                 $this->isPaid($order->TrangThaiThanhToan)
             ) {
                 return false;
@@ -213,6 +260,15 @@ class OrderStatusService
                     }
                 }
 
+                // Đối soát payOS khi đơn còn khóa, trước khi cập nhật tồn kho.
+                if (
+                    $paymentMethod === 'payos' &&
+                    in_array($targetStatus, ['DaXacNhan', 'DaHuy'], true) &&
+                    ! $this->allowsPayOSTransition($order, $targetStatus)
+                ) {
+                    return false;
+                }
+
                 foreach ($quantities['variants'] as $variantId => $quantity) {
                     $variant = $variants->get($variantId);
                     $variant->SoLuongTamGiu = (int) $variant->SoLuongTamGiu - $quantity;
@@ -248,6 +304,16 @@ class OrderStatusService
             $oldStatus = (string) $order->TrangThai;
             $order->TrangThai = $targetStatus;
             $order->NgayCapNhat = now();
+
+            if (
+                $role === self::SYSTEM_ROLE &&
+                $targetStatus === 'DaHuy' &&
+                $paymentMethod === 'payos'
+            ) {
+                $order->TrangThaiThanhToan = DonHang::EXPIRED_PAYMENT;
+            } elseif ($targetStatus === 'DaHuy' && $paymentMethod === 'payos') {
+                $order->TrangThaiThanhToan = DonHang::CANCELLED_PAYMENT;
+            }
 
             if (
                 $targetStatus === 'HoanThanh' &&
@@ -369,7 +435,7 @@ class OrderStatusService
 
         if ($target === 'DaHuy') {
             return $current === 'MoiTao'
-                && in_array($role, ['Admin', 'NhanVien', 'KhachHang'], true);
+                && in_array($role, ['Admin', 'NhanVien', 'KhachHang', self::SYSTEM_ROLE], true);
         }
 
         if ($current === 'MoiTao' && $target === 'DaXacNhan') {
@@ -444,9 +510,90 @@ class OrderStatusService
             && Carbon::parse($deliveredAt)->lte(now()->subDays(7));
     }
 
+    private function isAllowedSystemTransition(
+        DonHang $order,
+        string $currentStatus,
+        string $targetStatus,
+        int $donHangID
+    ): bool {
+        if (
+            $currentStatus === 'DaGiao' &&
+            $targetStatus === 'HoanThanh'
+        ) {
+            return $this->isDeliveryConfirmationExpired($donHangID);
+        }
+
+        return $currentStatus === 'MoiTao' &&
+            $targetStatus === 'DaHuy' &&
+            strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos' &&
+            $this->isPayOSPaymentDeadlineExpired($order);
+    }
+
+    private function isPayOSPaymentDeadlineExpired(DonHang $order): bool
+    {
+        $deadline = $order->payOSPaymentDeadline();
+
+        return $deadline !== null && $deadline->lessThanOrEqualTo(now());
+    }
+
     private function isPaid(?string $paymentStatus): bool
     {
         return in_array($paymentStatus, self::PAID_STATUSES, true);
+    }
+
+    private function allowsPayOSTransition(DonHang $order, string $targetStatus): bool
+    {
+        $orderCode = filter_var($order->MaThanhToan, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $amount = (int) $order->TongTien;
+        if ($orderCode === false || $amount <= 0 || ($targetStatus === 'DaHuy'
+            && ! in_array($order->TrangThaiThanhToan, self::UNPAID_STATUSES, true))) {
+            return false;
+        }
+
+        try {
+            $payOS = app(PayOSService::class);
+            $link = $payOS->getPaymentLink($orderCode);
+            if ($link->id === '' || $link->orderCode !== $orderCode || $link->amount !== $amount) {
+                return false;
+            }
+
+            if ($targetStatus === 'DaXacNhan') {
+                return $link->status === PaymentLinkStatus::PAID
+                    && $link->amountPaid === $amount && $link->amountRemaining === 0;
+            }
+
+            if (! $this->hasNoPayOSFunds($link)) {
+                return false;
+            }
+
+            if (in_array($link->status, [
+                PaymentLinkStatus::CANCELLED,
+                PaymentLinkStatus::EXPIRED,
+            ], true)) {
+                return true;
+            }
+
+            if ($link->status !== PaymentLinkStatus::PENDING) {
+                return false;
+            }
+
+            $closedLink = $payOS->cancelPaymentLink($link->id);
+
+            return $closedLink->status === PaymentLinkStatus::CANCELLED
+                && $closedLink->id === $link->id
+                && $closedLink->orderCode === $orderCode
+                && $closedLink->amount === $amount
+                && $this->hasNoPayOSFunds($closedLink);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
+    private function hasNoPayOSFunds(PaymentLink $link): bool
+    {
+        return $link->amountPaid === 0 && $link->amountRemaining === $link->amount && $link->transactions === [];
     }
 
     /**

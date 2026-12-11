@@ -272,42 +272,12 @@
 
             <h4>XỬ LÝ YÊU CẦU</h4>
 
-            {{-- DUYỆT --}}
-            <form method="POST" id="approveRefundForm" action="">
+            <form method="POST" id="approveRefundForm" action=""
+                  onsubmit="return confirm('Bạn có chắc chắn muốn duyệt yêu cầu này?')">
                 @csrf
-
-                <label for="approveNote">Ghi chú xử lý</label>
-
-                <textarea
-                    name="GhiChuXuLy"
-                    id="approveNote"
-                    maxlength="225"
-                    placeholder="Nhập ghi chú nếu cần..."
-                ></textarea>
-
-                <div class="refund-modal-actions">
-
-                    <button type="submit"
-                            class="refund-approve-btn"
-                            onclick="return confirm('Bạn có chắc chắn muốn duyệt yêu cầu này?')">
-                        Duyệt yêu cầu
-                    </button>
-
-                    <button type="button"
-                            class="refund-reject-btn"
-                            id="openRejectForm">
-                        Từ chối
-                    </button>
-
-                </div>
             </form>
 
-            {{-- TỪ CHỐI --}}
-            <form method="POST"
-                  id="rejectRefundForm"
-                  action=""
-                  style="display: none;">
-
+            <form method="POST" id="rejectRefundForm" action="">
                 @csrf
 
                 <label for="rejectNote">Lý do từ chối</label>
@@ -321,16 +291,12 @@
                 ></textarea>
 
                 <div class="refund-modal-actions">
-
-                    <button type="submit"
-                            class="refund-reject-btn"
-                            onclick="return confirm('Bạn có chắc chắn muốn từ chối yêu cầu này?')">
-                        Xác nhận từ chối
+                    <button type="submit" form="approveRefundForm" class="refund-approve-btn">
+                        Duyệt yêu cầu
                     </button>
 
-                    <button type="button"
-                            id="cancelRejectForm">
-                        Quay lại
+                    <button type="submit" class="refund-reject-btn">
+                        Từ chối
                     </button>
 
                 </div>
@@ -341,5 +307,20 @@
     </div>
 
 </div>
+
+<dialog class="refund-modal-content refund-reject-dialog"
+        id="refundRejectDialog"
+        aria-labelledby="refundRejectTitle"
+        aria-describedby="refundRejectMessage">
+    <h3 class="refund-modal-title" id="refundRejectTitle">Xác nhận từ chối</h3>
+    <p id="refundRejectMessage">Bạn có chắc chắn muốn từ chối yêu cầu hoàn tiền này?</p>
+
+    <form method="dialog" class="refund-modal-actions">
+        <button type="submit" id="cancelRejectForm" autofocus>Quay lại</button>
+        <button type="submit" form="rejectRefundForm" class="refund-reject-btn" id="confirmRefundReject">
+            Xác nhận từ chối
+        </button>
+    </form>
+</dialog>
 
 @endsection

@@ -4,6 +4,11 @@
 
 @section('content')
 
+@php
+    $isPayOS = strtolower(trim((string) $donHang->PhuongThucThanhToan)) === 'payos';
+    $paymentDeadline = $isPayOS ? \App\Models\DonHang::formatPaymentDeadline($donHang->ThoiHanThanhToan) : null;
+@endphp
+
 <main class="order-success-page">
 
     <div class="order-success-container">
@@ -44,9 +49,23 @@
             <div class="order-success-row">
                 <span>Phương thức thanh toán:</span>
                 <strong>
-                    {{ $donHang->PhuongThucThanhToan === 'cod' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản ngân hàng' }}
+                    {{ $isPayOS ? \App\Models\DonHang::PAYOS_LABEL : ($donHang->PhuongThucThanhToan === 'cod' ? 'Thanh toán khi nhận hàng' : 'Chuyển khoản ngân hàng') }}
                 </strong>
             </div>
+
+            @if($isPayOS)
+                <div class="order-success-row">
+                    <span>Trạng thái thanh toán:</span>
+                    <strong>{{ \App\Models\DonHang::payOSPaymentLabel($donHang->TrangThaiThanhToan) }}</strong>
+                </div>
+
+                @if($paymentDeadline)
+                    <div class="order-success-row">
+                        <span>Hạn thanh toán:</span>
+                        <strong>{{ $paymentDeadline }}</strong>
+                    </div>
+                @endif
+            @endif
 
             <div class="order-success-row order-success-total">
                 <span>Tổng tiền:</span>

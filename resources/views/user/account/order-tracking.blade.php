@@ -134,7 +134,15 @@
                             <p><span>Người nhận:</span> <strong>{{ $order->TenNguoiNhan }}</strong></p>
                             <p><span>Số điện thoại:</span> <strong>{{ $order->SoDienThoaiNguoiNhan }}</strong></p>
                             <p><span>Địa chỉ:</span> <strong>{{ $order->DiaChiNhanHang }}</strong></p>
-                            <p><span>Thanh toán:</span> <strong>{{ strtoupper($order->PhuongThucThanhToan) }}</strong></p>
+                            @if(strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos')
+                                <p><span>Thanh toán:</span> <strong>{{ \App\Models\DonHang::PAYOS_LABEL }}</strong></p>
+                                <p><span>Trạng thái thanh toán:</span> <strong>{{ \App\Models\DonHang::payOSPaymentLabel($order->TrangThaiThanhToan) }}</strong></p>
+                                @if($order->ThoiHanThanhToan)
+                                    <p><span>Hạn thanh toán:</span> <strong>{{ \App\Models\DonHang::formatPaymentDeadline($order->ThoiHanThanhToan) }}</strong></p>
+                                @endif
+                            @else
+                                <p><span>Thanh toán:</span> <strong>{{ strtoupper($order->PhuongThucThanhToan) }}</strong></p>
+                            @endif
                         </div>
 
                         <div class="tracking-summary">

@@ -31,11 +31,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         approveForm: $('approveRefundForm'),
         rejectForm: $('rejectRefundForm'),
-
-        openReject: $('openRejectForm'),
-        cancelReject: $('cancelRejectForm'),
-
-        approveNote: $('approveNote'),
+        rejectDialog: $('refundRejectDialog'),
+        confirmReject: $('confirmRefundReject'),
         rejectNote: $('rejectNote'),
     };
 
@@ -213,40 +210,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Nhấn ESC để đóng popup
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && modal.classList.contains('show')) {
+        if (event.key === 'Escape' && !el.rejectDialog.open && modal.classList.contains('show')) {
             closeModal();
         }
     });
 
-    /* =========================================
-       3. CHUYỂN ĐỔI FORM DUYỆT / TỪ CHỐI
-    ========================================= */
+    el.rejectForm.addEventListener('submit', (event) => {
+        if (event.submitter === el.confirmReject && el.rejectDialog.open) return;
 
-    function showApproveForm() {
-        if (el.rejectForm) {
-            el.rejectForm.style.display = 'none';
-        }
-
-        if (el.approveForm) {
-            el.approveForm.style.display = '';
-        }
-    }
-
-    function showRejectForm() {
-        if (el.approveForm) {
-            el.approveForm.style.display = 'none';
-        }
-
-        if (el.rejectForm) {
-            el.rejectForm.style.display = '';
-        }
-
-        el.rejectNote?.focus();
-    }
-
-    el.openReject?.addEventListener('click', showRejectForm);
-
-    el.cancelReject?.addEventListener('click', showApproveForm);
+        event.preventDefault();
+        if (!el.rejectDialog.open) el.rejectDialog.showModal();
+    });
 
     /* =========================================
        4. TRẠNG THÁI ĐANG TẢI DỮ LIỆU
@@ -363,8 +337,8 @@ document.addEventListener('DOMContentLoaded', () => {
             lines.push(`Ngày xử lý: ${processedDate}`);
         }
 
-        if (data.GhiChuXuLy) {
-            lines.push(`Ghi chú xử lý: ${data.GhiChuXuLy}`);
+        if (status === 'TuChoi' && data.GhiChuXuLy) {
+            lines.push(`Lý do từ chối: ${data.GhiChuXuLy}`);
         }
 
         el.result.textContent = lines.join('\n');
@@ -484,15 +458,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     button.dataset.rejectUrl || '';
             }
 
-            if (el.approveNote) {
-                el.approveNote.value = '';
-            }
-
             if (el.rejectNote) {
                 el.rejectNote.value = '';
             }
-
-            showApproveForm();
 
         } else {
             /* ---------------------------------

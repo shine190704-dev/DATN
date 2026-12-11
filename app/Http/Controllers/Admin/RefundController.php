@@ -328,7 +328,7 @@ class RefundController extends Controller
             'GhiChuXuLy' => 'required|string|max:225',
         ], [
             'GhiChuXuLy.required' => 'Vui lòng nhập lý do từ chối.',
-            'GhiChuXuLy.max' => 'Ghi chú không được vượt quá 225 ký tự.',
+            'GhiChuXuLy.max' => 'Lý do từ chối không được vượt quá 225 ký tự.',
         ]);
 
         try {

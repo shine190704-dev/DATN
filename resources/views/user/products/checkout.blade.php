@@ -493,13 +493,17 @@
             <input
                 type="radio"
                 name="PhuongThucThanhToan"
-                value="bank_transfer"
+                value="payos"
             >
 
             <div class="checkout-payment-content">
 
                 <div class="checkout-payment-name">
-                    Chuyển khoản ngân hàng
+                    Thanh toán online qua VietQR
+                </div>
+
+                <div class="checkout-payment-desc">
+                    Quét mã QR bằng ứng dụng ngân hàng.
                 </div>
 
             </div>

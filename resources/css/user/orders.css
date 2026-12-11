@@ -358,6 +358,7 @@
 /* Nút Hủy đơn + Đã nhận hàng - viền vàng */
 .order-cancel-btn,
 .order-review-btn,
+.order-pay-btn,
 .order-receive-btn,
 .order-reviewed-btn {
     display: inline-block;
@@ -379,6 +380,7 @@
 /* Hover */
 .order-cancel-btn:hover,
 .order-review-btn:hover,
+.order-pay-btn:hover,
 .order-receive-btn:hover {
     background: rgba(255, 212, 90, 0.2);
 }
@@ -387,6 +389,7 @@
 /* Focus */
 .order-cancel-btn:focus-visible,
 .order-review-btn:focus-visible,
+.order-pay-btn:focus-visible,
 .order-receive-btn:focus-visible {
     outline: 3px solid #FFD45A;
     outline-offset: 2px;

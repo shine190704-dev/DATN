@@ -11,6 +11,8 @@ use App\Models\DonHang;
 use App\Models\MaGiamGia;
 use App\Models\NguoiDung;
 use App\Http\Controllers\Controller;
+use App\Services\PayOSService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
@@ -226,7 +228,7 @@ $subtotal = $items->sum(function ($item) {
     $request->validate(
         [
             'DiaChiNguoiDungID' => 'required|exists:DiaChiNguoiDung,DiaChiNguoiDungID',
-            'PhuongThucThanhToan' => 'required|in:cod,bank_transfer',
+            'PhuongThucThanhToan' => 'required|in:cod,payos',
         ],
         [
             'DiaChiNguoiDungID.required' => 'Vui lòng chọn địa chỉ giao hàng.',
@@ -636,6 +638,9 @@ $subtotal = $items->sum(function ($item) {
                     'PhuongThucThanhToan' =>
                         $request->PhuongThucThanhToan,
 
+                    'ThoiHanThanhToan' =>
+                        $request->PhuongThucThanhToan === 'payos' ? now()->addMinutes(15) : null,
+
                     'MaGiamGiaID' =>
                         $maGiamGiaID,
 
@@ -676,7 +681,9 @@ $subtotal = $items->sum(function ($item) {
             ->update(
                 [
                     'MaDonHang' =>
-                        $maDonHang
+                        $maDonHang,
+                    'MaThanhToan' =>
+                        $request->PhuongThucThanhToan === 'payos' ? (string) $donHangID : null,
                 ]
             );
 
@@ -760,6 +767,24 @@ $subtotal = $items->sum(function ($item) {
 
     if ($usingCart) {
         session()->forget('shopping_cart');
+    }
+
+    if ($request->PhuongThucThanhToan === 'payos') {
+        $donHang = DonHang::query()->from('DonHang')->findOrFail($donHangID);
+
+        try {
+            $paymentLink = app(PayOSService::class)->createPaymentLink(
+                orderCode: (int) $donHang->MaThanhToan,
+                amount: (int) $donHang->TongTien,
+                description: 'Don hang',
+                expiredAt: Carbon::parse($donHang->ThoiHanThanhToan)->getTimestamp(),
+            );
+
+            return redirect()->away($paymentLink->checkoutUrl);
+        } catch (\Throwable $e) {
+            // Giữ đơn đã lưu và chuyển đến trang xác nhận.
+            report($e);
+        }
     }
 
 

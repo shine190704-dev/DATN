@@ -143,7 +143,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!method) return '—';
 
-        return 'Thanh toán Online';
+        return 'Online';
     }
 
     function formatPaymentStatus(value) {
@@ -447,13 +447,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
         setText(
             'orderPaymentMethod',
-            formatPaymentMethod(order.PhuongThucThanhToan)
+            data.paymentMethodLabel ?? formatPaymentMethod(order.PhuongThucThanhToan)
         );
 
         setText(
             'orderPaymentStatus',
-            formatPaymentStatus(order.TrangThaiThanhToan)
+            data.paymentStatusLabel ?? formatPaymentStatus(order.TrangThaiThanhToan)
         );
+
+        const paymentDeadlineRow = document.getElementById('orderPaymentDeadlineRow');
+        paymentDeadlineRow.hidden = !data.paymentDeadline;
+        setText('orderPaymentDeadline', data.paymentDeadline);
 
         // Danh sách sản phẩm
         renderProducts(items);

@@ -535,6 +535,30 @@
     color: var(--refund-pink-text);
 }
 
+.refund-reject-dialog {
+    position: fixed;
+    inset: 0;
+    width: calc(100% - 32px);
+    max-width: 420px;
+    margin: auto;
+    border: none;
+    font-family: var(--refund-font);
+    text-align: center;
+}
+
+.refund-reject-dialog::backdrop {
+    background: rgba(30, 50, 44, 0.45);
+}
+
+.refund-reject-dialog .refund-modal-title {
+    margin: 0;
+}
+
+.refund-reject-dialog p {
+    margin: 12px 0 20px;
+    font-size: 14px;
+}
+
 #cancelRejectForm {
     background: transparent;
     border: 1px solid #fff !important;

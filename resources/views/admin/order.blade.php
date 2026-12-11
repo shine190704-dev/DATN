@@ -193,9 +193,8 @@
                             ($order->Ten ?? '')
                         );
 
-                        $isCOD = strtolower(
-                            trim((string) $order->PhuongThucThanhToan)
-                        ) === 'cod';
+                        $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
+                        $isCOD = $paymentMethod === 'cod';
                     @endphp
 
                     <tr>
@@ -445,6 +444,11 @@
                     <div class="order-info-item">
                         <span>Trạng thái thanh toán:</span>
                         <strong id="orderPaymentStatus"></strong>
+                    </div>
+
+                    <div class="order-info-item" id="orderPaymentDeadlineRow" hidden>
+                        <span>Hạn thanh toán:</span>
+                        <strong id="orderPaymentDeadline"></strong>
                     </div>
 
                 </div>

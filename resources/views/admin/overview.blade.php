@@ -7,11 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
 
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Tổng quan - Dollie</title>
 
@@ -19,58 +15,28 @@
         'resources/css/admin/dashboard.css',
         'resources/css/admin/overview.css'
     ])
-
 </head>
-
 
 <body>
 
 <div class="admin-overview admin-shell">
 
-
-    {{-- =====================================================
-         SIDEBAR
-         DÙNG SIDEBAR CHUNG
-    ====================================================== --}}
-
     @include('admin.partials.sidebar')
-
-
-    {{-- =====================================================
-         MAIN
-    ====================================================== --}}
 
     <main class="admin-main">
 
-
-        {{-- =================================================
-             TIÊU ĐỀ
-        ================================================== --}}
-
+        {{-- TIÊU ĐỀ --}}
         <div class="admin-page-title">
-
-            <h1>
-                THỐNG KÊ TỔNG QUAN
-            </h1>
-
+            <h1>THỐNG KÊ TỔNG QUAN</h1>
         </div>
 
-
-        {{-- =================================================
-             BỘ LỌC NGÀY
-        ================================================== --}}
-
-        <form
-            action="{{ route('admin.overview') }}"
-            method="GET"
-            class="admin-filter"
-        >
+        {{-- BỘ LỌC THỜI GIAN --}}
+        <form action="{{ route('admin.overview') }}"
+              method="GET"
+              class="admin-filter">
 
             <div class="admin-filter-group">
-
-                <label for="tu_ngay">
-                    Từ ngày
-                </label>
+                <label for="tu_ngay">Từ ngày</label>
 
                 <input
                     type="text"
@@ -81,15 +47,10 @@
                     inputmode="numeric"
                     maxlength="10"
                 >
-
             </div>
 
-
             <div class="admin-filter-group">
-
-                <label for="den_ngay">
-                    Đến ngày
-                </label>
+                <label for="den_ngay">Đến ngày</label>
 
                 <input
                     type="text"
@@ -100,432 +61,306 @@
                     inputmode="numeric"
                     maxlength="10"
                 >
-
             </div>
 
-
-            <button
-                type="submit"
-                class="admin-filter-button"
-            >
+            <button type="submit" class="admin-filter-button">
                 Xem thống kê
             </button>
 
         </form>
 
         @if($dateRangeError)
-            <p class="admin-filter-error" role="alert">{{ $dateRangeError }}</p>
+            <p class="admin-filter-error" role="alert">
+                {{ $dateRangeError }}
+            </p>
         @endif
 
-
-        {{-- =================================================
-             KHOẢNG THỜI GIAN
-        ================================================== --}}
-
+        {{-- KHOẢNG THỜI GIAN ĐANG XEM --}}
         <div class="admin-viewing-date">
-
             Đang xem:
-
             {{ \Carbon\Carbon::parse($tuNgay)->format('d/m/Y') }}
-
             —
-
             {{ \Carbon\Carbon::parse($denNgay)->format('d/m/Y') }}
-
         </div>
 
-
-        {{-- =================================================
-             4 Ô THỐNG KÊ
-        ================================================== --}}
-
+        {{-- 4 Ô THỐNG KÊ --}}
         <section class="admin-statistics">
 
-
             {{-- DOANH THU --}}
-
             <div class="admin-stat-card">
 
                 <div class="admin-stat-icon">
-
                     <svg viewBox="0 0 24 24">
-
                         <path d="M12 3v18"/>
-
-                        <path
-                            d="M16 7.5c0-2-1.5-3-4-3s-4 1-4 3
-                               1.5 2.8 4 3.5
-                               4 1.5 4 3.5
-                               -1.5 3-4 3
-                               -4 1-4-3"
-                        />
-
+                        <path d="M16 7.5c0-2-1.5-3-4-3s-4 1-4 3
+                                 1.5 2.8 4 3.5
+                                 4 1.5 4 3.5
+                                 -1.5 3-4 3
+                                 -4 1-4-3"/>
                     </svg>
-
                 </div>
 
-
                 <div class="admin-stat-content">
-
                     <strong>
                         {{ number_format($thongKe['doanhThu'], 0, ',', '.') }}₫
                     </strong>
-
-                    <span>
-                        Doanh thu
-                    </span>
-
+                    <span>Doanh thu</span>
                 </div>
 
             </div>
-
 
             {{-- TỔNG ĐƠN HÀNG --}}
-
             <div class="admin-stat-card">
 
                 <div class="admin-stat-icon">
-
                     <svg viewBox="0 0 24 24">
-
                         <path d="M5 9h14l-1 11H6L5 9z"/>
-
                         <path d="M8 9V7a4 4 0 0 1 8 0v2"/>
-
                     </svg>
-
                 </div>
 
-
                 <div class="admin-stat-content">
-
-                    <strong>
-                        {{ $thongKe['tongDonHang'] }}
-                    </strong>
-
-                    <span>
-                        Tổng đơn hàng
-                    </span>
-
+                    <strong>{{ $thongKe['tongDonHang'] }}</strong>
+                    <span>Tổng đơn hàng</span>
                 </div>
 
             </div>
-
 
             {{-- KHÁCH HÀNG MỚI --}}
-
             <div class="admin-stat-card">
 
                 <div class="admin-stat-icon">
-
                     <svg viewBox="0 0 24 24">
-
-                        <circle
-                            cx="9"
-                            cy="8"
-                            r="3"
-                        />
-
-                        <circle
-                            cx="17"
-                            cy="9"
-                            r="2.5"
-                        />
-
+                        <circle cx="9" cy="8" r="3"/>
+                        <circle cx="17" cy="9" r="2.5"/>
                         <path d="M3.5 19c.5-3.5 2.5-5 5.5-5s5 1.5 5.5 5"/>
-
                         <path d="M14 14c2.5-.5 5 1 6 4"/>
-
                     </svg>
-
                 </div>
 
-
                 <div class="admin-stat-content">
-
-                    <strong>
-                        {{ $thongKe['khachHangMoi'] }}
-                    </strong>
-
-                    <span>
-                        Khách hàng mới
-                    </span>
-
+                    <strong>{{ $thongKe['khachHangMoi'] }}</strong>
+                    <span>Khách hàng mới</span>
                 </div>
 
             </div>
 
-
             {{-- HOÀN TIỀN --}}
-
-            <a
-                href="#"
-                aria-label="Mở trang xử lý hoàn tiền"
-                class="admin-stat-card admin-stat-card-link"
-            >
+            <a href="#"
+               aria-label="Mở trang xử lý hoàn tiền"
+               class="admin-stat-card admin-stat-card-link">
 
                 <div class="admin-stat-icon">
-
                     <svg viewBox="0 0 24 24">
-
                         <path d="M5 4h14v16l-7-4-7 4z"/>
-
                         <path d="M9 9h6"/>
-
                         <path d="M9 12h4"/>
-
                     </svg>
-
                 </div>
 
-
                 <div class="admin-stat-content">
-
-                    <strong>
-                        {{ $thongKe['hoanTienChoXuLy'] }}
-                    </strong>
-
-                    <span>
-                        Hoàn tiền chờ xử lý
-                    </span>
-
+                    <strong>{{ $thongKe['hoanTienChoXuLy'] }}</strong>
+                    <span>Hoàn tiền chờ xử lý</span>
                 </div>
 
             </a>
 
-
         </section>
 
+        {{-- CẢNH BÁO TỒN KHO --}}
+        <section class="admin-stock-warning">
 
-        {{-- =================================================
-             TRẠNG THÁI ĐƠN HÀNG + CẢNH BÁO
-        ================================================== --}}
+            <div class="admin-low-stock-card">
 
-        <section class="admin-middle-section">
+                <div class="admin-card-title-row">
+                    <h2>Cảnh báo tồn kho</h2>
+                    <a href="#">Xem tất cả</a>
+                </div>
 
+                <div class="admin-table-wrapper">
 
-            {{-- =================================================
-                 TRẠNG THÁI ĐƠN HÀNG
-            ================================================== --}}
+                    <table class="admin-overview-table">
 
-            <div class="admin-order-status">
+                        <thead>
+                            <tr>
+                                <th>Sản phẩm</th>
+                                <th>Biến thể</th>
+                                <th>Số lượng còn lại</th>
+                                <th>Trạng thái</th>
+                            </tr>
+                        </thead>
 
-                <h2>
-                    Trạng thái đơn hàng
-                </h2>
+                        <tbody>
 
+                            @forelse($sanPhamSapHet as $item)
 
-                <div class="admin-order-chart-wrapper">
+                                <tr>
+                                    <td>{{ $item['ten'] }}</td>
 
+                                    <td class="admin-highlight">
+                                        {{ $item['bienThe'] }}
+                                    </td>
 
-                    {{-- DONUT CHART --}}
+                                    <td>
+                                        {{ $item['soLuong'] }}
+                                    </td>
 
-                    <div
-                        class="admin-donut-chart"
-                        style="background: {{ $bieuDoTrangThai }}"
-                    >
+                                    <td>
+                                        @if($item['soLuong'] <= 0)
 
-                        <div class="admin-donut-center"></div>
+                                            <span class="admin-stock-badge out-of-stock">
+                                                Hết hàng
+                                            </span>
 
-                    </div>
+                                        @else
 
+                                            <span class="admin-stock-badge low-stock">
+                                                Sắp hết hàng
+                                            </span>
 
-                    {{-- CHÚ THÍCH --}}
+                                        @endif
+                                    </td>
+                                </tr>
 
-                    <div class="admin-chart-legend">
+                            @empty
 
-                        @foreach($trangThaiDonHang as $item)
+                                <tr>
+                                    <td colspan="4" class="admin-empty">
+                                        Hiện tại không có sản phẩm sắp hết hàng.
+                                    </td>
+                                </tr>
 
-                            <div class="admin-legend-item">
+                            @endforelse
 
-                                <span
-                                    class="admin-legend-dot {{ $item['class'] }}"
-                                ></span>
+                        </tbody>
 
-
-                                <span class="admin-legend-name">
-                                    {{ $item['ten'] }}
-                                </span>
-
-
-                                <span class="admin-legend-percent">
-                                    {{ $item['phanTram'] }}%
-                                </span>
-
-                            </div>
-
-                        @endforeach
-
-                    </div>
+                    </table>
 
                 </div>
 
             </div>
 
-
-            {{-- =================================================
-                 CẢNH BÁO HẾT HÀNG
-            ================================================== --}}
-
-            <div class="admin-stock-warning">
-
-                <h2>
-                    Cảnh báo hết hàng
-                </h2>
-
-
-                <div class="admin-low-stock-card">
-
-
-                    <div class="admin-card-title-row">
-
-                        <h3>
-                            Sản phẩm sắp hết hàng
-                        </h3>
-
-
-                        <a href="#">
-                            Xem tất cả
-                        </a>
-
-                    </div>
-
-
-                    <div class="admin-low-stock-list">
-
-                        @forelse($sanPhamSapHet as $item)
-                            <div class="admin-low-stock-item">
-                                <div>
-                                    <strong>{{ $item['ten'] }}</strong>
-                                    <span>{{ $item['bienThe'] }}</span>
-                                </div>
-                                <strong>Còn {{ $item['soLuong'] }}</strong>
-                            </div>
-                        @empty
-                            <p class="admin-low-stock-empty">
-                                Hiện tại không có sản phẩm sắp hết hàng.
-                            </p>
-                        @endforelse
-
-                    </div>
-
-                </div>
-
-            </div>
-
-
         </section>
 
-
-        {{-- =================================================
-             SẢN PHẨM BÁN CHẠY / BÁN CHẬM
-        ================================================== --}}
-
+        {{-- XẾP HẠNG SẢN PHẨM --}}
         <section class="admin-product-ranking">
 
-
-            {{-- =================================================
-                 BÁN CHẠY
-            ================================================== --}}
-
+            {{-- TOP 5 BÁN CHẠY --}}
             <div class="admin-ranking-card">
 
-                <h2>
-                    Sản phẩm bán chạy
-                </h2>
+                <h2>Top 5 sản phẩm bán chạy</h2>
 
+                <div class="admin-table-wrapper">
 
-                @foreach($sanPhamBanChay as $index => $item)
+                    <table class="admin-overview-table admin-ranking-table">
 
-                    <div class="admin-ranking-item">
+                        <thead>
+                            <tr>
+                                <th>STT</th>
+                                <th>Sản phẩm</th>
+                                <th>Đã bán</th>
+                            </tr>
+                        </thead>
 
+                        <tbody>
 
-                        <span class="admin-ranking-number">
-                            {{ $index + 1 }}.
-                        </span>
+                            @forelse(
+                                collect($sanPhamBanChay)
+                                    ->filter(fn ($item) => $item['daBan'] > 0)
+                                    ->sortByDesc('daBan')
+                                    ->take(5)
+                                    ->values()
+                                as $index => $item
+                            )
 
+                                <tr>
+                                    <td>{{ $index + 1 }}</td>
 
-                        <div class="admin-ranking-info">
+                                    <td>{{ $item['ten'] }}</td>
 
-                            <strong>
-                                {{ $item['ten'] }}
-                            </strong>
+                                    <td class="admin-highlight">
+                                        {{ $item['daBan'] }}
+                                    </td>
+                                </tr>
 
-                            <span>
-                                Đã bán {{ $item['daBan'] }}
-                            </span>
+                            @empty
 
-                        </div>
+                                <tr>
+                                    <td colspan="3" class="admin-empty">
+                                        Chưa có dữ liệu bán hàng.
+                                    </td>
+                                </tr>
 
+                            @endforelse
 
-                        <strong class="admin-ranking-price">
+                        </tbody>
 
-                            {{ number_format($item['doanhThu'], 0, ',', '.') }}₫
+                    </table>
 
-                        </strong>
-
-
-                    </div>
-
-                @endforeach
+                </div>
 
             </div>
 
-
-            {{-- =================================================
-                 BÁN CHẬM
-            ================================================== --}}
-
+            {{-- TOP 5 BÁN CHẬM --}}
             <div class="admin-ranking-card">
 
-                <h2>
-                    Sản phẩm bán chậm
-                </h2>
+                <h2>Top 5 sản phẩm bán chậm</h2>
 
+                <div class="admin-table-wrapper">
 
-                @foreach($sanPhamBanCham as $index => $item)
+                    <table class="admin-overview-table admin-ranking-table">
 
-                    <div class="admin-ranking-item">
+                        <thead>
+                            <tr>
+                                <th>STT</th>
+                                <th>Sản phẩm</th>
+                                <th>Đã bán</th>
+                            </tr>
+                        </thead>
 
+                        <tbody>
 
-                        <span class="admin-ranking-number">
-                            {{ $index + 1 }}.
-                        </span>
+                            @forelse(
+                                collect($sanPhamBanCham)
+                                    ->sortBy('daBan')
+                                    ->take(5)
+                                    ->values()
+                                as $index => $item
+                            )
 
+                                <tr>
+                                    <td>{{ $index + 1 }}</td>
 
-                        <div class="admin-ranking-info">
+                                    <td>{{ $item['ten'] }}</td>
 
-                            <strong>
-                                {{ $item['ten'] }}
-                            </strong>
+                                    <td class="admin-highlight">
+                                        {{ $item['daBan'] }}
+                                    </td>
+                                </tr>
 
-                            <span>
-                                Đã bán {{ $item['daBan'] }}
-                            </span>
+                            @empty
 
-                        </div>
+                                <tr>
+                                    <td colspan="3" class="admin-empty">
+                                        Chưa có dữ liệu sản phẩm.
+                                    </td>
+                                </tr>
 
+                            @endforelse
 
-                        <strong class="admin-ranking-price">
+                        </tbody>
 
-                            {{ number_format($item['doanhThu'], 0, ',', '.') }}₫
+                    </table>
 
-                        </strong>
-
-
-                    </div>
-
-                @endforeach
+                </div>
 
             </div>
-
 
         </section>
 
     </main>
 
 </div>
-
 
 </body>
 

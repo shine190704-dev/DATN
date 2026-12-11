@@ -15,3 +15,10 @@ Schedule::call(function (): void {
     ->name('auto-complete-delivered-orders')
     ->everyMinute()
     ->withoutOverlapping(10);
+
+Schedule::call(function (): void {
+    app(OrderStatusService::class)->autoCancelExpiredPayOSOrders();
+})
+    ->name('auto-cancel-expired-payos-orders')
+    ->everyMinute()
+    ->withoutOverlapping(10);

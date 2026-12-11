@@ -2,10 +2,6 @@
 
 @section('title', 'Đơn hàng của tôi')
 
-@push('styles')
-    @vite('resources/css/user/order.css')
-@endpush
-
 @section('content')
 
 @php
@@ -22,8 +18,8 @@
         'DangGiaoHang'   => 'Đang giao',
         'Đang giao hàng' => 'Đang giao',
 
-        'DaGiao'         => 'Đã giao',
-        'Đã giao'        => 'Đã giao',
+        'DaGiao'         => 'Chờ xác nhận',
+        'Đã giao'        => 'Chờ xác nhận',
 
         'HoanThanh'      => 'Đã nhận',
         'Hoàn thành'     => 'Đã nhận',
@@ -116,11 +112,26 @@
 
             @php
                 // Chỉ đơn mới được hủy
-                $canCancel = in_array($order->TrangThai, [
+                $isPayOS = strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos';
+                $isNewOrder = in_array($order->TrangThai, [
                     'MoiTao',
                     'ChoXacNhan',
                     'Chờ xác nhận',
-                ]);
+                ], true);
+                $canCancel = $isNewOrder && (!$isPayOS || in_array(
+                    $order->TrangThaiThanhToan,
+                    \App\Models\DonHang::UNPAID_STATUSES,
+                    true
+                ));
+                $payOSDeadline = $isPayOS ? $order->payOSPaymentDeadline() : null;
+                $canContinuePayOS = $isPayOS
+                    && $isNewOrder
+                    && in_array($order->TrangThaiThanhToan, [
+                        ...\App\Models\DonHang::UNPAID_STATUSES,
+                        \App\Models\DonHang::PARTIALLY_PAID,
+                    ], true)
+                    && $payOSDeadline
+                    && $payOSDeadline->isFuture();
 
                 // Chỉ cho khách xác nhận sau khi quản trị viên đánh dấu đã giao
                 $canReceive = in_array($order->TrangThai, [
@@ -278,6 +289,15 @@
                         Chi tiết
                     </button>
 
+                        @if($canContinuePayOS)
+                            <a
+                                href="{{ route('payos.continue', $order->DonHangID) }}"
+                                class="order-pay-btn"
+                            >
+                                Tiếp tục thanh toán
+                            </a>
+                        @endif
+
 
                         {{-- HỦY ĐƠN
                              CHỈ HIỆN KHI TRẠNG THÁI = MoiTao
@@ -369,9 +389,24 @@
         );
 
         $paymentLabels = [
-        'ChuaThanhToan' => 'Chưa thanh toán',
-        'DaThanhToan'   => 'Đã thanh toán',
-    ];
+            'ChuaThanhToan' => 'Chưa thanh toán',
+            'DaThanhToan'   => 'Đã thanh toán',
+        ];
+        $isPayOS = strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos';
+        $payOSDeadline = $isPayOS ? $order->payOSPaymentDeadline() : null;
+        $paymentDeadline = $isPayOS
+            ? \App\Models\DonHang::formatPaymentDeadline($payOSDeadline?->toDateTimeString())
+            : null;
+        $paymentStatus = $isPayOS ? \App\Models\DonHang::payOSPaymentLabel($order->TrangThaiThanhToan)
+            : ($paymentLabels[$order->TrangThaiThanhToan] ?? $order->TrangThaiThanhToan);
+        $canContinuePayOS = $isPayOS
+            && in_array($order->TrangThai, ['MoiTao', 'ChoXacNhan', 'Chờ xác nhận'], true)
+            && in_array($order->TrangThaiThanhToan, [
+                ...\App\Models\DonHang::UNPAID_STATUSES,
+                \App\Models\DonHang::PARTIALLY_PAID,
+            ], true)
+            && $payOSDeadline
+            && $payOSDeadline->isFuture();
 
     @endphp
 
@@ -578,10 +613,22 @@
                         <p>
                             <span>Thanh toán:</span>
                             <strong>
-                                {{ strtoupper($order->PhuongThucThanhToan) }}
-                                ({{ $paymentLabels[$order->TrangThaiThanhToan] ?? $order->TrangThaiThanhToan }})
+                                {{ $isPayOS ? \App\Models\DonHang::PAYOS_LABEL : strtoupper($order->PhuongThucThanhToan) }}
+                                ({{ $paymentStatus }})
                             </strong>
                         </p>
+
+                        @if($paymentDeadline)
+                            <p><span>Hạn thanh toán:</span> <strong>{{ $paymentDeadline }}</strong></p>
+                        @endif
+                        @if($canContinuePayOS)
+                            <a
+                                href="{{ route('payos.continue', $order->DonHangID) }}"
+                                class="order-pay-btn"
+                            >
+                                Tiếp tục thanh toán
+                            </a>
+                        @endif
 
                     </div>
 

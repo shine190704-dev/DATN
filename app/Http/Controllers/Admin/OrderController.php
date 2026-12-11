@@ -160,6 +160,8 @@ class OrderController extends Controller
                 'nd.Email'
             );
 
+        $this->excludeCancelledPayOSOrders($query, 'dh');
+
         // Lọc trạng thái
         $status = $request->input('status', 'all');
 
@@ -175,6 +177,10 @@ class OrderController extends Controller
                 'dh.TrangThai',
                 self::STATUS_GROUPS[$status]
             );
+        }
+
+        if ($status === 'new') {
+            $this->excludeUnpaidPayOSOrders($query, 'dh');
         }
 
         // Tìm kiếm đơn hàng
@@ -204,15 +210,22 @@ class OrderController extends Controller
             ->withQueryString();
 
         // Thống kê số lượng đơn hàng
-        $counts = [
-            'all' => DonHang::count(),
-        ];
+        $allCountQuery = DonHang::query();
+        $this->excludeCancelledPayOSOrders($allCountQuery);
+        $counts = ['all' => $allCountQuery->count()];
 
         foreach (self::STATUS_GROUPS as $key => $statuses) {
-            $counts[$key] = DonHang::whereIn(
+            $countQuery = DonHang::whereIn(
                 'TrangThai',
                 $statuses
-            )->count();
+            );
+            $this->excludeCancelledPayOSOrders($countQuery);
+
+            if ($key === 'new') {
+                $this->excludeUnpaidPayOSOrders($countQuery);
+            }
+
+            $counts[$key] = $countQuery->count();
         }
 
         $provinces = self::PROVINCES;
@@ -225,6 +238,51 @@ class OrderController extends Controller
                     'provinces'
          ));
         }
+
+    private function excludeCancelledPayOSOrders($query, string $tableAlias = ''): void
+    {
+        $paymentMethodColumn = $tableAlias
+            ? $tableAlias . '.PhuongThucThanhToan'
+            : 'PhuongThucThanhToan';
+        $paymentStatusColumn = $tableAlias
+            ? $tableAlias . '.TrangThaiThanhToan'
+            : 'TrangThaiThanhToan';
+
+        $query->where(function ($paymentQuery) use (
+            $paymentMethodColumn,
+            $paymentStatusColumn
+        ): void {
+            $paymentQuery
+                ->whereRaw(
+                    "LOWER(TRIM(COALESCE({$paymentMethodColumn}, ''))) <> ?",
+                    ['payos']
+                )
+                ->orWhereNull($paymentStatusColumn)
+                ->orWhere($paymentStatusColumn, '<>', DonHang::CANCELLED_PAYMENT);
+        });
+    }
+
+    private function excludeUnpaidPayOSOrders($query, string $tableAlias = ''): void
+    {
+        $paymentMethodColumn = $tableAlias
+            ? $tableAlias . '.PhuongThucThanhToan'
+            : 'PhuongThucThanhToan';
+        $paymentStatusColumn = $tableAlias
+            ? $tableAlias . '.TrangThaiThanhToan'
+            : 'TrangThaiThanhToan';
+
+        $query->where(function ($paymentQuery) use (
+            $paymentMethodColumn,
+            $paymentStatusColumn
+        ): void {
+            $paymentQuery
+                ->whereRaw(
+                    "LOWER(TRIM(COALESCE({$paymentMethodColumn}, ''))) <> ?",
+                    ['payos']
+                )
+                ->orWhereIn($paymentStatusColumn, DonHang::PAID_STATUSES);
+        });
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -254,6 +312,16 @@ class OrderController extends Controller
             ->first();
 
         if (!$order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không tìm thấy đơn hàng.',
+            ], 404);
+        }
+
+        if (
+            strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos' &&
+            $order->TrangThaiThanhToan === DonHang::CANCELLED_PAYMENT
+        ) {
             return response()->json([
                 'success' => false,
                 'message' => 'Không tìm thấy đơn hàng.',
@@ -310,13 +378,13 @@ class OrderController extends Controller
             : null;
 
         // Kiểm tra phương thức thanh toán
-        $isCOD = strtolower(
-            trim((string) $order->PhuongThucThanhToan)
-        ) === 'cod';
+        $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
+        $isCOD = $paymentMethod === 'cod';
+        $isPayOS = $paymentMethod === 'payos';
 
         $isPaid = in_array(
             $order->TrangThaiThanhToan,
-            ['DaThanhToan', 'Đã thanh toán', 'paid'],
+            DonHang::PAID_STATUSES,
             true
         );
 
@@ -335,7 +403,10 @@ class OrderController extends Controller
             }
 
             // COD hoặc Online chưa thanh toán
-            if ($isCOD || !$isPaid) {
+            $canCancel = $isPayOS
+                ? in_array($order->TrangThaiThanhToan, DonHang::UNPAID_STATUSES, true)
+                : !$isPaid;
+            if ($isCOD || $canCancel) {
                 $actions[] = self::STATUS_CANCELLED;
             }
 
@@ -365,6 +436,9 @@ class OrderController extends Controller
                 'discount' => $discount,
                 'shippingFee' => $shippingFee,
                 'total' => $order->TongTien,
+                'paymentMethodLabel' => $isPayOS ? 'Online' : null,
+                'paymentStatusLabel' => $isPayOS ? DonHang::payOSPaymentLabel($order->TrangThaiThanhToan) : null,
+                'paymentDeadline' => $isPayOS ? DonHang::formatPaymentDeadline($order->ThoiHanThanhToan ?? null) : null,
                 'actions' => $actions,
             ],
         ]);

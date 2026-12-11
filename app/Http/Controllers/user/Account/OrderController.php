@@ -294,6 +294,12 @@ class OrderController extends Controller
             $nguoiDungID
         );
 
+        $alreadyReceived = !$ok && DonHang::query()
+            ->where('DonHangID', (int) $id)
+            ->where('NguoiDungID', $nguoiDungID)
+            ->whereIn('TrangThai', ['HoanThanh', 'Hoàn thành'])
+            ->exists();
+
 
         // =====================================================
         // THÔNG BÁO
@@ -302,10 +308,12 @@ class OrderController extends Controller
         return redirect()
             ->route('order.index')
             ->with(
-                $ok ? 'success' : 'error',
-                $ok
-                    ? 'Cảm ơn bạn! Đơn hàng đã hoàn tất, bạn có thể đánh giá sản phẩm.'
-                    : 'Không thể xác nhận đơn hàng này.'
+                $ok || $alreadyReceived ? 'success' : 'error',
+                $alreadyReceived
+                    ? 'Đơn hàng đã được xác nhận nhận hàng trước đó.'
+                    : ($ok
+                        ? 'Cảm ơn bạn! Đơn hàng đã hoàn tất, bạn có thể đánh giá sản phẩm.'
+                        : 'Không thể xác nhận đơn hàng này.')
             );
     }
 

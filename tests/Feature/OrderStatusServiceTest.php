@@ -2,10 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\user\PayOSController;
+use App\Models\DonHang;
 use App\Services\OrderStatusService;
+use App\Services\PayOSService;
+use Illuminate\Http\Request;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Mockery;
+use PayOS\Models\V2\PaymentRequests\PaymentLink;
+use PayOS\Models\V2\PaymentRequests\PaymentLinkStatus;
 use Tests\TestCase;
 
 class OrderStatusServiceTest extends TestCase
@@ -100,6 +108,412 @@ class OrderStatusServiceTest extends TestCase
         $this->assertSame('MoiTao', DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThai'));
         $this->assertSame(1, (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuongTamGiu'));
         $this->assertSame(0, DB::table('lichsudonhang')->count());
+    }
+
+    public function test_admin_new_orders_exclude_unpaid_and_partially_paid_payos_orders(): void
+    {
+        $codOrderId = $this->createOrder('Chờ xác nhận', 'cod');
+        $unpaidOrderId = $this->createOrder('Chờ xác nhận', 'payos');
+        $partialOrderId = $this->createOrder(
+            'Chờ xác nhận',
+            'payos',
+            DonHang::PARTIALLY_PAID
+        );
+        $paidOrderId = $this->createOrder(
+            'Chờ xác nhận',
+            'payos',
+            'DaThanhToan'
+        );
+        $hiddenOrderId = $this->createOrder(
+            'DaHuy',
+            'payos',
+            DonHang::CANCELLED_PAYMENT
+        );
+
+        $this->app['session.store']->put('AdminNguoiDungID', 8);
+        $this->app['session.store']->put('AdminVaiTro', 'Admin');
+
+        $newOrdersView = app(AdminOrderController::class)->index(
+            Request::create('/admin/orders?status=new')
+        );
+        $newOrders = $newOrdersView->getData()['orders']->getCollection();
+
+        $this->assertEqualsCanonicalizing(
+            [$codOrderId, $paidOrderId],
+            $newOrders->pluck('DonHangID')->all()
+        );
+        $this->assertSame(2, $newOrdersView->getData()['counts']['new']);
+
+        $allOrdersView = app(AdminOrderController::class)->index(
+            Request::create('/admin/orders?status=all')
+        );
+
+        $this->assertCount(4, $allOrdersView->getData()['orders']->getCollection());
+        $this->assertSame(2, $allOrdersView->getData()['counts']['new']);
+        $this->assertSame(4, $allOrdersView->getData()['counts']['all']);
+        $this->assertContains($unpaidOrderId, $allOrdersView->getData()['orders']->getCollection()->pluck('DonHangID'));
+        $this->assertContains($partialOrderId, $allOrdersView->getData()['orders']->getCollection()->pluck('DonHangID'));
+        $this->assertNotContains($hiddenOrderId, $allOrdersView->getData()['orders']->getCollection()->pluck('DonHangID'));
+    }
+
+    public function test_paid_payos_order_can_continue_through_shipping_statuses_without_requerying_payos(): void
+    {
+        $orderId = $this->createOrder('DaXacNhan', 'payos', 'DaThanhToan');
+        $variantId = $this->createProductAndVariant(10, 0, 1);
+        $this->createItem($orderId, $variantId, 1, 1);
+
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldNotReceive('getPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $changed = app(OrderStatusService::class)->change(
+            $orderId,
+            'DangGiao',
+            'admin',
+            'Đơn hàng đang được giao',
+            8
+        );
+
+        $this->assertTrue($changed);
+        $this->assertSame(
+            'DangGiao',
+            DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThai')
+        );
+    }
+
+    public function test_customer_can_resume_existing_payos_link_before_deadline(): void
+    {
+        $orderId = $this->createOrder('Chờ xác nhận', 'payos');
+        $paymentLink = $this->paymentLink(
+            $orderId,
+            1000,
+            0,
+            1000,
+            PaymentLinkStatus::PENDING
+        );
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->once()
+            ->with($orderId)
+            ->andReturn($paymentLink);
+        $payOS->shouldNotReceive('createPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->withSession(['NguoiDungID' => 7])
+            ->get(route('payos.continue', $orderId))
+            ->assertRedirect(PayOSService::checkoutUrlFor($paymentLink));
+    }
+
+    public function test_customer_can_resume_underpaid_payos_link_before_deadline(): void
+    {
+        $orderId = $this->createOrder(
+            'Chờ xác nhận',
+            'payos',
+            DonHang::PARTIALLY_PAID
+        );
+        $paymentLink = $this->paymentLink(
+            $orderId,
+            1000,
+            250,
+            750,
+            PaymentLinkStatus::UNDERPAID,
+            [(object) ['amount' => 250]]
+        );
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->once()
+            ->with($orderId)
+            ->andReturn($paymentLink);
+        $payOS->shouldNotReceive('createPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->withSession(['NguoiDungID' => 7])
+            ->get(route('payos.continue', $orderId))
+            ->assertRedirect(PayOSService::checkoutUrlFor($paymentLink));
+    }
+
+    public function test_customer_cannot_resume_payos_link_after_deadline(): void
+    {
+        $orderId = $this->createOrder('Chờ xác nhận', 'payos');
+        DB::table('donhang')
+            ->where('DonHangID', $orderId)
+            ->update(['ThoiHanThanhToan' => now()->subMinute()]);
+
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldNotReceive('getPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->withSession(['NguoiDungID' => 7])
+            ->get(route('payos.continue', $orderId))
+            ->assertRedirect(route('order.index'))
+            ->assertSessionHas('error');
+    }
+
+    public function test_payos_cancel_callback_keeps_order_in_database_but_hides_it_from_admin(): void
+    {
+        $orderId = $this->createOrder('MoiTao', 'payos');
+        $variantId = $this->createProductAndVariant(10, 1);
+        $this->createItem($orderId, $variantId, 1, 1);
+
+        $pendingLink = $this->paymentLink(
+            $orderId,
+            1000,
+            0,
+            1000,
+            PaymentLinkStatus::PENDING
+        );
+        $cancelledLink = $this->paymentLink(
+            $orderId,
+            1000,
+            0,
+            1000,
+            PaymentLinkStatus::CANCELLED
+        );
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->twice()
+            ->with($orderId)
+            ->andReturn($pendingLink, $pendingLink);
+        $payOS->shouldReceive('cancelPaymentLink')
+            ->once()
+            ->with($pendingLink->id)
+            ->andReturn($cancelledLink);
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->withSession(['NguoiDungID' => 7])
+            ->get(route('payos.cancel', ['orderCode' => $orderId, 'cancel' => 'true']))
+            ->assertRedirect(route('order.index'))
+            ->assertSessionHas('success');
+
+        $order = DB::table('donhang')->where('DonHangID', $orderId)->first();
+        $this->assertNotNull($order);
+        $this->assertSame('DaHuy', $order->TrangThai);
+        $this->assertSame(DonHang::CANCELLED_PAYMENT, $order->TrangThaiThanhToan);
+        $this->assertSame(
+            0,
+            (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuongTamGiu')
+        );
+
+        $this->app['session.store']->put('AdminNguoiDungID', 8);
+        $this->app['session.store']->put('AdminVaiTro', 'Admin');
+        $adminOrdersView = app(AdminOrderController::class)->index(
+            Request::create('/admin/orders?status=all')
+        );
+        $adminOrders = $adminOrdersView->getData()['orders']->getCollection();
+
+        $this->assertNotContains($orderId, $adminOrders->pluck('DonHangID'));
+        $this->assertSame(0, $adminOrdersView->getData()['counts']['all']);
+    }
+
+    public function test_payos_cancel_callback_without_cancel_confirmation_does_not_change_order(): void
+    {
+        $orderId = $this->createOrder('MoiTao', 'payos');
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldNotReceive('getPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->withSession(['NguoiDungID' => 7])
+            ->get(route('payos.cancel', ['orderCode' => $orderId]))
+            ->assertRedirect(route('order.index'))
+            ->assertSessionHas('error');
+
+        $order = DB::table('donhang')->where('DonHangID', $orderId)->first();
+        $this->assertSame('MoiTao', $order->TrangThai);
+        $this->assertSame('Chưa thanh toán', $order->TrangThaiThanhToan);
+    }
+
+    public function test_expired_payos_order_is_cancelled_only_after_link_is_closed_and_unpaid(): void
+    {
+        $orderId = $this->createOrder('Chờ xác nhận', 'payos');
+        DB::table('donhang')
+            ->where('DonHangID', $orderId)
+            ->update([
+                'ThoiHanThanhToan' => now()->subMinute(),
+                'NgayTao' => now()->subMinutes(20),
+            ]);
+        $variantId = $this->createProductAndVariant(10, 2);
+        $this->createItem($orderId, $variantId, 1, 2);
+
+        $openLink = $this->paymentLink(
+            $orderId,
+            1000,
+            0,
+            1000,
+            PaymentLinkStatus::PENDING
+        );
+        $closedLink = $this->paymentLink(
+            $orderId,
+            1000,
+            0,
+            1000,
+            PaymentLinkStatus::CANCELLED
+        );
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->once()
+            ->with($orderId)
+            ->andReturn($openLink);
+        $payOS->shouldReceive('cancelPaymentLink')
+            ->once()
+            ->with($openLink->id)
+            ->andReturn($closedLink);
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->assertSame(1, app(OrderStatusService::class)->autoCancelExpiredPayOSOrders());
+        $this->assertSame(
+            'DaHuy',
+            DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThai')
+        );
+        $this->assertSame(
+            DonHang::EXPIRED_PAYMENT,
+            DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThaiThanhToan')
+        );
+        $this->assertSame(
+            0,
+            (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuongTamGiu')
+        );
+        $this->assertSame(1, DB::table('donhang')->where('DonHangID', $orderId)->count());
+        $this->assertSame(1, DB::table('lichsudonhang')->where('DonHangID', $orderId)->count());
+    }
+
+    public function test_legacy_payos_order_with_expired_link_is_cancelled_using_created_at_deadline(): void
+    {
+        $orderId = $this->createOrder('Chờ xác nhận', 'payos');
+        DB::table('donhang')
+            ->where('DonHangID', $orderId)
+            ->update([
+                'ThoiHanThanhToan' => null,
+                'NgayTao' => now()->subMinutes(16),
+            ]);
+        $variantId = $this->createProductAndVariant(10, 1);
+        $this->createItem($orderId, $variantId, 1, 1);
+
+        $expiredLink = $this->paymentLink(
+            $orderId,
+            1000,
+            0,
+            1000,
+            PaymentLinkStatus::EXPIRED
+        );
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->once()
+            ->with($orderId)
+            ->andReturn($expiredLink);
+        $payOS->shouldNotReceive('cancelPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->assertSame(1, app(OrderStatusService::class)->autoCancelExpiredPayOSOrders());
+        $this->assertSame(
+            DonHang::EXPIRED_PAYMENT,
+            DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThaiThanhToan')
+        );
+        $this->assertSame(
+            0,
+            (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuongTamGiu')
+        );
+    }
+
+    public function test_expired_payos_order_is_not_cancelled_when_partial_funds_exist(): void
+    {
+        $orderId = $this->createOrder('Chờ xác nhận', 'payos');
+        DB::table('donhang')
+            ->where('DonHangID', $orderId)
+            ->update(['ThoiHanThanhToan' => now()->subMinute()]);
+        $variantId = $this->createProductAndVariant(10, 1);
+        $this->createItem($orderId, $variantId, 1, 1);
+
+        $partialLink = $this->paymentLink(
+            $orderId,
+            1000,
+            250,
+            750,
+            PaymentLinkStatus::PENDING,
+            [(object) ['amount' => 250]]
+        );
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->once()
+            ->with($orderId)
+            ->andReturn($partialLink);
+        $payOS->shouldNotReceive('cancelPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->assertSame(0, app(OrderStatusService::class)->autoCancelExpiredPayOSOrders());
+        $this->assertSame(
+            'Chờ xác nhận',
+            DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThai')
+        );
+        $this->assertSame(
+            1,
+            (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuongTamGiu')
+        );
+    }
+
+    public function test_expired_payos_order_is_not_cancelled_when_payos_api_fails(): void
+    {
+        $orderId = $this->createOrder('Chờ xác nhận', 'payos');
+        DB::table('donhang')
+            ->where('DonHangID', $orderId)
+            ->update(['ThoiHanThanhToan' => now()->subMinute()]);
+        $variantId = $this->createProductAndVariant(10, 1);
+        $this->createItem($orderId, $variantId, 1, 1);
+
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->once()
+            ->with($orderId)
+            ->andThrow(new \RuntimeException('PayOS is unavailable.'));
+        $payOS->shouldNotReceive('cancelPaymentLink');
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->assertSame(0, app(OrderStatusService::class)->autoCancelExpiredPayOSOrders());
+        $this->assertSame(
+            'Chờ xác nhận',
+            DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThai')
+        );
+        $this->assertSame(
+            1,
+            (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuongTamGiu')
+        );
+    }
+
+    public function test_expired_payos_order_is_not_cancelled_when_cancel_response_keeps_link_open(): void
+    {
+        $orderId = $this->createOrder('Chờ xác nhận', 'payos');
+        DB::table('donhang')
+            ->where('DonHangID', $orderId)
+            ->update(['ThoiHanThanhToan' => now()->subMinute()]);
+        $variantId = $this->createProductAndVariant(10, 1);
+        $this->createItem($orderId, $variantId, 1, 1);
+
+        $openLink = $this->paymentLink(
+            $orderId,
+            1000,
+            0,
+            1000,
+            PaymentLinkStatus::PENDING
+        );
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')
+            ->once()
+            ->with($orderId)
+            ->andReturn($openLink);
+        $payOS->shouldReceive('cancelPaymentLink')
+            ->once()
+            ->with($openLink->id)
+            ->andReturn($openLink);
+        $this->app->instance(PayOSService::class, $payOS);
+
+        $this->assertSame(0, app(OrderStatusService::class)->autoCancelExpiredPayOSOrders());
+        $this->assertSame(
+            'Chờ xác nhận',
+            DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThai')
+        );
+        $this->assertSame(
+            1,
+            (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuongTamGiu')
+        );
     }
 
     public function test_confirmation_rejects_insufficient_holds_without_negative_stock(): void
@@ -211,6 +625,16 @@ class OrderStatusServiceTest extends TestCase
         $this->assertSame('Đã giao', DB::table('lichsudonhang')->value('TrangThaiCu'));
     }
 
+    public function test_repeating_receipt_confirmation_for_completed_order_returns_success(): void
+    {
+        $orderId = $this->createOrder('HoanThanh');
+
+        $this->withSession(['NguoiDungID' => 7])
+            ->post(route('order.receive', $orderId))
+            ->assertRedirect(route('order.index'))
+            ->assertSessionHas('success', 'Đơn hàng đã được xác nhận nhận hàng trước đó.');
+    }
+
     public function test_customer_cannot_confirm_receipt_while_order_is_still_shipping(): void
     {
         $orderId = $this->createOrder('DangGiao');
@@ -252,6 +676,24 @@ class OrderStatusServiceTest extends TestCase
         $this->assertSame('DaThanhToan', $order->TrangThaiThanhToan);
         $this->assertNull($order->ThoiGianThanhToan);
         $this->assertSame(5, (int) DB::table('sanpham')->where('SanPhamID', 1)->value('DaBan'));
+    }
+
+    public function test_customer_can_confirm_receipt_for_paid_payos_order(): void
+    {
+        $orderId = $this->createOrder('DaGiao', 'payos', 'DaThanhToan');
+        $variantId = $this->createProductAndVariant(10, 0, 2);
+        $this->createItem($orderId, $variantId, 1, 1);
+
+        $this->withSession(['NguoiDungID' => 7])
+            ->post(route('order.receive', $orderId))
+            ->assertRedirect(route('order.index'))
+            ->assertSessionHas('success');
+
+        $order = DB::table('donhang')->where('DonHangID', $orderId)->first();
+
+        $this->assertSame('HoanThanh', $order->TrangThai);
+        $this->assertSame('DaThanhToan', $order->TrangThaiThanhToan);
+        $this->assertSame(3, (int) DB::table('sanpham')->where('SanPhamID', 1)->value('DaBan'));
     }
 
     public function test_system_auto_completes_after_seven_days_and_only_once(): void
@@ -342,10 +784,15 @@ class OrderStatusServiceTest extends TestCase
         Schema::create('donhang', function (Blueprint $table): void {
             $table->increments('DonHangID');
             $table->unsignedInteger('NguoiDungID');
+            $table->string('MaDonHang')->nullable();
+            $table->decimal('TongTien', 12, 0)->default(1000);
             $table->string('TrangThai');
             $table->string('PhuongThucThanhToan');
             $table->string('TrangThaiThanhToan');
+            $table->string('MaThanhToan')->nullable();
+            $table->dateTime('ThoiHanThanhToan')->nullable();
             $table->dateTime('ThoiGianThanhToan')->nullable();
+            $table->dateTime('NgayTao')->nullable();
             $table->dateTime('NgayCapNhat')->nullable();
         });
 
@@ -415,13 +862,51 @@ class OrderStatusServiceTest extends TestCase
         string $paymentMethod = 'cod',
         string $paymentStatus = 'Chưa thanh toán'
     ): int {
-        return (int) DB::table('donhang')->insertGetId([
+        $orderId = (int) DB::table('donhang')->insertGetId([
             'NguoiDungID' => 7,
+            'MaDonHang' => '',
+            'TongTien' => 1000,
             'TrangThai' => $status,
             'PhuongThucThanhToan' => $paymentMethod,
             'TrangThaiThanhToan' => $paymentStatus,
+            'MaThanhToan' => null,
+            'ThoiHanThanhToan' => null,
+            'NgayTao' => now(),
             'NgayCapNhat' => now(),
         ]);
+
+        $update = [
+            'MaDonHang' => 'DH' . str_pad((string) $orderId, 3, '0', STR_PAD_LEFT),
+        ];
+
+        if ($paymentMethod === 'payos') {
+            $update['MaThanhToan'] = (string) $orderId;
+            $update['ThoiHanThanhToan'] = now()->addMinutes(15);
+        }
+
+        DB::table('donhang')->where('DonHangID', $orderId)->update($update);
+
+        return $orderId;
+    }
+
+    private function paymentLink(
+        int $orderCode,
+        int $amount,
+        int $amountPaid,
+        int $amountRemaining,
+        PaymentLinkStatus $status,
+        array $transactions = []
+    ): PaymentLink {
+        return new PaymentLink(
+            id: 'payos-link-' . $orderCode,
+            orderCode: $orderCode,
+            amount: $amount,
+            amountPaid: $amountPaid,
+            amountRemaining: $amountRemaining,
+            status: $status,
+            createdAt: now()->toIso8601String(),
+            transactions: $transactions,
+        );
     }
 
     private function createDeliveryHistory(int $orderId, int $actorId, $deliveredAt): void
