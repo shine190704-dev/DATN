@@ -1,5 +1,26 @@
 document.addEventListener('DOMContentLoaded', function () {
 
+    const checkoutForm = document.getElementById('checkoutForm');
+    if (checkoutForm) {
+        // Gắn mã lượt thanh toán vào trang mà nút Back sẽ quay về.
+        checkoutForm.addEventListener('submit', () => {
+            const url = new URL(window.location.href);
+            if (checkoutForm.elements.PhuongThucThanhToan.value === 'payos') {
+                url.searchParams.set('payos_attempt', checkoutForm.elements.payos_attempt.value);
+            } else {
+                url.searchParams.delete('payos_attempt');
+            }
+
+            if (url.href !== window.location.href) history.replaceState(history.state, '', url);
+        });
+
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted && new URL(window.location.href).searchParams.has('payos_attempt')) {
+                window.location.reload();
+            }
+        });
+    }
+
     const addressRadios = document.querySelectorAll(
         'input[name="DiaChiNguoiDungID"]'
     );

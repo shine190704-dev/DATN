@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use PayOS\Exceptions\WebhookException;
+use PayOS\Models\V2\PaymentRequests\PaymentLink;
 use PayOS\Models\V2\PaymentRequests\PaymentLinkStatus;
 use PayOS\Models\V2\PaymentRequests\Transaction;
 use PayOS\Models\Webhooks\WebhookData;
@@ -111,7 +112,7 @@ class PayOSController extends Controller
     {
         $nguoiDungID = $request->session()->get('NguoiDungID');
         if (!$nguoiDungID) {
-            return redirect()->route('login');
+            return $this->redirectLegacyCallback($request, 'return') ?? redirect()->route('login');
         }
 
         $maThanhToan = filter_var($request->query('orderCode'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -125,7 +126,7 @@ class PayOSController extends Controller
 
         $status = null;
         try {
-            $status = $this->syncPayment(app(PayOSService::class), $donHang);
+            $status = $this->syncPayment(app(PayOSService::class)->getPaymentLink($maThanhToan), $donHang);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -144,7 +145,7 @@ class PayOSController extends Controller
     {
         $nguoiDungID = $request->session()->get('NguoiDungID');
         if (!$nguoiDungID) {
-            return redirect()->route('login');
+            return $this->redirectLegacyCallback($request, 'cancel') ?? redirect()->route('login');
         }
 
         $cancelRequested = filter_var(
@@ -170,7 +171,12 @@ class PayOSController extends Controller
             ->firstOrFail();
 
         try {
-            $paymentStatus = $this->syncPayment(app(PayOSService::class), $donHang);
+            $paymentLink = app(PayOSService::class)->getPaymentLink($maThanhToan);
+            if ($paymentLink->orderCode !== $maThanhToan || $paymentLink->amount !== (int) $donHang->TongTien) {
+                return redirect()->route('order.index')
+                    ->with('error', 'Thông tin link thanh toán không khớp với đơn hàng.');
+            }
+            $paymentStatus = $this->syncPayment($paymentLink, $donHang);
         } catch (\Throwable $e) {
             report($e);
 
@@ -186,6 +192,11 @@ class PayOSController extends Controller
         if ($paymentStatus === DonHang::PARTIALLY_PAID) {
             return redirect()->route('order.index')
                 ->with('error', 'Đơn hàng đã nhận một phần tiền nên chưa thể hủy.');
+        }
+
+        // Query callback chỉ mở popup nếu payOS chưa đóng link.
+        if (!in_array($paymentLink->status, [PaymentLinkStatus::CANCELLED, PaymentLinkStatus::EXPIRED], true)) {
+            return redirect()->route('order.index', ['payment' => $donHang->DonHangID]);
         }
 
         $cancelled = app(OrderStatusService::class)->change(
@@ -214,6 +225,20 @@ class PayOSController extends Controller
             ->with('error', 'PayOS chưa xác nhận có thể hủy đơn. Đơn hàng vẫn được giữ nguyên.');
     }
 
+    private function redirectLegacyCallback(Request $request, string $action): ?RedirectResponse
+    {
+        $appUrl = rtrim(config('app.url'), '/');
+        $appHost = parse_url($appUrl, PHP_URL_HOST);
+        $host = $request->getHost();
+        $localHosts = ['localhost', '127.0.0.1'];
+
+        if ($host === $appHost || !in_array($host, $localHosts, true) || !in_array($appHost, $localHosts, true)) {
+            return null;
+        }
+
+        return redirect()->away($appUrl . '/payos/' . $action . '?' . http_build_query($request->query()));
+    }
+
     public function webhook(Request $request): Response
     {
         // Dùng JSON gốc để giữ nguyên dữ liệu ký.
@@ -240,16 +265,15 @@ class PayOSController extends Controller
                 ->first();
 
             if ($donHang) {
-                $this->syncPayment($payOS, $donHang, $data);
+                $this->syncPayment($payOS->getPaymentLink($data->orderCode), $donHang, $data);
             }
         }
 
         return response()->noContent();
     }
 
-    private function syncPayment(PayOSService $payOS, DonHang $donHang, ?WebhookData $webhook = null): ?string
+    private function syncPayment(PaymentLink $payment, DonHang $donHang, ?WebhookData $webhook = null): ?string
     {
-        $payment = $payOS->getPaymentLink((int) $donHang->MaThanhToan);
         if ((string) $payment->orderCode !== $donHang->MaThanhToan
             || $payment->amount !== (int) $donHang->TongTien) {
             return null;
@@ -309,8 +333,12 @@ class PayOSController extends Controller
                 return null;
             }
 
+            if ($paid && !app(OrderStatusService::class)->deductPaidPayOSStock($lockedOrder)) {
+                throw new \RuntimeException('Không thể đối chiếu tồn kho cho đơn payOS ' . $lockedOrder->MaDonHang . '.');
+            }
+
             if (!$lockedOrder->update($updates)) {
-                return null;
+                throw new \RuntimeException('Không thể lưu trạng thái thanh toán cho đơn ' . $lockedOrder->MaDonHang . '.');
             }
 
             // Chỉ lần ghi nhận thanh toán đủ đầu tiên đăng ký gửi email.

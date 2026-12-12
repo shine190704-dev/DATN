@@ -51,12 +51,22 @@ class PayOSService
             orderCode: $orderCode,
             amount: $amount,
             description: $description,
-            returnUrl: config('payos.return_url'),
-            cancelUrl: config('payos.cancel_url'),
+            returnUrl: $this->callbackUrl('return'),
+            cancelUrl: $this->callbackUrl('cancel'),
             expiredAt: $expiredAt,
         );
 
         return $this->payOS->paymentRequests->create($data, ['maxRetries' => 0]);
+    }
+
+    private function callbackUrl(string $action): string
+    {
+        // Dùng cùng host với phiên checkout khi chạy local.
+        if (in_array(request()->getHost(), ['localhost', '127.0.0.1'], true)) {
+            return route('payos.' . $action);
+        }
+
+        return config('payos.' . $action . '_url') ?: route('payos.' . $action);
     }
 
     public function getPaymentLink(int $orderCode): PaymentLink

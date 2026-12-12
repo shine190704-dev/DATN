@@ -28,10 +28,15 @@ class HomeController extends Controller
         $sanPhamNoiBat = SanPham::query()->from('SanPham')
             ->where('SanPham.TrangThai', 'HoatDong')
 
-            // DaBan cao nhất → bán nhiều nhất
+            
+
+            // Ưu tiên sản phẩm bán nhiều nhất
             ->orderByDesc('SanPham.DaBan')
 
-            // Nếu cùng DaBan → ưu tiên sản phẩm có ID nhỏ hơn
+            // Nếu cùng số lượng đã bán → ưu tiên điểm đánh giá cao hơn
+            ->orderByDesc('DiemTrungBinh')
+
+            // Nếu vẫn bằng nhau → giữ thứ tự ổn định
             ->orderBy('SanPham.SanPhamID', 'asc')
 
             ->limit(8)

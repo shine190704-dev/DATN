@@ -46,6 +46,7 @@
                 <input type="hidden" name="SoLuong" value="{{ request('SoLuong', 1) }}">
                 <input type="hidden" name="MaGiamGiaID" id="inputMaGiamGiaID" value="">
                 <input type="hidden" name="MaCode" id="inputMaCode" value="">
+                <input type="hidden" name="payos_attempt" value="{{ \Illuminate\Support\Str::uuid() }}">
 
         @endif
 

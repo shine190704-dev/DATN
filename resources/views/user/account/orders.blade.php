@@ -5,6 +5,9 @@
 @section('content')
 
 @php
+    $promptPayOSOrder = null;
+    $promptPaymentID = request()->integer('payment');
+
     // Mã trạng thái trong DB -> nhãn hiển thị
     $statusLabels = [
         'MoiTao'         => 'Đơn mới',
@@ -132,6 +135,10 @@
                     ], true)
                     && $payOSDeadline
                     && $payOSDeadline->isFuture();
+
+                if ($canContinuePayOS && (int) $order->DonHangID === $promptPaymentID) {
+                    $promptPayOSOrder = $order;
+                }
 
                 // Chỉ cho khách xác nhận sau khi quản trị viên đánh dấu đã giao
                 $canReceive = in_array($order->TrangThai, [
@@ -292,6 +299,7 @@
                         @if($canContinuePayOS)
                             <a
                                 href="{{ route('payos.continue', $order->DonHangID) }}"
+                                data-payment-return="{{ route('order.index', ['payment' => $order->DonHangID]) }}"
                                 class="order-pay-btn"
                             >
                                 Tiếp tục thanh toán
@@ -624,6 +632,7 @@
                         @if($canContinuePayOS)
                             <a
                                 href="{{ route('payos.continue', $order->DonHangID) }}"
+                                data-payment-return="{{ route('order.index', ['payment' => $order->DonHangID]) }}"
                                 class="order-pay-btn"
                             >
                                 Tiếp tục thanh toán
@@ -736,5 +745,44 @@
 </dialog>
 
 
+
+@if($promptPayOSOrder)
+    <dialog class="order-confirm" id="payOSPaymentDialog" aria-labelledby="payOSPaymentPrompt">
+        <form method="POST" action="{{ route('order.cancel', $promptPayOSOrder->DonHangID) }}">
+            @csrf
+
+            <p id="payOSPaymentPrompt">Bạn có muốn tiếp tục thanh toán đơn #{{ $promptPayOSOrder->MaDonHang }} không?</p>
+
+            <div class="order-confirm-actions">
+                @if(in_array($promptPayOSOrder->TrangThaiThanhToan, \App\Models\DonHang::UNPAID_STATUSES, true))
+                    <button type="submit" class="order-cancel-btn">Hủy thanh toán</button>
+                @endif
+                <a class="order-pay-btn" href="{{ route('payos.continue', $promptPayOSOrder->DonHangID) }}">Tiếp tục thanh toán</a>
+            </div>
+        </form>
+    </dialog>
+
+@endif
+
+@push('scripts')
+    <script>
+        document.addEventListener('click', (event) => {
+            const link = event.target.closest('[data-payment-return]');
+            if (link && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+                history.replaceState(history.state, '', link.dataset.paymentReturn);
+            }
+        });
+
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted && new URL(window.location.href).searchParams.has('payment')) {
+                window.location.reload();
+                return;
+            }
+
+            const dialog = document.getElementById('payOSPaymentDialog');
+            if (dialog && !dialog.open) dialog.showModal();
+        });
+    </script>
+@endpush
 
 @endsection

@@ -27,6 +27,14 @@ class CheckoutController extends Controller
 
         $nguoiDungID = session('NguoiDungID');
 
+        $attempt = $request->query('payos_attempt');
+        if (is_string($attempt) && Str::isUuid($attempt)) {
+            $payment = $request->session()->pull('payos.checkout.' . $attempt);
+            if ($payment && $payment['expiresAt'] > now()->timestamp) {
+                return redirect()->route('order.index', ['payment' => $payment['orderID']]);
+            }
+        }
+
         // Lấy thông tin người dùng
         $user = NguoiDung::query()->from('NguoiDung')
             ->where('NguoiDungID', $nguoiDungID)
@@ -530,14 +538,14 @@ $subtotal = $items->sum(function ($item) {
         //     Tồn kho thực tế
         //
         // SoLuongTamGiu:
-        //     Số lượng đang được các đơn chưa xác nhận giữ
+        //     Số lượng đang tạm giữ cho các đơn chưa trừ kho
         //
         // Số lượng có thể mua:
         //
         // SoLuong - SoLuongTamGiu
         // =====================================================
 
-        foreach ($items as $item) {
+        foreach ($items->sortBy('BienTheID') as $item) {
 
             $bienThe = BienThe::query()->from('BienThe')
                 ->where(
@@ -589,15 +597,10 @@ $subtotal = $items->sum(function ($item) {
             // KHÔNG TRỪ SoLuong
             // =================================================
 
-            BienThe::query()->from('BienThe')
-                ->where(
-                    'BienTheID',
-                    $item->BienTheID
-                )
-                ->increment(
-                    'SoLuongTamGiu',
-                    $item->SoLuong
-                );
+            $bienThe->SoLuongTamGiu = (int) $bienThe->SoLuongTamGiu + $item->SoLuong;
+            if (!$bienThe->save()) {
+                throw new \RuntimeException('Không thể tạm giữ tồn kho cho đơn hàng.');
+            }
         }
 
 
@@ -773,12 +776,23 @@ $subtotal = $items->sum(function ($item) {
         $donHang = DonHang::query()->from('DonHang')->findOrFail($donHangID);
 
         try {
+            $expiresAt = Carbon::parse($donHang->ThoiHanThanhToan)->getTimestamp();
             $paymentLink = app(PayOSService::class)->createPaymentLink(
                 orderCode: (int) $donHang->MaThanhToan,
                 amount: (int) $donHang->TongTien,
                 description: 'Don hang',
-                expiredAt: Carbon::parse($donHang->ThoiHanThanhToan)->getTimestamp(),
+                expiredAt: $expiresAt,
             );
+
+            $attempt = $request->input('payos_attempt');
+            if (is_string($attempt) && Str::isUuid($attempt)) {
+                $payments = array_filter(
+                    $request->session()->get('payos.checkout', []),
+                    fn ($payment) => $payment['expiresAt'] > now()->timestamp
+                );
+                $payments[$attempt] = ['orderID' => $donHangID, 'expiresAt' => $expiresAt];
+                $request->session()->put('payos.checkout', $payments);
+            }
 
             return redirect()->away($paymentLink->checkoutUrl);
         } catch (\Throwable $e) {

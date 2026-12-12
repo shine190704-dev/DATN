@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 class DonHang extends LegacyModel
@@ -37,6 +38,16 @@ class DonHang extends LegacyModel
         'NguoiTaoDonID',
         'MaGiamGiaID',
     ];
+
+    public function scopeVisibleToAdmin(Builder $query, string $table = 'donhang', bool $includePartial = true): void
+    {
+        $paidStatuses = $includePartial ? [...self::PAID_STATUSES, self::PARTIALLY_PAID] : self::PAID_STATUSES;
+
+        $query->where(function (Builder $payment) use ($table, $paidStatuses) {
+            $payment->whereRaw("LOWER(TRIM(COALESCE({$table}.PhuongThucThanhToan, ''))) <> ?", ['payos'])
+                ->orWhereIn($table . '.TrangThaiThanhToan', $paidStatuses);
+        });
+    }
 
     public static function payOSPaymentLabel(?string $status): string
     {

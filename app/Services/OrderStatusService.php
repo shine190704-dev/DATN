@@ -23,6 +23,11 @@ class OrderStatusService
     private const SYSTEM_STATUS = 'VoHieuHoa';
     private const AUTO_COMPLETION_NOTE = 'Tự động hoàn thành sau 7 ngày khách chưa xác nhận nhận hàng.';
     private const AUTO_PAYOS_EXPIRATION_NOTE = 'Tự động hủy đơn PayOS hết hạn; link đã đóng và chưa nhận tiền.';
+    private const PAYOS_STOCK_DEDUCTED = 'DaTruTonKhoPayOS';
+
+    private const SHIPPED_STATUSES = [
+        'DangGiao', 'DangGiaoHang', 'Đang giao hàng', 'DaGiao', 'Đã giao', 'Đã giao thành công', 'HoanThanh', 'Hoàn thành',
+    ];
 
     private const UNPAID_STATUSES = [
         'ChuaThanhToan',
@@ -184,10 +189,11 @@ class OrderStatusService
             }
 
             $currentStatus = $this->normalizeStatus((string) $order->TrangThai);
+            $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
 
             if (
                 $currentStatus === null ||
-                ! $this->isAllowedTransition($currentStatus, $targetStatus, $role)
+                ! $this->isAllowedTransition($currentStatus, $targetStatus, $role, $paymentMethod)
             ) {
                 return false;
             }
@@ -204,8 +210,6 @@ class OrderStatusService
                 return false;
             }
 
-            $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
-
             if (
                 $targetStatus === 'DaXacNhan' &&
                 $paymentMethod !== 'cod' &&
@@ -216,17 +220,13 @@ class OrderStatusService
 
             if (
                 $targetStatus === 'DaHuy' &&
-                $paymentMethod !== 'cod' &&
+                ($paymentMethod !== 'cod' || $currentStatus === 'DaXacNhan') &&
                 $this->isPaid($order->TrangThaiThanhToan)
             ) {
                 return false;
             }
 
-            $items = ChiTietDonHang::query()
-                ->where('DonHangID', $donHangID)
-                ->orderBy('ChiTietDonHangID')
-                ->lockForUpdate()
-                ->get();
+            $items = $this->lockOrderItems($donHangID);
 
             if (
                 in_array($targetStatus, ['DaXacNhan', 'DaHuy', 'HoanThanh'], true) &&
@@ -242,46 +242,31 @@ class OrderStatusService
             }
 
             if ($targetStatus === 'DaXacNhan' || $targetStatus === 'DaHuy') {
-                $variants = $this->lockVariants($quantities['variants']);
-
-                if (! $variants) {
-                    return false;
-                }
-
-                foreach ($quantities['variants'] as $variantId => $quantity) {
-                    $variant = $variants->get($variantId);
-
-                    if (
-                        ! $variant ||
-                        (int) $variant->SoLuongTamGiu < $quantity ||
-                        ($targetStatus === 'DaXacNhan' && (int) $variant->SoLuong < $quantity)
-                    ) {
-                        return false;
-                    }
-                }
-
-                // Đối soát payOS khi đơn còn khóa, trước khi cập nhật tồn kho.
+                $deducted = $this->hasStockDeduction($donHangID);
                 if (
-                    $paymentMethod === 'payos' &&
-                    in_array($targetStatus, ['DaXacNhan', 'DaHuy'], true) &&
-                    ! $this->allowsPayOSTransition($order, $targetStatus)
+                    $targetStatus === 'DaHuy' && (
+                        ($currentStatus === 'DaXacNhan' && !$deducted) ||
+                        $this->hasOrderHistory($donHangID, [...self::SHIPPED_STATUSES, 'DaHuy', 'Đã hủy'])
+                    )
                 ) {
                     return false;
                 }
 
-                foreach ($quantities['variants'] as $variantId => $quantity) {
-                    $variant = $variants->get($variantId);
-                    $variant->SoLuongTamGiu = (int) $variant->SoLuongTamGiu - $quantity;
+                $stockDelta = $targetStatus === 'DaXacNhan' ? ($deducted ? 0 : -1) : ($deducted ? 1 : 0);
+                $verifyPayment = $paymentMethod === 'payos'
+                    ? fn () => $this->allowsPayOSTransition($order, $targetStatus)
+                    : null;
 
-                    if ($targetStatus === 'DaXacNhan') {
-                        $variant->SoLuong = (int) $variant->SoLuong - $quantity;
-                    }
-
-                    $variant->save();
+                if (!$this->adjustStock($quantities['variants'], $stockDelta, $deducted ? 0 : -1, $verifyPayment)) {
+                    return false;
                 }
             }
 
             if ($targetStatus === 'HoanThanh') {
+                if ($this->hasOrderHistory($donHangID, ['HoanThanh', 'Hoàn thành'])) {
+                    return false;
+                }
+
                 $products = $this->lockProducts($quantities['products']);
 
                 if (! $products) {
@@ -297,7 +282,9 @@ class OrderStatusService
                 foreach ($quantities['products'] as $productId => $quantity) {
                     $product = $products->get($productId);
                     $product->DaBan = (int) $product->DaBan + $quantity;
-                    $product->save();
+                    if (!$product->save()) {
+                        throw new \RuntimeException('Không thể cập nhật số lượng đã bán.');
+                    }
                 }
             }
 
@@ -324,7 +311,9 @@ class OrderStatusService
                 $order->ThoiGianThanhToan = now();
             }
 
-            $order->save();
+            if (!$order->save()) {
+                throw new \RuntimeException('Không thể cập nhật trạng thái đơn hàng.');
+            }
 
             LichSuDonHang::query()->insert([
                 'TrangThaiCu' => $oldStatus,
@@ -427,15 +416,15 @@ class OrderStatusService
         return $statuses[trim($status)] ?? null;
     }
 
-    private function isAllowedTransition(string $current, string $target, string $role): bool
+    private function isAllowedTransition(string $current, string $target, string $role, string $paymentMethod): bool
     {
         if ($current === $target) {
             return false;
         }
 
         if ($target === 'DaHuy') {
-            return $current === 'MoiTao'
-                && in_array($role, ['Admin', 'NhanVien', 'KhachHang', self::SYSTEM_ROLE], true);
+            return ($current === 'MoiTao' && in_array($role, ['Admin', 'NhanVien', 'KhachHang', self::SYSTEM_ROLE], true))
+                || ($current === 'DaXacNhan' && $paymentMethod === 'cod' && in_array($role, ['Admin', 'NhanVien'], true));
         }
 
         if ($current === 'MoiTao' && $target === 'DaXacNhan') {
@@ -594,6 +583,92 @@ class OrderStatusService
     private function hasNoPayOSFunds(PaymentLink $link): bool
     {
         return $link->amountPaid === 0 && $link->amountRemaining === $link->amount && $link->transactions === [];
+    }
+
+    // Gọi khi đơn đã được khóa và payOS xác nhận trả đủ.
+    public function deductPaidPayOSStock(DonHang $order): bool
+    {
+        $orderID = (int) $order->DonHangID;
+        $status = $this->normalizeStatus((string) $order->TrangThai);
+        if ($status !== 'MoiTao') {
+            return in_array($status, ['DaXacNhan', 'DangGiao', 'DaGiao', 'HoanThanh'], true);
+        }
+
+        if ($this->hasStockDeduction($orderID)) {
+            return true;
+        }
+
+        $quantities = $this->resolveItemQuantities($this->lockOrderItems($orderID));
+        if (!$quantities || !$quantities['variants'] || !$this->adjustStock($quantities['variants'], -1, -1)) {
+            return false;
+        }
+
+        return LichSuDonHang::query()->insert([
+            'TrangThaiCu' => $order->TrangThai,
+            'TrangThaiMoi' => self::PAYOS_STOCK_DEDUCTED,
+            'GhiChu' => 'Trừ kho sau khi payOS xác nhận thanh toán đủ.',
+            'NgayCapNhat' => now(),
+            'DonHangID' => $orderID,
+        ]);
+    }
+
+    private function hasStockDeduction(int $orderID): bool
+    {
+        return $this->hasOrderHistory($orderID, [
+            self::PAYOS_STOCK_DEDUCTED, 'DaXacNhan', 'Đã xác nhận', ...self::SHIPPED_STATUSES,
+        ]);
+    }
+
+    private function hasOrderHistory(int $orderID, array $statuses): bool
+    {
+        return LichSuDonHang::query()->where('DonHangID', $orderID)
+            ->whereIn('TrangThaiMoi', $statuses)
+            ->lockForUpdate()
+            ->first(['LichSuDonHangID']) !== null;
+    }
+
+    private function lockOrderItems(int $orderID): Collection
+    {
+        return ChiTietDonHang::query()->where('DonHangID', $orderID)
+            ->orderBy('ChiTietDonHangID')->lockForUpdate()->get();
+    }
+
+    private function adjustStock(array $quantities, int $stockDelta, int $heldDelta, ?\Closure $verify = null): bool
+    {
+        if ($stockDelta === 0 && $heldDelta === 0) {
+            return !$verify || $verify();
+        }
+
+        $variants = $this->lockVariants($quantities);
+        foreach ($quantities as $variantID => $quantity) {
+            $variant = $variants->get($variantID);
+            if (!$variant) {
+                return false;
+            }
+
+            if ($stockDelta !== 0) {
+                $variant->SoLuong = (int) $variant->SoLuong + $stockDelta * $quantity;
+            }
+            if ($heldDelta !== 0) {
+                $variant->SoLuongTamGiu = (int) $variant->SoLuongTamGiu + $heldDelta * $quantity;
+            }
+            if ((int) $variant->SoLuong < 0 || (int) $variant->SoLuongTamGiu < 0) {
+                return false;
+            }
+        }
+
+        // Đối soát payOS sau khi khóa và kiểm tra tồn kho.
+        if ($verify && !$verify()) {
+            return false;
+        }
+
+        foreach ($variants as $variant) {
+            if (!$variant->save()) {
+                throw new \RuntimeException('Không thể cập nhật tồn kho của đơn hàng.');
+            }
+        }
+
+        return true;
     }
 
     /**

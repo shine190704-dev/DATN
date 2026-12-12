@@ -146,7 +146,7 @@ class OrderController extends Controller
         $this->authorizeOrderManager();
 
         // Lấy thông tin đơn hàng và khách hàng
-        $query = DB::table('donhang as dh')
+        $query = DonHang::query()->from('donhang as dh')
             ->leftJoin(
                 'nguoidung as nd',
                 'dh.NguoiDungID',
@@ -159,8 +159,6 @@ class OrderController extends Controller
                 'nd.Ten',
                 'nd.Email'
             );
-
-        $this->excludeCancelledPayOSOrders($query, 'dh');
 
         // Lọc trạng thái
         $status = $request->input('status', 'all');
@@ -179,9 +177,7 @@ class OrderController extends Controller
             );
         }
 
-        if ($status === 'new') {
-            $this->excludeUnpaidPayOSOrders($query, 'dh');
-        }
+        $query->visibleToAdmin('dh', $status !== 'new');
 
         // Tìm kiếm đơn hàng
         $search = $request->input('search', '');
@@ -210,22 +206,12 @@ class OrderController extends Controller
             ->withQueryString();
 
         // Thống kê số lượng đơn hàng
-        $allCountQuery = DonHang::query();
-        $this->excludeCancelledPayOSOrders($allCountQuery);
-        $counts = ['all' => $allCountQuery->count()];
+        $counts = ['all' => DonHang::visibleToAdmin()->count()];
 
         foreach (self::STATUS_GROUPS as $key => $statuses) {
-            $countQuery = DonHang::whereIn(
-                'TrangThai',
-                $statuses
-            );
-            $this->excludeCancelledPayOSOrders($countQuery);
-
-            if ($key === 'new') {
-                $this->excludeUnpaidPayOSOrders($countQuery);
-            }
-
-            $counts[$key] = $countQuery->count();
+            $counts[$key] = DonHang::whereIn('TrangThai', $statuses)
+                ->visibleToAdmin('donhang', $key !== 'new')
+                ->count();
         }
 
         $provinces = self::PROVINCES;
@@ -239,51 +225,6 @@ class OrderController extends Controller
          ));
         }
 
-    private function excludeCancelledPayOSOrders($query, string $tableAlias = ''): void
-    {
-        $paymentMethodColumn = $tableAlias
-            ? $tableAlias . '.PhuongThucThanhToan'
-            : 'PhuongThucThanhToan';
-        $paymentStatusColumn = $tableAlias
-            ? $tableAlias . '.TrangThaiThanhToan'
-            : 'TrangThaiThanhToan';
-
-        $query->where(function ($paymentQuery) use (
-            $paymentMethodColumn,
-            $paymentStatusColumn
-        ): void {
-            $paymentQuery
-                ->whereRaw(
-                    "LOWER(TRIM(COALESCE({$paymentMethodColumn}, ''))) <> ?",
-                    ['payos']
-                )
-                ->orWhereNull($paymentStatusColumn)
-                ->orWhere($paymentStatusColumn, '<>', DonHang::CANCELLED_PAYMENT);
-        });
-    }
-
-    private function excludeUnpaidPayOSOrders($query, string $tableAlias = ''): void
-    {
-        $paymentMethodColumn = $tableAlias
-            ? $tableAlias . '.PhuongThucThanhToan'
-            : 'PhuongThucThanhToan';
-        $paymentStatusColumn = $tableAlias
-            ? $tableAlias . '.TrangThaiThanhToan'
-            : 'TrangThaiThanhToan';
-
-        $query->where(function ($paymentQuery) use (
-            $paymentMethodColumn,
-            $paymentStatusColumn
-        ): void {
-            $paymentQuery
-                ->whereRaw(
-                    "LOWER(TRIM(COALESCE({$paymentMethodColumn}, ''))) <> ?",
-                    ['payos']
-                )
-                ->orWhereIn($paymentStatusColumn, DonHang::PAID_STATUSES);
-        });
-    }
-
     /*
     |--------------------------------------------------------------------------
     | 2. Chi tiết đơn hàng
@@ -295,7 +236,7 @@ class OrderController extends Controller
         $this->authorizeOrderManager();
 
         // Lấy thông tin đơn hàng
-        $order = DB::table('donhang as dh')
+        $order = DonHang::query()->from('donhang as dh')
             ->leftJoin(
                 'nguoidung as nd',
                 'dh.NguoiDungID',
@@ -309,19 +250,10 @@ class OrderController extends Controller
                 'nd.Email'
             )
             ->where('dh.DonHangID', $id)
+            ->visibleToAdmin('dh')
             ->first();
 
         if (!$order) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Không tìm thấy đơn hàng.',
-            ], 404);
-        }
-
-        if (
-            strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos' &&
-            $order->TrangThaiThanhToan === DonHang::CANCELLED_PAYMENT
-        ) {
             return response()->json([
                 'success' => false,
                 'message' => 'Không tìm thấy đơn hàng.',
@@ -417,6 +349,9 @@ class OrderController extends Controller
         )) {
 
             $actions[] = self::STATUS_SHIPPING;
+            if ($isCOD && !$isPaid) {
+                $actions[] = self::STATUS_CANCELLED;
+            }
 
         } elseif (in_array(
             $order->TrangThai,
@@ -482,7 +417,7 @@ class OrderController extends Controller
         ]);
 
         // Kiểm tra đơn hàng tồn tại
-        $order = DonHang::where('DonHangID', $id)->first();
+        $order = DonHang::where('DonHangID', $id)->visibleToAdmin()->first();
 
         if (!$order) {
             return response()->json([

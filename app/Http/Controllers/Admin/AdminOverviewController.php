@@ -98,13 +98,10 @@ class AdminOverviewController extends Controller
             $tuThoiDiem,
             $denThoiDiemLoaiTru
         ) {
-            $query = DonHang::query()
+            return DonHang::query()
                 ->where('NgayTao', '>=', $tuThoiDiem)
-                ->where('NgayTao', '<', $denThoiDiemLoaiTru);
-
-            $this->loaiDonHuyThanhToanPayOS($query);
-
-            return $query;
+                ->where('NgayTao', '<', $denThoiDiemLoaiTru)
+                ->visibleToAdmin();
         };
 
         // Đơn hoàn thành và đã thanh toán
@@ -245,28 +242,6 @@ class AdminOverviewController extends Controller
             'sanPhamBanChay' => $sanPhamBanChay,
             'sanPhamBanCham' => $sanPhamBanCham,
         ]);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | LOẠI ĐƠN PAYOS ĐÃ HỦY THANH TOÁN
-    |--------------------------------------------------------------------------
-    */
-
-    private function loaiDonHuyThanhToanPayOS($query): void
-    {
-        $query->where(function ($q) {
-            $q->whereRaw(
-                "LOWER(TRIM(COALESCE(PhuongThucThanhToan, ''))) <> ?",
-                ['payos']
-            )
-            ->orWhereNull('TrangThaiThanhToan')
-            ->orWhere(
-                'TrangThaiThanhToan',
-                '<>',
-                DonHang::CANCELLED_PAYMENT
-            );
-        });
     }
 
     /*
