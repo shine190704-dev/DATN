@@ -4,21 +4,21 @@ namespace Tests\Feature;
 
 use App\Models\BienThe;
 use App\Models\CapMaGiamGia;
-use App\Models\ChiTietDonDatHang;
+use App\Models\ChiTietPhieuNhapHang;
 use App\Models\ChiTietDonHang;
 use App\Models\DanhGia;
 use App\Models\DanhMuc;
 use App\Models\DanhSachYeuThich;
 use App\Models\DiaChiNguoiDung;
-use App\Models\DonDatHang;
 use App\Models\DonHang;
 use App\Models\HinhAnhSanPham;
 use App\Models\LichSuDonHang;
 use App\Models\MaGiamGia;
 use App\Models\NguoiDung;
+use App\Models\NhaCungCap;
 use App\Models\NhatKyHeThong;
+use App\Models\PhieuNhapHang;
 use App\Models\SanPham;
-use App\Models\ThanhToanNhapHang;
 use App\Models\ThuongHieu;
 use App\Models\User;
 use App\Models\YeuCauHoanTien;
@@ -35,20 +35,20 @@ class EloquentModelConversionTest extends TestCase
             BienThe::class => ['bienthe', 'BienTheID'],
             CapMaGiamGia::class => ['capmagiamgia', 'CapMaGiamGiaID'],
             DanhMuc::class => ['danhmuc', 'DanhMucID'],
-            ChiTietDonDatHang::class => ['chitietdondathang', 'ChiTietDonDatHangID'],
+            ChiTietPhieuNhapHang::class => ['chitietphieunhaphang', 'ChiTietPhieuNhapHangID'],
             ChiTietDonHang::class => ['chitietdonhang', 'ChiTietDonHangID'],
             DanhGia::class => ['danhgia', 'DanhGiaID'],
             DanhSachYeuThich::class => ['danhsachyeuthich', 'DanhSachYeuThichID'],
             DiaChiNguoiDung::class => ['diachinguoidung', 'DiaChiNguoiDungID'],
-            DonDatHang::class => ['dondathang', 'DonDatHangID'],
+            PhieuNhapHang::class => ['phieunhaphang', 'PhieuNhapHangID'],
             DonHang::class => ['donhang', 'DonHangID'],
             HinhAnhSanPham::class => ['hinhanhsanpham', 'HinhAnhSanPhamID'],
             LichSuDonHang::class => ['lichsudonhang', 'LichSuDonHangID'],
             MaGiamGia::class => ['magiamgia', 'MaGiamGiaID'],
             NguoiDung::class => ['nguoidung', 'NguoiDungID'],
+            NhaCungCap::class => ['nhacungcap', 'NhaCungCapID'],
             NhatKyHeThong::class => ['nhatkyhethong', 'NhatKyHeThongID'],
             SanPham::class => ['sanpham', 'SanPhamID'],
-            ThanhToanNhapHang::class => ['thanhtoannhaphang', 'ThanhToanNhapHangID'],
             ThuongHieu::class => ['thuonghieu', 'ThuongHieuID'],
             User::class => ['users', 'id'],
             YeuCauHoanTien::class => ['yeucauhoantien', 'YeuCauHoanTienID'],
@@ -72,7 +72,7 @@ class EloquentModelConversionTest extends TestCase
             $table->string('TrangThai');
         });
 
-        NguoiDung::query()->from('NguoiDung')->insert([
+        NguoiDung::query()->insert([
             'Ho' => 'Nguyen',
             'Ten' => 'An',
             'Email' => 'an@example.com',
@@ -83,7 +83,6 @@ class EloquentModelConversionTest extends TestCase
         ]);
 
         $user = NguoiDung::query()
-            ->from('NguoiDung')
             ->where('Email', 'an@example.com')
             ->first();
 
@@ -98,6 +97,13 @@ class EloquentModelConversionTest extends TestCase
 
         $this->assertContains('NgayXacThucEmail', $user->getFillable());
         $this->assertInstanceOf(Carbon::class, $user->NgayXacThucEmail);
+    }
+
+    public function test_bien_the_contains_gia_von(): void
+    {
+        $variant = new BienThe;
+
+        $this->assertContains('GiaVon', $variant->getFillable());
     }
 
     public function test_category_admin_page_renders_through_the_admin_layout(): void

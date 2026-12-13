@@ -137,67 +137,61 @@ class SupplierController extends Controller
 
 
     /* =========================================
-       6. XÓA NHÀ CUNG CẤP
-    ========================================= */
+   6. XÓA NHÀ CUNG CẤP
+========================================= */
 
-    public function destroy($id)
-    {
-        $this->checkAdmin();
+public function destroy($id)
+{
+    $this->checkAdmin();
 
-        try {
+    try {
 
-            return DB::transaction(function () use ($id) {
+        return DB::transaction(function () use ($id) {
 
-                $nhaCungCap = NhaCungCap::where(
-                    'NhaCungCapID', $id
-                )->lockForUpdate()->firstOrFail();
+            $nhaCungCap = NhaCungCap::where(
+                'NhaCungCapID', $id
+            )->lockForUpdate()->firstOrFail();
 
-                // Kiểm tra sản phẩm liên quan
-                $hasProducts = DB::table('sanpham')
-                    ->where('NhaCungCapID', $id)
-                    ->exists();
+            // Kiểm tra sản phẩm liên quan
+            $hasProducts = $nhaCungCap->sanPhams()->exists();
 
-                if ($hasProducts) {
-
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Không thể xóa vì nhà cung cấp đã có sản phẩm liên quan.'
-                    ], 422);
-                }
-
-                // Kiểm tra đơn nhập hàng liên quan
-                $hasOrders = DB::table('dondathang')
-                    ->where('NhaCungCapID', $id)
-                    ->exists();
-
-                if ($hasOrders) {
-
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Không thể xóa vì nhà cung cấp đã có lịch sử nhập hàng.'
-                    ], 422);
-                }
-
-                // Xóa nếu không có dữ liệu liên quan
-                $nhaCungCap->delete();
-
+            if ($hasProducts) {
                 return response()->json([
-                    'success' => true,
-                    'message' => 'Xóa nhà cung cấp thành công.'
-                ]);
+                    'success' => false,
+                    'message' => 'Không thể xóa vì nhà cung cấp đã có sản phẩm liên quan.'
+                ], 422);
+            }
 
-            });
+            // Kiểm tra lịch sử nhập hàng
+            $hasReceipts = $nhaCungCap->phieuNhapHangs()->exists();
 
-        } catch (\Illuminate\Database\QueryException $e) {
+            if ($hasReceipts) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Không thể xóa vì nhà cung cấp đã có lịch sử nhập hàng.'
+                ], 422);
+            }
 
-            report($e);
+            // Xóa nếu không có dữ liệu liên quan
+            $nhaCungCap->delete();
 
             return response()->json([
-                'success' => false,
-                'message' => 'Không thể xóa nhà cung cấp. Vui lòng kiểm tra dữ liệu liên quan.'
-            ], 422);
-        }
+                'success' => true,
+                'message' => 'Xóa nhà cung cấp thành công.'
+            ]);
+
+        });
+
+    } catch (\Illuminate\Database\QueryException $e) {
+
+        report($e);
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Không thể xóa nhà cung cấp. Vui lòng kiểm tra dữ liệu liên quan.'
+        ], 422);
     }
+}
 
 
     /* =========================================

@@ -32,4 +32,5 @@ require __DIR__ . '/admin/system-log.php';
 require __DIR__ . '/admin/review.php';
 require __DIR__ . '/admin/employee.php';
 require __DIR__ . '/admin/customer.php';
+require __DIR__ . '/admin/purchase.php';
 require __DIR__ . '/admin/account.php';

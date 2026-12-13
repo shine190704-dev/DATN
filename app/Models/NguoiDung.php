@@ -24,7 +24,6 @@ class NguoiDung extends LegacyModel
         'NgayCapNhat',
     ];
 
-
     protected $hidden = [
         'MatKhau',
         'MaDatLaiMatKhau',
@@ -33,4 +32,12 @@ class NguoiDung extends LegacyModel
     protected $casts = [
         'NgayXacThucEmail' => 'datetime',
     ];
+
+    // Danh sách phiếu nhập do người dùng lập
+    public function phieuNhapHangs()
+    {
+        return $this->hasMany(
+            PhieuNhapHang::class, 'NguoiTaoID'
+        );
+    }
 }

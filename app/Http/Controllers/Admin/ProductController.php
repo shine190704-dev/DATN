@@ -959,35 +959,38 @@ class ProductController extends Controller
     }
 
     // =========================================
-    // KIỂM TRA CÓ THỂ XÓA BIẾN THỂ KHÔNG
-    // =========================================
-    private function canDeleteVariant(BienThe $variant)
-    {
-        if (
-            $variant->SoLuong > 0
-            || $variant->SoLuongTamGiu > 0
-        ) {
-            return false;
-        }
-
-        if ($this->hasReference(
-            'chitietdonhang',
-            'BienTheID',
-            $variant->BienTheID
-        )) {
-            return false;
-        }
-
-        if ($this->hasReference(
-            'chitietdondathang',
-            'BienTheID',
-            $variant->BienTheID
-        )) {
-            return false;
-        }
-
-        return true;
+// KIỂM TRA CÓ THỂ XÓA BIẾN THỂ KHÔNG
+// =========================================
+private function canDeleteVariant(BienThe $variant)
+{
+    // Kiểm tra tồn kho
+    if (
+        $variant->SoLuong > 0
+        || $variant->SoLuongTamGiu > 0
+    ) {
+        return false;
     }
+
+    // Kiểm tra lịch sử bán hàng
+    if ($this->hasReference(
+        'chitietdonhang',
+        'BienTheID',
+        $variant->BienTheID
+    )) {
+        return false;
+    }
+
+    // Kiểm tra lịch sử nhập hàng
+    if ($this->hasReference(
+        'chitietphieunhaphang',
+        'BienTheID',
+        $variant->BienTheID
+    )) {
+        return false;
+    }
+
+    return true;
+}
 
     // =========================================
     // XÓA SẢN PHẨM
@@ -1030,11 +1033,6 @@ class ProductController extends Controller
                     $product->DaBan > 0
                     || $this->hasReference(
                         'chitietdonhang',
-                        'SanPhamID',
-                        $id
-                    )
-                    || $this->hasReference(
-                        'chitietdondathang',
                         'SanPhamID',
                         $id
                     )

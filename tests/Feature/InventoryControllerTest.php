@@ -48,6 +48,7 @@ class InventoryControllerTest extends TestCase
             $table->string('MauSac')->nullable();
             $table->string('KichThuoc')->nullable();
             $table->integer('GiaBienThe');
+            $table->decimal('GiaVon', 12, 0);
             $table->integer('SoLuong');
             $table->integer('SoLuongTamGiu')->nullable();
             $table->integer('LuongTonKhoThap')->nullable();
@@ -89,7 +90,8 @@ class InventoryControllerTest extends TestCase
                 'MaSKU' => 'SKU-1',
                 'MauSac' => 'Nâu',
                 'KichThuoc' => '30cm',
-                'GiaBienThe' => 100000,
+                'GiaBienThe' => 300000,
+                'GiaVon' => 210000,
                 'SoLuong' => 20,
                 'SoLuongTamGiu' => 0,
                 'LuongTonKhoThap' => 5,
@@ -101,6 +103,7 @@ class InventoryControllerTest extends TestCase
                 'MauSac' => 'Nâu',
                 'KichThuoc' => '50cm',
                 'GiaBienThe' => 150000,
+                'GiaVon' => 0,
                 'SoLuong' => 10,
                 'SoLuongTamGiu' => 0,
                 'LuongTonKhoThap' => 5,
@@ -141,5 +144,18 @@ class InventoryControllerTest extends TestCase
                 return (int) $variants->get(1)->SoLuongDaBan === 14
                     && (int) $variants->get(2)->SoLuongDaBan === 0;
             });
+    }
+
+    public function test_inventory_displays_actual_costs_including_zero(): void
+    {
+        $response = $this->withSession(['AdminNguoiDungID' => 99])
+            ->get(route('admin.inventory.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['SKU-1', '210.000đ', 'SKU-2']);
+
+        $this->assertMatchesRegularExpression(
+            '/<td class="inventory-price">\s*0đ\s*<\/td>/u',
+            $response->getContent()
+        );
     }
 }

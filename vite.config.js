@@ -31,6 +31,7 @@ export default defineConfig({
                 'resources/css/admin/system-log.css',
                 'resources/css/admin/review.css',
                 'resources/css/admin/employee.css',
+                'resources/css/admin/purchase.css',
 
                 
                 'resources/js/app.js',
@@ -46,6 +47,7 @@ export default defineConfig({
                 'resources/js/admin/system-log.js',
                 'resources/js/admin/review.js',
                 'resources/js/admin/employee.js',
+                'resources/js/admin/purchase.js',
 
             ],
 

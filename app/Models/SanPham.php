@@ -25,4 +25,20 @@ class SanPham extends LegacyModel
         'DanhMucID',
         'ThuongHieuID',
     ];
+
+    // Nhà cung cấp
+    public function nhaCungCap()
+    {
+        return $this->belongsTo(
+            NhaCungCap::class, 'NhaCungCapID'
+        );
+    }
+
+    // Danh sách biến thể sản phẩm
+    public function bienThes()
+    {
+        return $this->hasMany(
+            BienThe::class, 'SanPhamID'
+        );
+    }
 }

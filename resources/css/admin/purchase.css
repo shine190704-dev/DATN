@@ -1,0 +1,607 @@
+/* 1. GIAO DIỆN CHUNG */
+.purchase-page {
+    width: 100%;
+    min-width: 0;
+    padding: 20px 14px 35px;
+    font-family: 'Merriweather', Georgia, serif;
+    color: #3A4A44;
+}
+
+.purchase-page, .purchase-page * {
+    box-sizing: border-box;
+}
+
+.purchase-page button,
+.purchase-page input,
+.purchase-page select {
+    font-family: inherit;
+}
+
+.purchase-page svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* 2. TIÊU ĐỀ VÀ NÚT NHẬP HÀNG */
+.purchase-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin: 0 6px 20px;
+}
+
+.purchase-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #59A78E;
+}
+
+.purchase-add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 999px;
+    background: #FFD45A;
+    color: #3A4A44;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.purchase-add-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+.purchase-add-btn:hover {
+    background: #FFC83D;
+}
+
+/* 3. THỐNG KÊ NHẬP HÀNG */
+.purchase-statistics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.purchase-stat-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 80px;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: #59A78E;
+    color: #FFFFFF;
+}
+
+.purchase-stat-info {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.purchase-stat-info span {
+    font-size: 13px;
+}
+
+.purchase-stat-info strong {
+    font-size: 22px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.purchase-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.purchase-stat-icon svg {
+    width: 24px;
+    height: 24px;
+}
+
+/* 4. TÌM KIẾM VÀ BỘ LỌC */
+.purchase-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 5px 14px;
+}
+
+.purchase-search {
+    position: relative;
+    flex: 1;
+    min-width: 180px;
+    height: 36px;
+}
+
+.purchase-search input {
+    width: 100%;
+    height: 100%;
+    padding: 0 40px 0 15px;
+    border: 1px solid #59A78E;
+    border-radius: 999px;
+    outline: none;
+    background: #FFFFFF;
+    color: #3A4A44;
+    font-size: 13px;
+}
+
+.purchase-search input::placeholder {
+    color: #9AB5AB;
+}
+
+.purchase-search input:focus {
+    box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.15);
+}
+
+.purchase-search-btn {
+    position: absolute;
+    top: 50%;
+    right: 13px;
+    transform: translateY(-50%);
+    display: flex;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #FFBF24;
+    cursor: pointer;
+}
+
+.purchase-search-btn svg {
+    width: 18px;
+    height: 18px;
+}
+
+.purchase-filter {
+    flex-shrink: 0;
+}
+
+.purchase-filter select {
+    height: 36px;
+    min-width: 170px;
+    padding: 0 34px 0 15px;
+    border: 1px solid #FFD45A;
+    border-radius: 999px;
+    outline: none;
+    background-color: #FFFFFF;
+    color: #3A4A44;
+    font-size: 13px;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2359A78E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+}
+
+.purchase-filter select:hover,
+.purchase-filter select:focus {
+    border-color: #59A78E;
+}
+
+.purchase-month select {
+    min-width: 115px;
+}
+
+.purchase-year select {
+    min-width: 90px;
+}
+
+/* 5. BẢNG PHIẾU NHẬP HÀNG */
+.purchase-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #8BD4B7;
+    border-radius: 20px;
+    background: #FFFFFF;
+}
+
+.purchase-table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    text-align: center;
+    font-size: 15px;
+}
+
+.purchase-table thead {
+    background: #F0F8F4;
+}
+
+.purchase-table thead th {
+    padding: 15px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #008B85;
+    white-space: nowrap;
+    border-bottom: 1px solid #8BD4B7;
+}
+
+.purchase-table tbody td {
+    height: 60px;
+    padding: 10px;
+    color: #3F8A72;
+    border-bottom: 1px solid #8BD4B7;
+    vertical-align: middle;
+}
+
+.purchase-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.purchase-code {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.purchase-price {
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 6. NÚT XEM */
+.purchase-view-btn {
+    min-width: 65px;
+    padding: 7px 16px;
+    border: none;
+    border-radius: 999px;
+    background: #DDEFE8;
+    color: #2F6F5B;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.purchase-view-btn:hover {
+    background: #59A78E;
+    color: #FFFFFF;
+}
+
+/* 7. KHÔNG CÓ DỮ LIỆU */
+.purchase-table .purchase-empty {
+    padding: 35px 12px;
+    text-align: center;
+    color: #8AA79C;
+    font-size: 14px;
+    font-style: italic;
+}
+
+/* 8. PHÂN TRANG */
+.purchase-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 20px;
+}
+
+.purchase-page-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid #BFDCD0;
+    border-radius: 50%;
+    background: #FFFFFF;
+    color: #3F8A72;
+    text-decoration: none;
+    font-size: 13px;
+}
+
+.purchase-page-btn:hover {
+    background: #E4F2EC;
+}
+
+.purchase-page-btn.active {
+    background: #59A78E;
+    border-color: #59A78E;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.purchase-page-btn.disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* 9. THANH CUỘN NGANG */
+.purchase-table-wrapper::-webkit-scrollbar {
+    height: 6px;
+}
+
+.purchase-table-wrapper::-webkit-scrollbar-track {
+    background: #F2F7F4;
+    border-radius: 10px;
+}
+
+.purchase-table-wrapper::-webkit-scrollbar-thumb {
+    background: #B8D8CA;
+    border-radius: 10px;
+}
+
+/* 11. POPUP NHẬP HÀNG */
+.purchase-modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(1000px, 94vw);
+    max-height: 90vh;
+    padding: 0;
+    border: none;
+    border-radius: 24px;
+    background: #FFFFFF;
+    color: #3A4A44;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+}
+
+.purchase-modal[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.purchase-modal::backdrop {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+.purchase-modal [hidden] {
+    display: none !important;
+}
+
+.purchase-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    background: #59A78E;
+    color: #FFFFFF;
+}
+
+.purchase-modal-header h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.purchase-modal-header button {
+    border: none;
+    background: transparent;
+    color: #FFFFFF;
+    font-size: 28px;
+    cursor: pointer;
+}
+
+.purchase-modal-body {
+    padding: 20px 24px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.purchase-modal-body h3 {
+    margin: 0 0 15px;
+    color: #2F6F5B;
+    font-size: 15px;
+}
+
+/* 12. FORM NHẬP HÀNG */
+.purchase-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 16px;
+}
+
+.purchase-form-grid label,
+.purchase-note {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #3F8A72;
+}
+
+.purchase-form-grid input,
+.purchase-form-grid select,
+.purchase-note textarea {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid #BFDCD0;
+    border-radius: 12px;
+    outline: none;
+    background: #FFFFFF;
+    color: #3A4A44;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.purchase-form-grid input:focus,
+.purchase-form-grid select:focus,
+.purchase-note textarea:focus {
+    border-color: #59A78E;
+}
+
+.purchase-form-grid input[readonly] {
+    background: #F0F8F4;
+}
+
+.purchase-product-section {
+    padding: 18px;
+    margin: 5px 0 22px;
+    border: 1px solid #BFDCD0;
+    border-radius: 18px;
+    background: #F8FCFA;
+}
+
+.purchase-product-type {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 25px;
+    margin-bottom: 18px;
+}
+
+.purchase-product-type label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    color: #2F6F5B;
+    cursor: pointer;
+}
+
+.purchase-product-type input {
+    accent-color: #59A78E;
+}
+
+.purchase-add-line {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* 13. DANH SÁCH HÀNG NHẬP */
+.purchase-detail-table {
+    min-width: 720px;
+    font-size: 13px;
+}
+
+.purchase-detail-table thead th {
+    font-size: 13px;
+}
+
+.purchase-detail-table tbody td {
+    height: 48px;
+}
+
+.purchase-remove-btn {
+    padding: 6px 14px;
+    border: none;
+    border-radius: 999px;
+    background: #FAD5DC;
+    color: #AC566B;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.purchase-remove-btn:hover {
+    background: #F5BBC7;
+}
+
+.purchase-note {
+    margin-top: 18px;
+}
+
+.purchase-note textarea {
+    height: auto;
+    padding: 10px 12px;
+    resize: vertical;
+}
+
+.purchase-total {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 25px;
+    margin-top: 18px;
+    padding: 15px 20px;
+    border-radius: 15px;
+    background: #E4F2EC;
+    color: #2F6F5B;
+    font-size: 14px;
+}
+
+.purchase-total strong {
+    font-size: 17px;
+}
+
+.purchase-error {
+    padding: 12px;
+    border-radius: 12px;
+    background: #FAD5DC;
+    color: #AC566B;
+    font-size: 13px;
+}
+
+/* 14. NÚT THAO TÁC POPUP */
+.purchase-modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 15px 24px;
+    border-top: 1px solid #BFDCD0;
+}
+
+.purchase-close-btn,
+.purchase-submit-btn {
+    min-width: 100px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.purchase-close-btn {
+    background: #E4F2EC;
+    color: #2F6F5B;
+}
+
+.purchase-submit-btn {
+    background: #59A78E;
+    color: #FFFFFF;
+}
+
+.purchase-submit-btn:hover {
+    background: #2F6F5B;
+}
+
+.purchase-submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.purchase-detail-info {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+/* Ẩn nút tăng giảm mặc định của ô nhập số */
+.purchase-modal input[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.purchase-modal input[type="number"]::-webkit-inner-spin-button,
+.purchase-modal input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}

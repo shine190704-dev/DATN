@@ -94,6 +94,7 @@ class InventoryController extends Controller
                 'bt.MauSac',
                 'bt.KichThuoc',
                 'bt.GiaBienThe',
+                'bt.GiaVon',
                 'bt.SoLuong',
                 'bt.LuongTonKhoThap'
             )
@@ -114,7 +115,6 @@ class InventoryController extends Controller
             ->selectRaw(
                 'COALESCE(da_ban.SoLuongDaBan, 0) AS SoLuongDaBan'
             )
-            ->selectRaw('NULL AS GiaVon')
             ->selectRaw("$tonKhaDung AS TonKhaDung")
             ->selectRaw("
                 CASE
