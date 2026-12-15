@@ -145,9 +145,9 @@
 
             </div>
 
-            {{-- HOÀN TIỀN --}}
-            <a href="#"
-               aria-label="Mở trang xử lý hoàn tiền"
+            {{-- ĐỔI TRẢ --}}
+            <a href="{{ route('admin.refund.index', ['status' => 'pending']) }}"
+               aria-label="Mở trang yêu cầu đổi trả chờ xử lý"
                class="admin-stat-card admin-stat-card-link">
 
                 <div class="admin-stat-icon">
@@ -160,7 +160,7 @@
 
                 <div class="admin-stat-content">
                     <strong>{{ $thongKe['hoanTienChoXuLy'] }}</strong>
-                    <span>Hoàn tiền chờ xử lý</span>
+                    <span>Đổi trả chờ xử lý</span>
                 </div>
 
             </a>

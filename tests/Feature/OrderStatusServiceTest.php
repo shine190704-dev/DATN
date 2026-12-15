@@ -160,6 +160,80 @@ class OrderStatusServiceTest extends TestCase
         $this->assertNotContains($expiredOrderId, $allOrdersView->getData()['orders']->getCollection()->pluck('DonHangID'));
     }
 
+    public function test_admin_new_filter_matches_tab_when_orders_are_awaiting_confirmation(): void
+    {
+        $awaitingId = $this->createOrder('ChoXacNhan');
+        $legacyAwaitingId = $this->createOrder('Chờ xác nhận');
+
+        $this->withoutVite()->withSession(['AdminNguoiDungID' => 8, 'AdminVaiTro' => 'Admin']);
+
+        foreach (['new', 'created'] as $status) {
+            $response = $this->get(route('admin.order.index', ['status' => $status]))
+                ->assertOk()
+                ->assertSee('<option value="new" selected>Đơn mới</option>', false);
+            $orders = $response->viewData('orders');
+
+            $this->assertSame($response->viewData('counts')['new'], $orders->total());
+            $this->assertEqualsCanonicalizing([$awaitingId, $legacyAwaitingId], $orders->pluck('DonHangID')->all());
+        }
+    }
+
+    public function test_admin_order_list_combines_status_and_payment_method_with_search_and_pagination(): void
+    {
+        DB::connection()->getPdo()->sqliteCreateFunction(
+            'CONCAT_WS',
+            fn ($separator, ...$values) => implode($separator, array_filter($values, fn ($value) => $value !== null))
+        );
+
+        for ($i = 0; $i < 11; $i++) {
+            $this->createOrder('DaXacNhan', ' COD ', $i % 2 === 0 ? 'Chưa thanh toán' : 'unpaid');
+        }
+        $this->createOrder('DaGiao', 'cod', 'ChuaThanhToan');
+        $onlineOrderId = $this->createOrder('DaXacNhan', 'payos', 'paid');
+        $this->createOrder('DaXacNhan', 'payos', 'ChuaThanhToan');
+        $createdId = $this->createOrder('MoiTao');
+        $awaitingId = $this->createOrder('ChoXacNhan');
+        $legacyAwaitingId = $this->createOrder('Chờ xác nhận');
+
+        $this->withoutVite()->withSession(['AdminNguoiDungID' => 8, 'AdminVaiTro' => 'Admin']);
+
+        $filters = ['search' => 'DH', 'payment_method' => 'cod'];
+        $response = $this->get(route('admin.order.index', ['status' => 'confirmed', ...$filters]))
+            ->assertOk()
+            ->assertSee('Phương thức thanh toán')
+            ->assertSee('Trạng thái đơn hàng')
+            ->assertDontSee('Đơn mới và chờ xác nhận')
+            ->assertDontSee('<option value="awaiting_confirmation"', false)
+            ->assertSee('<option value="delivered"', false)
+            ->assertSee(route('admin.order.index', ['status' => 'delivered', ...$filters]));
+
+        $orders = $response->viewData('orders');
+        $this->assertSame(11, $orders->total());
+        $this->assertSame(11, $response->viewData('counts')['confirmed']);
+        $this->assertSame(1, $response->viewData('counts')['delivered']);
+        $this->assertStringContainsString('status=confirmed&search=DH&payment_method=cod&page=2', $orders->nextPageUrl());
+        $this->assertCount(1, $this->get($orders->nextPageUrl())->assertOk()->viewData('orders')->items());
+
+        $online = $this->get(route('admin.order.index', ['payment_method' => 'online']))
+            ->assertOk()
+            ->viewData('orders');
+        $this->assertSame([$onlineOrderId], $online->pluck('DonHangID')->all());
+
+        $created = $this->get(route('admin.order.index', ['status' => 'created']))->assertOk();
+        $this->assertSame('new', $created->viewData('activeTab'));
+        $this->assertEqualsCanonicalizing(
+            [$createdId, $awaitingId, $legacyAwaitingId],
+            $created->viewData('orders')->pluck('DonHangID')->all()
+        );
+
+        $awaiting = $this->get(route('admin.order.index', ['status' => 'awaiting_confirmation']))->assertOk();
+        $this->assertSame('new', $awaiting->viewData('activeTab'));
+        $this->assertEqualsCanonicalizing(
+            [$awaitingId, $legacyAwaitingId],
+            $awaiting->viewData('orders')->pluck('DonHangID')->all()
+        );
+    }
+
     public function test_paid_payos_order_can_continue_through_shipping_statuses_without_requerying_payos(): void
     {
         $orderId = $this->createOrder('DaXacNhan', 'payos', 'DaThanhToan');
@@ -960,6 +1034,8 @@ class OrderStatusServiceTest extends TestCase
             $table->increments('DonHangID');
             $table->unsignedInteger('NguoiDungID');
             $table->string('MaDonHang')->nullable();
+            $table->string('TenNguoiNhan')->nullable();
+            $table->string('SoDienThoaiNguoiNhan')->nullable();
             $table->decimal('TongTien', 12, 0)->default(1000);
             $table->string('TrangThai');
             $table->string('PhuongThucThanhToan');

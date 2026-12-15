@@ -1,23 +1,19 @@
 @extends('layouts.app')
 
-@section('title', 'Yêu cầu hoàn tiền')
+@section('title', 'Yêu cầu đổi trả')
 
 @section('content')
 
 @php
     // ========================================
-    // TRẠNG THÁI YÊU CẦU HOÀN TIỀN
+    // TRẠNG THÁI YÊU CẦU ĐỔI TRẢ
     // ========================================
 
     $statusLabels = [
         'ChoXuLy'    => 'Chờ xử lý',
         'DaDuyet'    => 'Đã duyệt',
         'TuChoi'     => 'Đã từ chối',
-
-        // Trường hợp DB đang lưu trực tiếp bằng tiếng Việt
-        'Chờ xử lý'  => 'Chờ xử lý',
-        'Đã duyệt'   => 'Đã duyệt',
-        'Đã từ chối' => 'Đã từ chối',
+        'DaHuy'      => 'Đã hủy',
     ];
 
 
@@ -26,9 +22,10 @@
     // ========================================
 
     $codeMap = [
-        'Chờ xử lý'  => 'ChoXuLy',
+        ...array_fill_keys(\App\Models\YeuCauDoiTra::PENDING_STATUSES, \App\Models\YeuCauDoiTra::STATUS_PENDING),
         'Đã duyệt'   => 'DaDuyet',
         'Đã từ chối' => 'TuChoi',
+        'Đã hủy'     => 'DaHuy',
     ];
 
 
@@ -38,8 +35,9 @@
 
     $defaultNotes = [
         'ChoXuLy' => 'Yêu cầu của bạn đang chờ shop xử lý.',
-        'DaDuyet' => 'Yêu cầu đã được duyệt, tiền sẽ hoàn trong 3-5 ngày làm việc.',
+        'DaDuyet' => 'Yêu cầu đã được duyệt. Cửa hàng sẽ liên hệ với bạn để thực hiện đổi trả.',
         'TuChoi'  => 'Yêu cầu chưa được chấp nhận, vui lòng liên hệ CSKH để được hỗ trợ thêm.',
+        'DaHuy'   => 'Bạn đã hủy yêu cầu đổi trả này.',
     ];
 
 
@@ -56,6 +54,9 @@
                 return $errors->first($key);
             })
             ->first();
+
+    $selectedOrder = old('DonHangID', $preselect);
+    $description = old('MoTa');
 @endphp
 
 
@@ -82,7 +83,7 @@
         <div class="refund-head">
 
             <h1>
-                Yêu cầu hoàn tiền
+                Yêu cầu đổi trả
             </h1>
 
             <button
@@ -130,7 +131,7 @@
 
 
         {{-- ========================================
-             DANH SÁCH YÊU CẦU HOÀN TIỀN
+             DANH SÁCH YÊU CẦU ĐỔI TRẢ
         ========================================= --}}
 
         @forelse($requests as $r)
@@ -140,6 +141,10 @@
                 // Mã trạng thái
                 $code = $codeMap[$r->TrangThai]
                     ?? $r->TrangThai;
+                $note = $defaultNotes[$code] ?? '';
+                if (!in_array($code, ['DaDuyet', 'DaHuy'], true)) {
+                    $note = $r->GhiChuXuLy ?: $note;
+                }
 
 
                 // ========================================
@@ -191,7 +196,7 @@
 
                         <span class="refund-status">
 
-                            {{ $statusLabels[$r->TrangThai] ?? $r->TrangThai }}
+                            {{ $statusLabels[$code] ?? $r->TrangThai }}
 
                         </span>
 
@@ -202,8 +207,15 @@
                          MÔ TẢ
                     ========================================= --}}
 
-                    <p class="refund-card-desc">
+                    <p class="refund-card-reason">
+                        {{ $requestTypes[$r->LoaiYeuCau] ?? $r->LoaiYeuCau }}
+                    </p>
 
+                    @if(filled($r->LyDo))
+                        <p class="refund-card-desc">Lý do: {{ $r->LyDo }}</p>
+                    @endif
+
+                    <p class="refund-card-desc">
                         {{ $r->MoTa }}
 
                     </p>
@@ -238,6 +250,12 @@
 
                     @endif
 
+                    @if(filled($r->VideoMinhChung))
+                        <div class="refund-card-images">
+                            <video controls preload="metadata" aria-label="Video minh chứng"
+                                src="{{ asset('storage/' . $r->VideoMinhChung) }}"></video>
+                        </div>
+                    @endif
 
                 </div>
 
@@ -249,7 +267,7 @@
                 <div class="refund-card-note">
 
                     <div class="refund-card-note-text">
-                        <p>{{ $r->GhiChuXuLy ?: ($defaultNotes[$code] ?? '') }}</p>
+                        <p>{{ $note }}</p>
 
                         <small>
                             Gửi ngày
@@ -261,7 +279,7 @@
                         <button
                             type="button"
                             class="refund-cancel-btn"
-                            data-refund-cancel-url="{{ route('refund.cancel', $r->YeuCauHoanTienID) }}"
+                            data-refund-cancel-url="{{ route('refund.cancel', $r->YeuCauDoiTraID) }}"
                         >
                         Hủy yêu cầu
                         </button>
@@ -283,7 +301,7 @@
             <div class="refund-empty">
 
                 <p>
-                    Bạn chưa có yêu cầu hoàn tiền nào.
+                    Bạn chưa có yêu cầu đổi trả nào.
                 </p>
 
             </div>
@@ -299,7 +317,7 @@
 
 
 {{-- =========================================================
-     POPUP TẠO YÊU CẦU HOÀN TIỀN
+     POPUP TẠO YÊU CẦU ĐỔI TRẢ
 ========================================================= --}}
 
 <dialog
@@ -324,7 +342,7 @@
         ========================================= --}}
 
         <h2>
-            Tạo yêu cầu hoàn tiền
+            Tạo yêu cầu đổi trả
         </h2>
 
 
@@ -337,14 +355,15 @@
 
             <p class="refund-none">
 
-                Bạn chưa có đơn hàng nào đủ điều kiện hoàn tiền.
-
-                Chỉ đơn đã giao trong vòng
-                {{ $refundDays }} ngày
-                và chưa có yêu cầu mới được hoàn tiền.
+                Bạn chưa có đơn hàng nào đủ điều kiện đổi trả.
+                Bạn có thể gửi yêu cầu trong vòng {{ $refundDays }} ngày kể từ ngày giao hàng.
+                Mỗi đơn hàng được gửi một yêu cầu.
 
             </p>
 
+            @error('DonHangID')
+                <span class="refund-error">{{ $message }}</span>
+            @enderror
 
             <div class="refund-actions">
 
@@ -389,14 +408,7 @@
                         <option
                             value="{{ $o->DonHangID }}"
 
-                            @selected(
-                                (string) old(
-                                    'DonHangID',
-                                    $preselect
-                                )
-                                ===
-                                (string) $o->DonHangID
-                            )
+                            @selected(is_scalar($selectedOrder) && (string) $selectedOrder === (string) $o->DonHangID)
                         >
 
                             {{ $o->Nhan }}
@@ -420,22 +432,50 @@
 
 
 
-            {{-- ========================================
-                 MÔ TẢ
-            ========================================= --}}
+            <div class="refund-field">
+                <label for="refundType">Loại yêu cầu</label>
+                <select id="refundType" name="LoaiYeuCau" required>
+                    <option value="">-- Chọn loại yêu cầu --</option>
+                    @foreach($requestTypes as $value => $label)
+                        <option value="{{ $value }}" @selected(old('LoaiYeuCau') === $value)>
+                            {{ $label }}
+                        </option>
+                    @endforeach
+                </select>
+                @error('LoaiYeuCau')
+                    <span class="refund-error">{{ $message }}</span>
+                @enderror
+            </div>
 
+            <div class="refund-field">
+                <label for="refundReason">Lý do</label>
+                <select id="refundReason" name="LyDo" required>
+                    <option value="">-- Chọn lý do --</option>
+                    @foreach($reasons as $reason)
+                        <option value="{{ $reason }}" @selected(old('LyDo') === $reason)>
+                            {{ $reason }}
+                        </option>
+                    @endforeach
+                </select>
+                @error('LyDo')
+                    <span class="refund-error">{{ $message }}</span>
+                @enderror
+            </div>
+
+            {{-- MÔ TẢ CHI TIẾT --}}
             <div class="refund-field">
 
                 <label for="refundDesc">
-                    Mô tả
+                    Mô tả chi tiết
                 </label>
 
 
                 <textarea
                     id="refundDesc"
                     name="MoTa"
+                    maxlength="1000"
                     required
-                >{{ old('MoTa') }}</textarea>
+                >{{ is_string($description) ? $description : '' }}</textarea>
 
 
                 @error('MoTa')
@@ -505,7 +545,20 @@
 
             </div>
 
-
+            <div class="refund-field">
+                <label for="refundAddVideo">Video minh chứng (không bắt buộc)</label>
+                <div class="refund-images">
+                    <button type="button" class="refund-btn-outline" id="refundAddVideo">Chọn video</button>
+                    <button type="button" class="refund-btn-outline" id="refundRemoveVideo" hidden>Xóa video</button>
+                </div>
+                <span class="refund-hint" id="refundVideoName" hidden></span>
+                <input type="file" id="refundVideo" name="VideoMinhChung"
+                    accept="video/mp4,video/quicktime,video/webm" hidden>
+                <small class="refund-hint">MP4, MOV hoặc WebM, tối đa 20 MB.</small>
+                @error('VideoMinhChung')
+                    <span class="refund-error">{{ $message }}</span>
+                @enderror
+            </div>
 
             {{-- ========================================
                  NÚT
@@ -548,7 +601,7 @@
         @csrf
         @method('DELETE')
 
-        <p>Bạn có chắc muốn hủy yêu cầu hoàn tiền này không?</p>
+        <p>Bạn có chắc muốn hủy yêu cầu đổi trả này không? Mỗi đơn hàng chỉ được gửi một yêu cầu.</p>
 
         <div class="refund-actions">
             <button type="button" class="refund-btn-solid" id="refundCancelClose">

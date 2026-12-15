@@ -21,7 +21,7 @@ use App\Models\PhieuNhapHang;
 use App\Models\SanPham;
 use App\Models\ThuongHieu;
 use App\Models\User;
-use App\Models\YeuCauHoanTien;
+use App\Models\YeuCauDoiTra;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
@@ -51,7 +51,7 @@ class EloquentModelConversionTest extends TestCase
             SanPham::class => ['sanpham', 'SanPhamID'],
             ThuongHieu::class => ['thuonghieu', 'ThuongHieuID'],
             User::class => ['users', 'id'],
-            YeuCauHoanTien::class => ['yeucauhoantien', 'YeuCauHoanTienID'],
+            YeuCauDoiTra::class => ['yeucaudoitra', 'YeuCauDoiTraID'],
         ];
 
         foreach ($modelMetadata as $modelClass => [$table, $primaryKey]) {

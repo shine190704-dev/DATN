@@ -90,23 +90,39 @@
 
 /* ---------- TÌM KIẾM ---------- */
 .refund-search {
-    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     width: calc(100% - 10px);
-    height: 31px;
     margin: 0 5px 12px;
 }
 
-.refund-search input[type="text"] {
-    width: 100%;
-    height: 100%;
-    padding: 0 40px 0 10px;
+.refund-search-input {
+    position: relative;
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.refund-search input[type="text"],
+.refund-search select {
+    height: 31px;
     border: 1px solid var(--refund-green);
     border-radius: 8px;
     background: #fff;
     font-family: var(--refund-font);
     font-size: 14px;
     color: var(--refund-text);
+}
+
+.refund-search input[type="text"] {
+    width: 100%;
+    padding: 0 40px 0 10px;
     outline: none;
+}
+
+.refund-search select {
+    max-width: 100%;
+    padding: 0 10px;
 }
 
 .refund-search input[type="text"]:focus {
@@ -201,6 +217,11 @@
 .refund-status.rejected {
     background: var(--refund-pink);
     color: var(--refund-pink-text);
+}
+
+.refund-status.canceled {
+    background: var(--refund-green-soft);
+    color: var(--refund-text);
 }
 
 /* ---------- NÚT XEM ---------- */
@@ -449,6 +470,10 @@
 .refund-amount span {
     color: #fff;
     font-size: 15px;
+}
+
+.refund-amount[hidden] {
+    display: none;
 }
 
 /* ---------- KẾT QUẢ XỬ LÝ ---------- */

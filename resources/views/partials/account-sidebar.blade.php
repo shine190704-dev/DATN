@@ -70,7 +70,7 @@
             href="{{ route('refund.index') }}"
             class="account-menu-item {{ request()->routeIs('refund.*') ? 'active' : '' }}"
         >
-            Yêu cầu hoàn tiền
+            Yêu cầu đổi trả
         </a>
 
 

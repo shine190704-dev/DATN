@@ -27,7 +27,7 @@ class AdminRoleAccessTest extends TestCase
         ]);
     }
 
-    public function test_employee_cannot_view_statistics_or_refund_requests(): void
+    public function test_employee_cannot_view_statistics_or_manage_return_requests(): void
     {
         $session = [
             'AdminNguoiDungID' => 1,
@@ -41,6 +41,10 @@ class AdminRoleAccessTest extends TestCase
         $this->withSession($session)
             ->get(route('admin.refund.index'))
             ->assertForbidden();
+
+        $this->getJson(route('admin.refund.show', 1))->assertForbidden();
+        $this->postJson(route('admin.refund.approve', 1))->assertForbidden();
+        $this->postJson(route('admin.refund.reject', 1), ['GhiChuXuLy' => 'Lý do'])->assertForbidden();
     }
 
     public function test_employee_dashboard_redirects_to_orders(): void
@@ -70,5 +74,6 @@ class AdminRoleAccessTest extends TestCase
             'title="Chỉ Admin được xem lịch sử hệ thống"',
             $html
         );
+        $this->assertStringContainsString('title="Chỉ Admin được xem yêu cầu đổi trả"', $html);
     }
 }

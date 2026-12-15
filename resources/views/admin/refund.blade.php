@@ -1,7 +1,7 @@
 
 @extends('layouts.admin')
 
-@section('title', 'Quản lý yêu cầu hoàn tiền')
+@section('title', 'Quản lý yêu cầu đổi trả')
 
 @section('content')
 @vite([
@@ -13,7 +13,7 @@
 
     {{-- TIÊU ĐỀ --}}
     <div class="refund-header">
-        <h2>YÊU CẦU HOÀN TIỀN</h2>
+        <h2>QUẢN LÝ YÊU CẦU ĐỔI TRẢ</h2>
     </div>
 
     {{-- THÔNG BÁO --}}
@@ -29,28 +29,19 @@
         </div>
     @endif
 
+    @error('GhiChuXuLy')
+        <div class="refund-alert error">{{ $message }}</div>
+    @enderror
+
     {{-- LỌC TRẠNG THÁI --}}
     <div class="refund-tabs">
 
-        <a href="{{ route('admin.refund.index', ['status' => 'all']) }}"
-           class="refund-tab {{ $status === 'all' ? 'active' : '' }}">
-            Tất cả ({{ $counts['all'] }})
-        </a>
-
-        <a href="{{ route('admin.refund.index', ['status' => 'pending']) }}"
-           class="refund-tab {{ $status === 'pending' ? 'active' : '' }}">
-            Chờ xử lý ({{ $counts['pending'] }})
-        </a>
-
-        <a href="{{ route('admin.refund.index', ['status' => 'approved']) }}"
-           class="refund-tab {{ $status === 'approved' ? 'active' : '' }}">
-            Đã duyệt ({{ $counts['approved'] }})
-        </a>
-
-        <a href="{{ route('admin.refund.index', ['status' => 'rejected']) }}"
-           class="refund-tab {{ $status === 'rejected' ? 'active' : '' }}">
-            Đã từ chối ({{ $counts['rejected'] }})
-        </a>
+        @foreach($statusLabels as $tab => $label)
+            <a href="{{ route('admin.refund.index', [...$filters, 'status' => $tab]) }}"
+               class="refund-tab {{ $status === $tab ? 'active' : '' }}">
+                {{ $label }} ({{ $counts[$tab] }})
+            </a>
+        @endforeach
 
     </div>
 
@@ -61,16 +52,22 @@
 
         <input type="hidden" name="status" value="{{ $status }}">
 
-        <input
-            type="text"
-            name="search"
-            value="{{ request('search') }}"
-            placeholder="Tìm mã yêu cầu, tên khách hàng..."
-        >
+        <div class="refund-search-input">
+            <input type="text" name="search" value="{{ $keyword }}"
+                   aria-label="Tìm yêu cầu đổi trả"
+                   placeholder="Tìm mã yêu cầu, tên khách hàng...">
 
-        <button type="submit" class="refund-search-btn">
-            <i class="fas fa-search"></i>
-        </button>
+            <button type="submit" class="refund-search-btn" aria-label="Áp dụng bộ lọc">
+                <i class="fas fa-search" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <select name="type" aria-label="Loại yêu cầu">
+            <option value="all">Tất cả loại yêu cầu</option>
+            @foreach($requestTypes as $value => $label)
+                <option value="{{ $value }}" @selected($type === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
 
     </form>
 
@@ -82,7 +79,9 @@
             <thead>
                 <tr>
                     <th>Mã yêu cầu</th>
+                    <th>Mã đơn hàng</th>
                     <th>Khách hàng</th>
+                    <th>Loại yêu cầu</th>
                     <th>Ngày gửi</th>
                     <th>Tổng tiền</th>
                     <th>Lý do</th>
@@ -101,33 +100,25 @@
                         );
 
                         $refundCode = 'YC' . str_pad(
-                            $refund->YeuCauHoanTienID,
+                            $refund->YeuCauDoiTraID,
                             3,
                             '0',
                             STR_PAD_LEFT
                         );
 
-                        $statusClass = match($refund->TrangThai) {
-                            'ChoXuLy' => 'pending',
-                            'DaDuyet' => 'approved',
-                            'TuChoi' => 'rejected',
-                            default => 'pending',
-                        };
-
-                        $statusLabel = match($refund->TrangThai) {
-                            'ChoXuLy' => 'Chờ xử lý',
-                            'DaDuyet' => 'Đã duyệt',
-                            'TuChoi' => 'Đã từ chối',
-                            default => $refund->TrangThai,
-                        };
+                        $statusClass = $statusClasses[$refund->TrangThai] ?? '';
+                        $statusLabel = $statusLabels[$statusClass] ?? $refund->TrangThai;
                     @endphp
 
                     <tr>
                         <td>{{ $refundCode }}</td>
+                        <td>{{ $refund->MaDonHang ?? '—' }}</td>
 
                         <td>
                             {{ $customerName ?: ($refund->TenNguoiNhan ?? 'Không rõ') }}
                         </td>
+
+                        <td>{{ $requestTypes[$refund->LoaiYeuCau] ?? ($refund->LoaiYeuCau ?: '—') }}</td>
 
                         <td>
                             {{ $refund->NgayYeuCau
@@ -153,9 +144,9 @@
                             <button
                                 type="button"
                                 class="refund-view-btn js-refund-view"
-                                data-url="{{ route('admin.refund.show', $refund->YeuCauHoanTienID) }}"
-                                data-approve-url="{{ route('admin.refund.approve', $refund->YeuCauHoanTienID) }}"
-                                data-reject-url="{{ route('admin.refund.reject', $refund->YeuCauHoanTienID) }}"
+                                data-url="{{ route('admin.refund.show', $refund->YeuCauDoiTraID) }}"
+                                data-approve-url="{{ route('admin.refund.approve', $refund->YeuCauDoiTraID) }}"
+                                data-reject-url="{{ route('admin.refund.reject', $refund->YeuCauDoiTraID) }}"
                             >
                                 Xem
                             </button>
@@ -165,8 +156,8 @@
                 @empty
 
                     <tr>
-                        <td colspan="7" class="refund-empty">
-                            Không tìm thấy yêu cầu hoàn tiền nào.
+                        <td colspan="9" class="refund-empty">
+                            Không tìm thấy yêu cầu đổi trả nào.
                         </td>
                     </tr>
 
@@ -198,7 +189,7 @@
         </button>
 
         <h3 class="refund-modal-title" id="modalRefundCode">
-            Yêu cầu hoàn tiền
+            Yêu cầu đổi trả
         </h3>
 
         <div class="refund-modal-subtitle" id="modalRefundOrder">
@@ -219,6 +210,21 @@
                 <div>
                     <span>Số điện thoại</span>
                     <strong id="modalPhone">—</strong>
+                </div>
+
+                <div>
+                    <span>Khách hàng</span>
+                    <strong id="modalAccountName">—</strong>
+                </div>
+
+                <div>
+                    <span>Email</span>
+                    <strong id="modalEmail">—</strong>
+                </div>
+
+                <div>
+                    <span>Địa chỉ giao hàng</span>
+                    <strong id="modalAddress">—</strong>
                 </div>
 
                 <div>
@@ -253,7 +259,7 @@
         </div>
 
         {{-- SỐ TIỀN HOÀN --}}
-        <div class="refund-amount">
+        <div class="refund-amount" id="modalRefundAmountSection" hidden>
             SỐ TIỀN YÊU CẦU HOÀN:
             <span id="modalRefundAmount">0đ</span>
         </div>
@@ -313,7 +319,7 @@
         aria-labelledby="refundRejectTitle"
         aria-describedby="refundRejectMessage">
     <h3 class="refund-modal-title" id="refundRejectTitle">Xác nhận từ chối</h3>
-    <p id="refundRejectMessage">Bạn có chắc chắn muốn từ chối yêu cầu hoàn tiền này?</p>
+    <p id="refundRejectMessage">Bạn có chắc chắn muốn từ chối yêu cầu đổi trả này?</p>
 
     <form method="dialog" class="refund-modal-actions">
         <button type="submit" id="cancelRejectForm" autofocus>Quay lại</button>

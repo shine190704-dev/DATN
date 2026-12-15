@@ -11,6 +11,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const config = JSON.parse(configElement.dataset.config);
 
+    document.querySelectorAll('.order-search select').forEach((select) => {
+        select.addEventListener('change', () => select.form.requestSubmit());
+    });
+
     const orderModal = document.getElementById('orderModal');
     const confirmModal = document.getElementById('orderConfirmModal');
 

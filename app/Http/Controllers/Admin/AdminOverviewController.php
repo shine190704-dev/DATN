@@ -6,7 +6,7 @@ use App\Models\BienThe;
 use App\Models\DonHang;
 use App\Models\NguoiDung;
 use App\Models\SanPham;
-use App\Models\YeuCauHoanTien;
+use App\Models\YeuCauDoiTra;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -137,12 +137,9 @@ class AdminOverviewController extends Controller
                 ->where('NgayTao', '<', $denThoiDiemLoaiTru)
                 ->count(),
 
-            // Yêu cầu hoàn tiền chưa xử lý
-            'hoanTienChoXuLy' => YeuCauHoanTien::query()
-                ->whereIn('TrangThai', [
-                    'ChoXuLy',
-                    'Chờ xử lý'
-                ])
+            // Yêu cầu đổi trả chưa xử lý
+            'hoanTienChoXuLy' => YeuCauDoiTra::query()
+                ->whereIn('TrangThai', YeuCauDoiTra::PENDING_STATUSES)
                 ->count(),
         ];
 

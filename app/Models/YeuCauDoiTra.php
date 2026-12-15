@@ -2,13 +2,17 @@
 
 namespace App\Models;
 
-class YeuCauHoanTien extends LegacyModel
+class YeuCauDoiTra extends LegacyModel
 {
-    protected $table = 'yeucauhoantien';
+    public const STATUS_PENDING = 'ChoXuLy';
+    public const PENDING_STATUSES = [self::STATUS_PENDING, 'DangXuLy', 'Chờ xử lý'];
 
-    protected $primaryKey = 'YeuCauHoanTienID';
+    protected $table = 'yeucaudoitra';
+
+    protected $primaryKey = 'YeuCauDoiTraID';
 
     protected $fillable = [
+        'LoaiYeuCau',
         'LyDo',
         'MoTa',
         'AnhMinhChung',

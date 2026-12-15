@@ -1,11 +1,14 @@
 
 // resources/js/admin/refund.js
-// Popup chi tiết yêu cầu hoàn tiền (Admin)
+// Popup chi tiết yêu cầu đổi trả (Admin)
 
 document.addEventListener('DOMContentLoaded', () => {
     const modal = document.getElementById('refundModal');
 
     if (!modal) return;
+
+    const typeFilter = document.querySelector('.refund-search select[name="type"]');
+    typeFilter?.addEventListener('change', () => typeFilter.form.requestSubmit());
 
     const $ = (id) => document.getElementById(id);
 
@@ -16,6 +19,9 @@ document.addEventListener('DOMContentLoaded', () => {
         order: $('modalRefundOrder'),
 
         customer: $('modalCustomerName'),
+        accountName: $('modalAccountName'),
+        email: $('modalEmail'),
+        address: $('modalAddress'),
         phone: $('modalPhone'),
         orderTotal: $('modalOrderTotal'),
         payment: $('modalPayment'),
@@ -23,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
         description: $('modalDescription'),
         media: $('modalMedia'),
         amount: $('modalRefundAmount'),
+        amountSection: $('modalRefundAmountSection'),
 
         resultSection: $('modalResultSection'),
         result: $('modalResult'),
@@ -43,11 +50,12 @@ document.addEventListener('DOMContentLoaded', () => {
         DaHoanTien: 'Đã hoàn tiền',
     };
 
-    // Trạng thái yêu cầu hoàn tiền
+    // Trạng thái yêu cầu đổi trả
     const REFUND_STATUS_LABELS = {
         ChoXuLy: 'Chờ xử lý',
         DaDuyet: 'Đã duyệt',
         TuChoi: 'Đã từ chối',
+        DaHuy: 'Đã hủy',
     };
 
     let requestId = 0;
@@ -216,11 +224,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     el.rejectForm.addEventListener('submit', (event) => {
+        if (!el.rejectNote.value.trim()) {
+            event.preventDefault();
+            el.rejectNote.setCustomValidity('Vui lòng nhập lý do từ chối.');
+            el.rejectNote.reportValidity();
+            return;
+        }
+
         if (event.submitter === el.confirmReject && el.rejectDialog.open) return;
 
         event.preventDefault();
         if (!el.rejectDialog.open) el.rejectDialog.showModal();
     });
+    el.rejectNote.addEventListener('input', () => el.rejectNote.setCustomValidity(''));
 
     /* =========================================
        4. TRẠNG THÁI ĐANG TẢI DỮ LIỆU
@@ -232,6 +248,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         [
             el.customer,
+            el.accountName,
+            el.email,
+            el.address,
             el.phone,
             el.orderTotal,
             el.payment,
@@ -239,6 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ].forEach((item) => {
             if (item) item.textContent = '—';
         });
+        el.amountSection.hidden = true;
 
         if (el.description) {
             el.description.textContent = 'Đang tải...';
@@ -325,33 +345,40 @@ document.addEventListener('DOMContentLoaded', () => {
         const lines = [];
 
         const status = data.TrangThai;
-        const statusLabel = getRefundStatusLabel(status);
+        const statusLabel = data.CanProcess ? REFUND_STATUS_LABELS.ChoXuLy : getRefundStatusLabel(status);
 
-        const processor = data.TenNguoiXuLy || 'Admin';
+        const processor = data.NguoiXuLyID ? data.TenNguoiXuLy : '';
         const processedDate = formatDate(data.NgayXuLy);
 
         lines.push(`Trạng thái: ${statusLabel}`);
-        lines.push(`Người xử lý: ${processor}`);
+        if (processor) {
+            lines.push(`Người xử lý: ${processor}`);
+        }
 
         if (processedDate) {
             lines.push(`Ngày xử lý: ${processedDate}`);
         }
 
-        if (status === 'TuChoi' && data.GhiChuXuLy) {
-            lines.push(`Lý do từ chối: ${data.GhiChuXuLy}`);
+        if (data.GhiChuXuLy) {
+            const noteLabel = statusLabel === REFUND_STATUS_LABELS.TuChoi ? 'Lý do từ chối' : 'Ghi chú xử lý';
+            lines.push(`${noteLabel}: ${data.GhiChuXuLy}`);
+        }
+
+        if (statusLabel === REFUND_STATUS_LABELS.DaDuyet) {
+            lines.push('Cửa hàng sẽ liên hệ khách hàng để thực hiện đổi trả.');
         }
 
         el.result.textContent = lines.join('\n');
     }
 
     /* =========================================
-       7. HIỂN THỊ CHI TIẾT YÊU CẦU HOÀN TIỀN
+       7. HIỂN THỊ CHI TIẾT YÊU CẦU ĐỔI TRẢ
     ========================================= */
 
     function render(data, button) {
         // Mã yêu cầu
         if (el.code) {
-            el.code.textContent = `Yêu cầu hoàn tiền #${data.MaYeuCau || data.YeuCauHoanTienID || ''}`;
+            el.code.textContent = `Yêu cầu đổi trả #${data.MaYeuCau || data.YeuCauDoiTraID || ''}`;
         }
 
         // Thông tin đơn hàng và ngày gửi yêu cầu
@@ -383,6 +410,9 @@ document.addEventListener('DOMContentLoaded', () => {
             el.phone.textContent =
                 data.SoDienThoaiNguoiNhan || '—';
         }
+        el.accountName.textContent = data.TenKhachHang || '—';
+        el.email.textContent = data.Email || '—';
+        el.address.textContent = data.DiaChiNhanHang || '—';
 
         // Tổng tiền đơn hàng
         if (el.orderTotal) {
@@ -410,12 +440,16 @@ document.addEventListener('DOMContentLoaded', () => {
         // Lý do và mô tả yêu cầu
         const descriptionParts = [];
 
+        if (data.LoaiYeuCauLabel) {
+            descriptionParts.push(`Loại yêu cầu: ${data.LoaiYeuCauLabel}`);
+        }
+
         if (data.LyDo) {
             descriptionParts.push(`Lý do: ${data.LyDo}`);
         }
 
         if (data.MoTa) {
-            descriptionParts.push(data.MoTa);
+            descriptionParts.push(`Mô tả chi tiết: ${data.MoTa}`);
         }
 
         if (el.description) {
@@ -430,6 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
         );
 
         // Số tiền yêu cầu hoàn
+        el.amountSection.hidden = data.LoaiYeuCau !== 'TraHang';
         if (el.amount) {
             el.amount.textContent = formatMoney(data.SoTienHoan);
         }
@@ -438,9 +473,10 @@ document.addEventListener('DOMContentLoaded', () => {
            YÊU CẦU ĐANG CHỜ XỬ LÝ
         ------------------------------------- */
 
-        if (data.TrangThai === 'ChoXuLy') {
+        if (data.CanProcess) {
             if (el.resultSection) {
-                el.resultSection.style.display = 'none';
+                el.resultSection.style.display = data.GhiChuXuLy ? '' : 'none';
+                if (data.GhiChuXuLy) renderResult(data);
             }
 
             if (el.actionSection) {
@@ -460,6 +496,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (el.rejectNote) {
                 el.rejectNote.value = '';
+                el.rejectNote.setCustomValidity('');
             }
 
         } else {
@@ -516,7 +553,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!response.ok || !json.success) {
                     throw new Error(
                         json.message ||
-                        'Không thể tải thông tin yêu cầu hoàn tiền.'
+                        'Không thể tải thông tin yêu cầu đổi trả.'
                     );
                 }
 

@@ -28,12 +28,10 @@ class OrderController extends Controller
     private const STATUS_COMPLETED = 'HoanThanh';
     private const STATUS_CANCELLED = 'DaHuy';
 
+    private const AWAITING_CONFIRMATION_STATUSES = ['ChoXacNhan', 'Chờ xác nhận'];
+
     private const STATUS_GROUPS = [
-        'new' => [
-            'MoiTao',
-            'ChoXacNhan',
-            'Chờ xác nhận',
-        ],
+        'new' => [self::STATUS_NEW, ...self::AWAITING_CONFIRMATION_STATUSES],
 
         'confirmed' => [
             'DaXacNhan',
@@ -60,6 +58,10 @@ class OrderController extends Controller
             'DaHuy',
             'Đã hủy',
         ],
+    ];
+
+    private const NEW_ORDER_FILTERS = [
+        'awaiting_confirmation' => self::AWAITING_CONFIRMATION_STATUSES,
     ];
 
     /*
@@ -145,8 +147,21 @@ class OrderController extends Controller
     {
         $this->authorizeOrderManager();
 
+        $paymentMethod = $request->query('payment_method', '');
+        $paymentMethod = in_array($paymentMethod, ['cod', 'online'], true) ? $paymentMethod : '';
+
+        $query = DonHang::query()->from('donhang as dh');
+        $methodColumn = "LOWER(TRIM(COALESCE(dh.PhuongThucThanhToan, '')))";
+        if ($paymentMethod === 'cod') {
+            $query->whereRaw("$methodColumn = ?", ['cod']);
+        } elseif ($paymentMethod === 'online') {
+            $query->whereRaw("$methodColumn NOT IN (?, ?)", ['', 'cod']);
+        }
+
+        $countQuery = clone $query;
+
         // Lấy thông tin đơn hàng và khách hàng
-        $query = DonHang::query()->from('donhang as dh')
+        $query
             ->leftJoin(
                 'nguoidung as nd',
                 'dh.NguoiDungID',
@@ -161,23 +176,22 @@ class OrderController extends Controller
             );
 
         // Lọc trạng thái
+        $statusGroups = self::STATUS_GROUPS + self::NEW_ORDER_FILTERS;
         $status = $request->input('status', 'all');
+        if ($status === 'created') {
+            $status = 'new';
+        }
 
-        if (
-            !is_string($status) ||
-            !array_key_exists($status, self::STATUS_GROUPS)
-        ) {
+        if (!is_string($status) || !isset($statusGroups[$status])) {
             $status = 'all';
         }
 
+        $activeTab = isset(self::NEW_ORDER_FILTERS[$status]) ? 'new' : $status;
         if ($status !== 'all') {
-            $query->whereIn(
-                'dh.TrangThai',
-                self::STATUS_GROUPS[$status]
-            );
+            $query->whereIn('dh.TrangThai', $statusGroups[$status]);
         }
 
-        $query->visibleToAdmin('dh', $status !== 'new');
+        $query->visibleToAdmin('dh', $activeTab !== 'new');
 
         // Tìm kiếm đơn hàng
         $search = $request->input('search', '');
@@ -198,32 +212,40 @@ class OrderController extends Controller
             });
         }
 
+        $filters = array_filter([
+            'search' => $keyword,
+            'payment_method' => $paymentMethod,
+        ], fn (string $value) => $value !== '');
+
         // Sắp xếp và phân trang
         $orders = $query
             ->orderByDesc('dh.NgayTao')
             ->orderByDesc('dh.DonHangID')
             ->paginate(10)
-            ->withQueryString();
+            ->appends(['status' => $status, ...$filters]);
 
         // Thống kê số lượng đơn hàng
-        $counts = ['all' => DonHang::visibleToAdmin()->count()];
+        $counts = ['all' => (clone $countQuery)->visibleToAdmin('dh')->count()];
 
         foreach (self::STATUS_GROUPS as $key => $statuses) {
-            $counts[$key] = DonHang::whereIn('TrangThai', $statuses)
-                ->visibleToAdmin('donhang', $key !== 'new')
+            $counts[$key] = (clone $countQuery)->whereIn('dh.TrangThai', $statuses)
+                ->visibleToAdmin('dh', $key !== 'new')
                 ->count();
         }
 
         $provinces = self::PROVINCES;
 
         return view('admin.order', compact(
-                    'orders',
-                    'counts',
-                    'status',
-                    'keyword',
-                    'provinces'
-         ));
-        }
+            'orders',
+            'counts',
+            'status',
+            'activeTab',
+            'keyword',
+            'provinces',
+            'filters',
+            'paymentMethod'
+        ));
+    }
 
     /*
     |--------------------------------------------------------------------------

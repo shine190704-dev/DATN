@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\NguoiDung;
-use App\Models\YeuCauHoanTien;
+use App\Models\YeuCauDoiTra;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -13,13 +13,26 @@ class RefundController extends Controller
 {
     /*
     |--------------------------------------------------------------------------
-    | Trạng thái yêu cầu hoàn tiền
+    | Trạng thái và loại yêu cầu đổi trả
     |--------------------------------------------------------------------------
     */
 
-    private const STATUS_PENDING = 'ChoXuLy';
     private const STATUS_APPROVED = 'DaDuyet';
     private const STATUS_REJECTED = 'TuChoi';
+    private const STATUS_FILTERS = [
+        'pending' => YeuCauDoiTra::PENDING_STATUSES,
+        'approved' => [self::STATUS_APPROVED, 'Đã duyệt'],
+        'rejected' => [self::STATUS_REJECTED, 'Đã từ chối'],
+        'canceled' => ['DaHuy', 'Đã hủy'],
+    ];
+    private const STATUS_LABELS = [
+        'all' => 'Tất cả',
+        'pending' => 'Chờ xử lý',
+        'approved' => 'Đã duyệt',
+        'rejected' => 'Đã từ chối',
+        'canceled' => 'Đã hủy',
+    ];
+    private const REQUEST_TYPES = ['DoiHang' => 'Đổi hàng', 'TraHang' => 'Trả hàng'];
 
     /*
     |--------------------------------------------------------------------------
@@ -53,7 +66,7 @@ class RefundController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | 1. Danh sách yêu cầu hoàn tiền
+    | 1. Danh sách yêu cầu đổi trả
     |--------------------------------------------------------------------------
     */
 
@@ -61,7 +74,7 @@ class RefundController extends Controller
     {
         $this->authorizeRefundManager();
 
-        $query = DB::table('yeucauhoantien as yc')
+        $query = DB::table('yeucaudoitra as yc')
             ->leftJoin(
                 'donhang as dh',
                 'yc.DonHangID',
@@ -87,30 +100,22 @@ class RefundController extends Controller
                 'nd.Email'
             );
 
-        // Lọc trạng thái
-        $status = $request->input('status', 'all');
+        $statusLabels = self::STATUS_LABELS;
+        $requestTypes = self::REQUEST_TYPES;
+        $status = $request->query('status', 'all');
+        $status = is_string($status) && isset($statusLabels[$status]) ? $status : 'all';
+        $type = $request->query('type', 'all');
+        $type = is_string($type) && isset($requestTypes[$type]) ? $type : 'all';
+        $keyword = $request->query('search');
+        $keyword = is_string($keyword) ? trim($keyword) : '';
+        $filters = ['status' => $status, 'type' => $type, 'search' => $keyword];
 
-        if ($status === 'pending') {
-            $query->where(
-                'yc.TrangThai',
-                self::STATUS_PENDING
-            );
-        } elseif ($status === 'approved') {
-            $query->where(
-                'yc.TrangThai',
-                self::STATUS_APPROVED
-            );
-        } elseif ($status === 'rejected') {
-            $query->where(
-                'yc.TrangThai',
-                self::STATUS_REJECTED
-            );
+        if ($type !== 'all') {
+            $query->where('yc.LoaiYeuCau', $type);
         }
 
         // Tìm kiếm
-        if ($request->filled('search')) {
-            $keyword = trim($request->input('search'));
-
+        if ($keyword !== '') {
             $query->where(function ($q) use ($keyword) {
 
                 $q->where('dh.MaDonHang', 'like', "%{$keyword}%")
@@ -124,49 +129,52 @@ class RefundController extends Controller
                 // Tìm theo mã yêu cầu YC001, YC002...
                 if (preg_match('/^YC0*(\d+)$/i', $keyword, $matches)) {
                     $q->orWhere(
-                        'yc.YeuCauHoanTienID',
+                        'yc.YeuCauDoiTraID',
                         (int) $matches[1]
                     );
                 }
             });
         }
 
-        // Sắp xếp và phân trang
+        // Số trên mỗi tab áp dụng cùng từ khóa và loại yêu cầu.
+        $totals = (clone $query)->select('yc.TrangThai')
+            ->selectRaw('COUNT(*) as total')
+            ->groupBy('yc.TrangThai')
+            ->pluck('total', 'TrangThai');
+        $counts = ['all' => $totals->sum()];
+        $statusClasses = [];
+
+        foreach (self::STATUS_FILTERS as $tab => $statuses) {
+            $counts[$tab] = $totals->only($statuses)->sum();
+            $statusClasses += array_fill_keys($statuses, $tab);
+        }
+
+        if ($status !== 'all') {
+            $query->whereIn('yc.TrangThai', self::STATUS_FILTERS[$status]);
+        }
+
         $refunds = $query
             ->orderByDesc('yc.NgayYeuCau')
+            ->orderByDesc('yc.YeuCauDoiTraID')
             ->paginate(10)
-            ->withQueryString();
-
-        // Thống kê số lượng yêu cầu
-        $counts = [
-            'all' => YeuCauHoanTien::count(),
-
-            'pending' => YeuCauHoanTien::where(
-                'TrangThai',
-                self::STATUS_PENDING
-            )->count(),
-
-            'approved' => YeuCauHoanTien::where(
-                'TrangThai',
-                self::STATUS_APPROVED
-            )->count(),
-
-            'rejected' => YeuCauHoanTien::where(
-                'TrangThai',
-                self::STATUS_REJECTED
-            )->count(),
-        ];
+            ->appends($filters);
 
         return view('admin.refund', compact(
             'refunds',
             'counts',
-            'status'
+            'status',
+            'type',
+            'keyword',
+            'filters',
+            'statusClasses',
+            'statusLabels',
+            'requestTypes'
         ));
     }
 
     /*
     |--------------------------------------------------------------------------
-    | 2. Chi tiết yêu cầu hoàn tiền - Dùng cho popup
+    | 2. Chi tiết yêu cầu đổi trả - Dùng cho popup
     |--------------------------------------------------------------------------
     */
 
@@ -174,7 +182,7 @@ class RefundController extends Controller
     {
         $this->authorizeRefundManager();
 
-        $refund = DB::table('yeucauhoantien as yc')
+        $refund = DB::table('yeucaudoitra as yc')
             ->leftJoin(
                 'donhang as dh',
                 'yc.DonHangID',
@@ -212,7 +220,7 @@ class RefundController extends Controller
                 'nv.Ten as TenNguoiXuLy'
             )
             ->where(
-                'yc.YeuCauHoanTienID',
+                'yc.YeuCauDoiTraID',
                 $id
             )
             ->first();
@@ -220,13 +228,13 @@ class RefundController extends Controller
         if (!$refund) {
             return response()->json([
                 'success' => false,
-                'message' => 'Không tìm thấy yêu cầu hoàn tiền.'
+                'message' => 'Không tìm thấy yêu cầu đổi trả.'
             ], 404);
         }
 
         // Tạo mã yêu cầu hiển thị
         $refund->MaYeuCau = 'YC' . str_pad(
-            $refund->YeuCauHoanTienID,
+            $refund->YeuCauDoiTraID,
             3,
             '0',
             STR_PAD_LEFT
@@ -242,6 +250,8 @@ class RefundController extends Controller
             ($refund->HoNguoiXuLy ?? '') . ' ' .
             ($refund->TenNguoiXuLy ?? '')
         );
+        $refund->LoaiYeuCauLabel = self::REQUEST_TYPES[$refund->LoaiYeuCau] ?? $refund->LoaiYeuCau;
+        $refund->CanProcess = in_array($refund->TrangThai, YeuCauDoiTra::PENDING_STATUSES, true);
 
         return response()->json([
             'success' => true,
@@ -251,7 +261,7 @@ class RefundController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | 3. Duyệt yêu cầu hoàn tiền
+    | 3. Duyệt yêu cầu đổi trả
     |--------------------------------------------------------------------------
     */
 
@@ -272,19 +282,7 @@ class RefundController extends Controller
                 $validated
             ) {
 
-                $refund = YeuCauHoanTien::where(
-                    'YeuCauHoanTienID',
-                    $id
-                )->lockForUpdate()->first();
-
-                if (!$refund) {
-                    abort(404, 'Không tìm thấy yêu cầu hoàn tiền.');
-                }
-
-                // Chỉ xử lý yêu cầu đang chờ
-                if ($refund->TrangThai !== self::STATUS_PENDING) {
-                    abort(422, 'Yêu cầu này đã được xử lý trước đó.');
-                }
+                $refund = $this->lockPendingRefund($id);
 
                 $refund->TrangThai = self::STATUS_APPROVED;
                 $refund->GhiChuXuLy = $validated['GhiChuXuLy'] ?? null;
@@ -298,7 +296,7 @@ class RefundController extends Controller
                 ->route('admin.refund.index')
                 ->with(
                     'success',
-                    'Đã duyệt yêu cầu hoàn tiền thành công.'
+                    'Đã duyệt yêu cầu đổi trả. Cửa hàng sẽ liên hệ khách hàng để thực hiện đổi trả.'
                 );
 
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
@@ -309,14 +307,14 @@ class RefundController extends Controller
 
             return back()->with(
                 'error',
-                'Không thể duyệt yêu cầu hoàn tiền. Vui lòng thử lại.'
+                'Không thể duyệt yêu cầu đổi trả. Vui lòng thử lại.'
             );
         }
     }
 
     /*
     |--------------------------------------------------------------------------
-    | 4. Từ chối yêu cầu hoàn tiền
+    | 4. Từ chối yêu cầu đổi trả
     |--------------------------------------------------------------------------
     */
 
@@ -338,19 +336,7 @@ class RefundController extends Controller
                 $validated
             ) {
 
-                $refund = YeuCauHoanTien::where(
-                    'YeuCauHoanTienID',
-                    $id
-                )->lockForUpdate()->first();
-
-                if (!$refund) {
-                    abort(404, 'Không tìm thấy yêu cầu hoàn tiền.');
-                }
-
-                // Không cho phép xử lý lại yêu cầu đã duyệt hoặc từ chối
-                if ($refund->TrangThai !== self::STATUS_PENDING) {
-                    abort(422, 'Yêu cầu này đã được xử lý trước đó.');
-                }
+                $refund = $this->lockPendingRefund($id);
 
                 $refund->TrangThai = self::STATUS_REJECTED;
                 $refund->GhiChuXuLy = $validated['GhiChuXuLy'];
@@ -364,7 +350,7 @@ class RefundController extends Controller
                 ->route('admin.refund.index')
                 ->with(
                     'success',
-                    'Đã từ chối yêu cầu hoàn tiền.'
+                    'Đã từ chối yêu cầu đổi trả.'
                 );
 
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
@@ -378,5 +364,18 @@ class RefundController extends Controller
                 'Không thể từ chối yêu cầu. Vui lòng thử lại.'
             );
         }
+    }
+
+    private function lockPendingRefund($id): YeuCauDoiTra
+    {
+        $refund = YeuCauDoiTra::query()->lockForUpdate()->find($id);
+        abort_if(!$refund, 404, 'Không tìm thấy yêu cầu đổi trả.');
+        abort_unless(
+            in_array($refund->TrangThai, YeuCauDoiTra::PENDING_STATUSES, true),
+            422,
+            'Chỉ có thể xử lý yêu cầu đổi trả đang chờ xử lý.'
+        );
+
+        return $refund;
     }
 }

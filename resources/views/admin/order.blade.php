@@ -89,10 +89,10 @@
             <a
                 href="{{ route('admin.order.index', [
                     'status' => $key,
-                    'search' => $keyword ?? '',
+                    ...$filters,
                 ]) }}"
-                class="order-tab {{ $status === $key ? 'active' : '' }}"
-                @if ($status === $key)
+                class="order-tab {{ $activeTab === $key ? 'active' : '' }}"
+                @if ($activeTab === $key)
                     aria-current="page"
                 @endif
             >
@@ -105,7 +105,7 @@
     </div>
 
     {{-- ========================================
-     TÌM KIẾM VÀ TẠO ĐƠN HÀNG
+     TÌM KIẾM, LỌC VÀ TẠO ĐƠN HÀNG
 ======================================== --}}
 
 <div class="order-toolbar">
@@ -116,34 +116,48 @@
         class="order-search"
     >
 
-        <input
-            type="hidden"
-            name="status"
-            value="{{ $status }}"
-        >
-
-        <input
-            type="text"
-            name="search"
-            value="{{ $keyword ?? '' }}"
-            placeholder="Tìm kiếm đơn hàng..."
-            aria-label="Tìm kiếm đơn hàng"
-        >
-
-        <button type="submit" aria-label="Tìm kiếm">
-
-            <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
+        <div class="order-search-field">
+            <input
+                type="text"
+                name="search"
+                value="{{ $keyword ?? '' }}"
+                placeholder="Tìm kiếm đơn hàng..."
+                aria-label="Tìm kiếm đơn hàng"
             >
-                <circle cx="11" cy="11" r="7"/>
-                <path d="M16 16l5 5"/>
-            </svg>
 
-        </button>
+            <button type="submit" aria-label="Tìm kiếm và áp dụng bộ lọc">
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="M16 16l5 5"/>
+                </svg>
+            </button>
+        </div>
+
+        <select name="payment_method" aria-label="Phương thức thanh toán">
+            <option value="">Phương thức thanh toán</option>
+            <option value="cod" @selected($paymentMethod === 'cod')>COD</option>
+            <option value="online" @selected($paymentMethod === 'online')>Online</option>
+        </select>
+
+        <select name="status" aria-label="Trạng thái đơn hàng">
+            @if ($status === 'awaiting_confirmation')
+                <option value="{{ $status }}" selected hidden>Trạng thái hiện tại</option>
+            @endif
+            <option value="all">Trạng thái đơn hàng</option>
+            <option value="new" @selected($status === 'new')>Đơn mới</option>
+            @foreach ($tabs as $value => $label)
+                @continue(in_array($value, ['all', 'new'], true))
+                <option value="{{ $value }}" @selected($status === $value)>
+                    {{ $label }}
+                </option>
+            @endforeach
+        </select>
 
     </form>
 
@@ -268,7 +282,7 @@
                     <tr>
                         <td colspan="7" class="order-empty">
 
-                            @if (!empty($keyword))
+                            @if ($status !== 'all' || $filters !== [])
                                 Không tìm thấy đơn hàng phù hợp.
                             @else
                                 Chưa có đơn hàng nào.

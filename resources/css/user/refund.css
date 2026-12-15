@@ -1,5 +1,5 @@
 /* =========================
-   TRANG YÊU CẦU HOÀN TIỀN
+   TRANG YÊU CẦU ĐỔI TRẢ
 ========================= */
 
 .refund-content {
@@ -325,6 +325,14 @@
     font-size: 11px;
 }
 
+#refundVideoName {
+    overflow-wrap: anywhere;
+}
+
+#refundVideoName[hidden] {
+    display: none;
+}
+
 .refund-none {
     margin: 0 0 6px;
     font-size: 13px;
@@ -397,6 +405,14 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+.refund-card-images video {
+    display: block;
+    width: 320px;
+    max-width: 100%;
+    max-height: 240px;
+    border-radius: 10px;
 }
 
 .refund-card-images a:focus-visible {

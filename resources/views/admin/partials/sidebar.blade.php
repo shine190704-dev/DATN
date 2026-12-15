@@ -92,7 +92,7 @@
                         href="javascript:void(0)"
                         class="admin-menu-item disabled"
                         aria-disabled="true"
-                        title="Chỉ Admin được xem yêu cầu hoàn tiền"
+                        title="Chỉ Admin được xem yêu cầu đổi trả"
                     >
                     @endif
 
@@ -101,7 +101,7 @@
                         </span>
 
                         <span>
-                            Yêu cầu hoàn tiền
+                            Quản lý yêu cầu đổi trả
                         </span>
 
                     </a>
