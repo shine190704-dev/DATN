@@ -341,17 +341,10 @@
 
     <div class="purchase-modal-body">
 
-        <div class="purchase-form-grid">
-            <label>
-                Mã phiếu nhập
-                <input type="text" readonly>
-            </label>
-
+        <div class="purchase-form-grid purchase-receipt-fields">
             <label>
                 Người nhập
-                <input type="text"
-                       value="{{ session('AdminHo') }} {{ session('AdminTen') }}"
-                       readonly>
+                <input type="text" value="{{ $managerName }}" readonly>
             </label>
 
             <label>
@@ -550,6 +543,23 @@
 </dialog>
 
 
+{{-- POPUP XÁC NHẬN NHẬP HÀNG --}}
+<dialog id="purchaseConfirmModal" class="purchase-modal purchase-confirm-modal"
+        aria-labelledby="purchaseConfirmTitle" aria-describedby="purchaseConfirmQuestion">
+    <form method="dialog">
+        <header class="purchase-confirm-header">
+            <h2 id="purchaseConfirmTitle">Xác nhận</h2>
+            <button type="submit" class="purchase-confirm-dismiss" value="cancel"
+                    aria-label="Đóng xác nhận">&times;</button>
+        </header>
+        <p id="purchaseConfirmQuestion">Xác nhận nhập hàng và cập nhật tồn kho?</p>
+        <div class="purchase-confirm-actions">
+            <button type="submit" class="purchase-close-btn" value="cancel" autofocus>Hủy</button>
+            <button type="submit" class="purchase-submit-btn" value="confirm">Xác nhận</button>
+        </div>
+    </form>
+</dialog>
+
 {{-- POPUP XEM CHI TIẾT --}}
 <dialog id="purchaseDetailModal" class="purchase-modal">
 
@@ -578,6 +588,7 @@
     $purchaseData = [
         'products' => $sanPhams ?? [],
         'storeUrl' => route('admin.purchase.store'),
+        'requestId' => (string) \Illuminate\Support\Str::uuid(),
         'detailUrl' => url('/admin/purchase'),
         'csrfToken' => csrf_token()
     ];

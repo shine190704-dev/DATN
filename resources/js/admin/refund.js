@@ -18,47 +18,53 @@ document.addEventListener('DOMContentLoaded', () => {
         code: $('modalRefundCode'),
         order: $('modalRefundOrder'),
 
+        status: $('modalRefundStatus'),
         customer: $('modalCustomerName'),
-        accountName: $('modalAccountName'),
-        email: $('modalEmail'),
-        address: $('modalAddress'),
         phone: $('modalPhone'),
-        orderTotal: $('modalOrderTotal'),
-        payment: $('modalPayment'),
-
+        requestDate: $('modalRequestDate'),
+        requestType: $('modalRequestType'),
         description: $('modalDescription'),
         media: $('modalMedia'),
         amount: $('modalRefundAmount'),
         amountSection: $('modalRefundAmountSection'),
-
         resultSection: $('modalResultSection'),
-        result: $('modalResult'),
-
+        resultStatus: $('modalResultStatus'),
+        processor: $('modalProcessor'),
+        processedDate: $('modalProcessedDate'),
+        completedDate: $('modalCompletedDate'),
+        receivedQuantity: $('modalReceivedQuantity'),
+        restockQuantity: $('modalRestockQuantity'),
         actionSection: $('modalActionSection'),
-
         approveForm: $('approveRefundForm'),
+        approveDialog: $('refundApproveDialog'),
+        openApprove: $('openRefundApprove'),
+        approveCode: $('refundApproveCode'),
         rejectForm: $('rejectRefundForm'),
         rejectDialog: $('refundRejectDialog'),
-        confirmReject: $('confirmRefundReject'),
+        openReject: $('openRefundReject'),
+        cancelReject: $('cancelRejectForm'),
         rejectNote: $('rejectNote'),
-    };
-
-    // Trạng thái thanh toán trong database
-    const PAYMENT_LABELS = {
-        DaThanhToan: 'Đã thanh toán',
-        ChuaThanhToan: 'Chưa thanh toán',
-        DaHoanTien: 'Đã hoàn tiền',
-    };
-
-    // Trạng thái yêu cầu đổi trả
-    const REFUND_STATUS_LABELS = {
-        ChoXuLy: 'Chờ xử lý',
-        DaDuyet: 'Đã duyệt',
-        TuChoi: 'Đã từ chối',
-        DaHuy: 'Đã hủy',
+        products: $('modalProducts'),
+        productTable: modal.querySelector('.refund-products-table'),
+        productsEmpty: $('modalProductsEmpty'),
+        preparation: $('modalPreparation'),
+        productTemplate: $('refundProductTemplate'),
+        receiveForm: $('receiveRefundForm'),
+        receiveActions: $('modalReceiveActions'),
+        openConvert: $('openRefundConvert'),
+        convertDialog: $('refundConvertDialog'),
+        convertForm: $('refundConvertForm'),
+        convertCode: $('refundConvertCode'),
+        openComplete: $('openRefundComplete'),
+        completeDialog: $('refundCompleteDialog'),
+        completeForm: $('refundCompleteForm'),
+        quoteAmount: $('refundQuoteAmount'),
+        createReplacement: $('createRefundReplacement'),
+        viewReplacement: $('viewRefundReplacement'),
     };
 
     let requestId = 0;
+    let opener;
 
     /* =========================================
        1. HÀM ĐỊNH DẠNG DỮ LIỆU
@@ -97,14 +103,6 @@ document.addEventListener('DOMContentLoaded', () => {
             hour: '2-digit',
             minute: '2-digit',
         }).format(date);
-    }
-
-    function getPaymentLabel(value) {
-        return PAYMENT_LABELS[value] || value || '—';
-    }
-
-    function getRefundStatusLabel(value) {
-        return REFUND_STATUS_LABELS[value] || value || '—';
     }
 
     /*
@@ -194,14 +192,18 @@ document.addEventListener('DOMContentLoaded', () => {
        2. MỞ / ĐÓNG POPUP
     ========================================= */
 
-    function openModal() {
+    function openModal(button) {
+        opener = button;
         modal.classList.add('show');
+        modal.querySelector('.refund-modal-content').scrollTop = 0;
         document.body.style.overflow = 'hidden';
+        el.close.focus();
     }
 
     function closeModal() {
         modal.classList.remove('show');
         document.body.style.overflow = '';
+        opener?.focus();
 
         // Vô hiệu hóa request đang chờ
         requestId++;
@@ -218,23 +220,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Nhấn ESC để đóng popup
     document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && !el.rejectDialog.open && modal.classList.contains('show')) {
+        if (event.key === 'Escape' && !document.querySelector('dialog[open]') && modal.classList.contains('show')) {
             closeModal();
         }
     });
 
+    el.openApprove.addEventListener('click', () => el.approveDialog.showModal());
+    el.approveDialog.querySelectorAll('[data-approve-dismiss]').forEach((button) => {
+        button.addEventListener('click', () => el.approveDialog.close());
+    });
+    el.openReject.addEventListener('click', () => el.rejectDialog.showModal());
+    el.openConvert.addEventListener('click', () => el.convertDialog.showModal());
+    el.openComplete.addEventListener('click', () => el.completeDialog.showModal());
+    document.querySelectorAll('[data-close-dialog]').forEach((button) => {
+        button.addEventListener('click', () => button.closest('dialog').close());
+    });
+    el.cancelReject.addEventListener('click', () => el.rejectDialog.close());
     el.rejectForm.addEventListener('submit', (event) => {
         if (!el.rejectNote.value.trim()) {
             event.preventDefault();
             el.rejectNote.setCustomValidity('Vui lòng nhập lý do từ chối.');
             el.rejectNote.reportValidity();
-            return;
         }
-
-        if (event.submitter === el.confirmReject && el.rejectDialog.open) return;
-
-        event.preventDefault();
-        if (!el.rejectDialog.open) el.rejectDialog.showModal();
     });
     el.rejectNote.addEventListener('input', () => el.rejectNote.setCustomValidity(''));
 
@@ -243,58 +250,31 @@ document.addEventListener('DOMContentLoaded', () => {
     ========================================= */
 
     function setLoading() {
-        if (el.code) el.code.textContent = 'Đang tải thông tin...';
-        if (el.order) el.order.textContent = '';
-
-        [
-            el.customer,
-            el.accountName,
-            el.email,
-            el.address,
-            el.phone,
-            el.orderTotal,
-            el.payment,
-            el.amount,
-        ].forEach((item) => {
-            if (item) item.textContent = '—';
+        el.code.textContent = 'Đang tải thông tin…';
+        el.order.textContent = '';
+        el.status.hidden = true;
+        [el.customer, el.phone, el.requestDate, el.requestType, el.description].forEach((field) => {
+            field.textContent = '—';
         });
+
         el.amountSection.hidden = true;
-
-        if (el.description) {
-            el.description.textContent = 'Đang tải...';
-        }
-
-        if (el.media) {
-            el.media.textContent = 'Đang tải minh chứng...';
-        }
-
-        if (el.resultSection) {
-            el.resultSection.style.display = 'none';
-        }
-
-        if (el.actionSection) {
-            el.actionSection.style.display = 'none';
-        }
+        el.productTable.querySelectorAll('tbody').forEach((body) => body.remove());
+        el.products.hidden = true;
+        el.productsEmpty.hidden = true;
+        el.preparation.hidden = true;
+        el.receiveActions.hidden = true;
+        el.receiveForm.removeAttribute('action');
+        el.media.replaceChildren();
+        el.resultSection.hidden = true;
+        el.actionSection.hidden = true;
     }
 
-    /* =========================================
-       5. HIỂN THỊ ẢNH / VIDEO MINH CHỨNG
-    ========================================= */
-
     function renderMedia(imageData, videoData) {
-        if (!el.media) return;
-
-        el.media.replaceChildren();
-
-        const images = parseImages(imageData);
-        const videoUrl = normalizeFileUrl(videoData);
-
-        // Hiển thị ảnh
-        images.forEach((path, index) => {
+        parseImages(imageData).forEach((path, index) => {
             const url = normalizeFileUrl(path);
-
             if (!url) return;
 
+            const figure = document.createElement('figure');
             const link = document.createElement('a');
             link.className = 'refund-media-item';
             link.href = url;
@@ -305,214 +285,200 @@ document.addEventListener('DOMContentLoaded', () => {
             image.src = url;
             image.alt = `Ảnh minh chứng ${index + 1}`;
             image.loading = 'lazy';
+            image.addEventListener('error', () => figure.remove(), { once: true });
 
-            image.addEventListener('error', () => {
-                link.remove();
-            });
-
-            link.appendChild(image);
-            el.media.appendChild(link);
+            const caption = document.createElement('figcaption');
+            caption.textContent = 'Ảnh minh chứng';
+            link.append(image);
+            figure.append(link, caption);
+            el.media.append(figure);
         });
 
-        // Hiển thị video
-        if (videoUrl) {
-            const box = document.createElement('div');
-            box.className = 'refund-media-item is-video';
+        const videoUrl = normalizeFileUrl(videoData);
+        if (!videoUrl) return;
 
-            const video = document.createElement('video');
-            video.src = videoUrl;
-            video.controls = true;
-            video.preload = 'metadata';
+        const box = document.createElement('div');
+        box.className = 'refund-media-item is-video';
 
-            box.appendChild(video);
-            el.media.appendChild(box);
-        }
-
-        // Không có minh chứng
-        if (!el.media.children.length) {
-            el.media.textContent =
-                'Khách hàng không gửi kèm ảnh hoặc video minh chứng.';
-        }
+        const video = document.createElement('video');
+        video.src = videoUrl;
+        video.controls = true;
+        video.preload = 'metadata';
+        video.setAttribute('aria-label', 'Video minh chứng');
+        box.append(video);
+        el.media.append(box);
     }
 
-    /* =========================================
-       6. HIỂN THỊ KẾT QUẢ XỬ LÝ
-    ========================================= */
+    function setupReceipt(card, line, index) {
+        const fields = card.querySelector('[data-receive-fields]');
+        const id = fields.querySelector('[data-receive-id]');
+        const received = fields.querySelector('[data-receive-quantity]');
+        const condition = fields.querySelector('[data-receive-condition]');
+        const restock = fields.querySelector('[data-receive-restock]');
+        const excluded = fields.querySelector('[data-receive-excluded]');
 
-    function renderResult(data) {
-        if (!el.result) return;
+        id.name = `ChiTiets[${index}][ChiTietYeuCauDoiTraID]`;
+        id.value = line.ChiTietYeuCauDoiTraID;
+        received.name = `ChiTiets[${index}][SoLuongDaNhan]`;
+        received.max = line.SoLuongDoiTra;
+        condition.name = `ChiTiets[${index}][DuDieuKienNhapLai]`;
+        restock.name = `ChiTiets[${index}][SoLuongNhapLai]`;
 
-        const lines = [];
-
-        const status = data.TrangThai;
-        const statusLabel = data.CanProcess ? REFUND_STATUS_LABELS.ChoXuLy : getRefundStatusLabel(status);
-
-        const processor = data.NguoiXuLyID ? data.TenNguoiXuLy : '';
-        const processedDate = formatDate(data.NgayXuLy);
-
-        lines.push(`Trạng thái: ${statusLabel}`);
-        if (processor) {
-            lines.push(`Người xử lý: ${processor}`);
+        function updateQuantities() {
+            const actual = received.valueAsNumber;
+            const eligible = restock.valueAsNumber;
+            restock.max = received.validity.valid ? actual : 0;
+            const valid = received.validity.valid && restock.validity.valid;
+            // Số lượng nhập lại là số sản phẩm Admin đã xác định đủ điều kiện bán lại.
+            condition.value = valid && eligible > 0 ? '1' : '0';
+            excluded.textContent = valid ? actual - eligible : '—';
         }
 
-        if (processedDate) {
-            lines.push(`Ngày xử lý: ${processedDate}`);
+        fields.disabled = false;
+        fields.hidden = false;
+        received.addEventListener('input', updateQuantities);
+        restock.addEventListener('input', updateQuantities);
+        updateQuantities();
+    }
+
+    function renderProducts(data, button) {
+        const items = data.ChiTiets;
+        const received = data.TrangThaiChuan === 'DaNhanHang';
+        const preparingRefund = data.CanCompleteReturn;
+        const showReceipt = received || data.TrangThaiChuan === 'HoanThanh';
+
+        if (data.SettlementError || preparingRefund) {
+            el.preparation.textContent = data.SettlementError || 'Tiền hoàn dự kiến theo hàng thực nhận, sau khi phân bổ giảm giá.';
+            el.preparation.hidden = false;
         }
 
-        if (data.GhiChuXuLy) {
-            const noteLabel = statusLabel === REFUND_STATUS_LABELS.TuChoi ? 'Lý do từ chối' : 'Ghi chú xử lý';
-            lines.push(`${noteLabel}: ${data.GhiChuXuLy}`);
+        if (!items.length) {
+            el.productsEmpty.hidden = false;
+            return;
         }
 
-        if (statusLabel === REFUND_STATUS_LABELS.DaDuyet) {
-            lines.push('Cửa hàng sẽ liên hệ khách hàng để thực hiện đổi trả.');
+        el.products.hidden = false;
+        el.products.classList.toggle('refund-products-receiving', data.CanReceive);
+
+        if (data.CanReceive) {
+            el.receiveForm.action = button.dataset.receiveUrl;
+            el.receiveActions.hidden = false;
+        } else if (data.TrangThaiChuan === 'DaDuyet') {
+            el.preparation.textContent = 'Cần có đầy đủ chi tiết thuộc đơn hàng gốc để xác nhận nhận hàng.';
+            el.preparation.hidden = false;
         }
 
-        el.result.textContent = lines.join('\n');
+        items.forEach((line, index) => {
+            const card = el.productTemplate.content.querySelector('tbody').cloneNode(true);
+            const image = card.querySelector('[data-product-image]');
+            const title = line.TenSanPham || `Dòng đơn hàng #${line.ChiTietDonHangID}`;
+
+            card.querySelector('[data-product-name]').textContent = title;
+            card.querySelector('[data-product-variant]').textContent =
+                `Phân loại: ${line.MauSac || '—'} / ${line.KichThuoc || '—'}`;
+            card.querySelector('[data-product-purchased]').textContent = line.SoLuongDaMua ?? '—';
+            card.querySelector('[data-product-requested]').textContent = line.SoLuongDoiTra;
+            card.querySelector('[data-product-price]').textContent = formatMoney(line.GiaTaiThoiDiemMua);
+
+            if (line.HinhAnh) {
+                image.src = line.HinhAnh;
+                image.hidden = false;
+                image.addEventListener('error', () => { image.hidden = true; }, { once: true });
+            }
+
+            if (data.CanReceive) setupReceipt(card, line, index);
+
+            if (showReceipt) {
+                const receipt = card.querySelector('[data-product-receipt]');
+                receipt.textContent = `Thực nhận: ${line.SoLuongDaNhan} · Đủ điều kiện nhập lại: ${line.SoLuongNhapLai}`;
+                if (line.GhiChu) receipt.append(` · Ghi chú: ${line.GhiChu}`);
+                receipt.hidden = false;
+            }
+
+            if (line.TienHoanDuKien != null || line.SoTienHoan != null) {
+                const amount = card.querySelector('[data-line-amount]');
+                amount.textContent = `Tiền hoàn: ${formatMoney(line.SoTienHoan ?? line.TienHoanDuKien)}`;
+                amount.hidden = false;
+            }
+
+            const stock = line.TonKhoChapThuan;
+            if (stock) {
+                const label = card.querySelector('[data-approval-stock]');
+                label.textContent = `Tồn khả dụng: ${stock.TonKhaDung ?? '—'} · Tổng cần đổi cùng biến thể: ${stock.SoLuongCanDoi} · ${stock.DuTon ? 'Có thể đáp ứng' : 'Chưa thể đáp ứng'}`;
+                label.hidden = false;
+            }
+            card.querySelector('[data-product-details]').hidden = !data.CanReceive && !showReceipt && !stock;
+            el.productTable.append(card);
+        });
     }
 
     /* =========================================
        7. HIỂN THỊ CHI TIẾT YÊU CẦU ĐỔI TRẢ
     ========================================= */
 
+    function renderResult(data) {
+        const state = data.TrangThaiChuan;
+        el.resultStatus.textContent = data.TrangThaiLabel || data.TrangThai || 'Chưa xác định';
+        const showReceipt = (state === 'DaNhanHang' || state === 'HoanThanh') && data.ChiTiets.length > 0;
+        const details = [
+            [el.processor, data.TenNguoiXuLy],
+            [el.processedDate, formatDate(data.NgayXuLy)],
+            [el.completedDate, formatDate(data.NgayHoanTat)],
+            [el.receivedQuantity, showReceipt ? data.ChiTiets.reduce((total, line) => total + line.SoLuongDaNhan, 0) : null],
+            [el.restockQuantity, showReceipt ? data.ChiTiets.reduce((total, line) => total + line.SoLuongNhapLai, 0) : null],
+        ];
+
+        details.forEach(([field, value]) => {
+            field.textContent = value ?? '';
+            field.parentElement.hidden = value == null || value === '';
+        });
+        el.resultSection.hidden = false;
+    }
+
     function render(data, button) {
-        // Mã yêu cầu
-        if (el.code) {
-            el.code.textContent = `Yêu cầu đổi trả #${data.MaYeuCau || data.YeuCauDoiTraID || ''}`;
+        el.code.textContent = `#${data.MaYeuCau || data.YeuCauDoiTraID}`;
+        el.order.textContent = data.MaDonHang ? `Đơn hàng: #${data.MaDonHang}` : 'Đơn hàng: —';
+        el.status.textContent = data.TrangThaiLabel || '—';
+        el.status.dataset.status = data.TrangThaiChuan;
+        el.status.hidden = false;
+
+        el.customer.textContent = data.TenKhachHang || data.TenNguoiNhan || '—';
+        el.phone.textContent = data.SoDienThoaiNguoiNhan || '—';
+        el.requestDate.textContent = formatDate(data.NgayYeuCau) || '—';
+        el.requestType.textContent = data.LoaiYeuCauLabel || '—';
+        el.description.textContent = data.MoTa || '—';
+
+        renderProducts(data, button);
+        renderMedia(data.AnhMinhChung, data.VideoMinhChung);
+        el.amountSection.hidden = data.LoaiYeuCau !== 'TraHang' || data.SoTienHoan == null;
+        el.amount.textContent = formatMoney(data.SoTienHoan);
+
+        renderResult(data);
+
+        el.openApprove.hidden = !data.CanApprove;
+        el.openReject.hidden = !data.CanProcess;
+        el.openConvert.hidden = !data.CanConvert;
+        el.openComplete.hidden = !data.CanCompleteReturn;
+        el.createReplacement.hidden = !data.CanCreateReplacement;
+        el.viewReplacement.hidden = !data.ReplacementUrl;
+        el.actionSection.hidden = !(data.CanProcess || data.CanConvert || data.CanCompleteReturn || data.CanCreateReplacement || data.ReplacementUrl);
+        el.convertCode.textContent = el.code.textContent;
+        el.convertForm.action = button.dataset.convertUrl;
+        el.completeForm.reset();
+        el.completeForm.action = button.dataset.completeUrl;
+        el.completeForm.elements.SoTienHoan.value = data.RefundQuote ?? '';
+        el.quoteAmount.textContent = formatMoney(data.RefundQuote);
+        if (data.ReplacementCreateUrl) el.createReplacement.href = data.ReplacementCreateUrl;
+        if (data.ReplacementUrl) {
+            el.viewReplacement.href = data.ReplacementUrl;
+            el.viewReplacement.textContent = `Xem đơn hàng #${data.ReplacementCode}`;
         }
-
-        // Thông tin đơn hàng và ngày gửi yêu cầu
-        const orderParts = [];
-
-        if (data.MaDonHang) {
-            orderParts.push(`Đơn hàng #${data.MaDonHang}`);
-        }
-
-        const requestDate = formatDate(data.NgayYeuCau);
-
-        if (requestDate) {
-            orderParts.push(`Gửi ngày ${requestDate}`);
-        }
-
-        if (el.order) {
-            el.order.textContent = orderParts.join(' · ') || '—';
-        }
-
-        // Thông tin khách hàng
-        if (el.customer) {
-            el.customer.textContent =
-                data.TenNguoiNhan ||
-                data.TenKhachHang ||
-                '—';
-        }
-
-        if (el.phone) {
-            el.phone.textContent =
-                data.SoDienThoaiNguoiNhan || '—';
-        }
-        el.accountName.textContent = data.TenKhachHang || '—';
-        el.email.textContent = data.Email || '—';
-        el.address.textContent = data.DiaChiNhanHang || '—';
-
-        // Tổng tiền đơn hàng
-        if (el.orderTotal) {
-            el.orderTotal.textContent = formatMoney(data.TongTien);
-        }
-
-        // Phương thức và trạng thái thanh toán
-        const paymentParts = [];
-
-        if (data.PhuongThucThanhToan) {
-            paymentParts.push(data.PhuongThucThanhToan);
-        }
-
-        if (data.TrangThaiThanhToan) {
-            paymentParts.push(
-                getPaymentLabel(data.TrangThaiThanhToan)
-            );
-        }
-
-        if (el.payment) {
-            el.payment.textContent =
-                paymentParts.join(' · ') || '—';
-        }
-
-        // Lý do và mô tả yêu cầu
-        const descriptionParts = [];
-
-        if (data.LoaiYeuCauLabel) {
-            descriptionParts.push(`Loại yêu cầu: ${data.LoaiYeuCauLabel}`);
-        }
-
-        if (data.LyDo) {
-            descriptionParts.push(`Lý do: ${data.LyDo}`);
-        }
-
-        if (data.MoTa) {
-            descriptionParts.push(`Mô tả chi tiết: ${data.MoTa}`);
-        }
-
-        if (el.description) {
-            el.description.textContent =
-                descriptionParts.join('\n') || '—';
-        }
-
-        // Ảnh và video minh chứng
-        renderMedia(
-            data.AnhMinhChung,
-            data.VideoMinhChung
-        );
-
-        // Số tiền yêu cầu hoàn
-        el.amountSection.hidden = data.LoaiYeuCau !== 'TraHang';
-        if (el.amount) {
-            el.amount.textContent = formatMoney(data.SoTienHoan);
-        }
-
-        /* -------------------------------------
-           YÊU CẦU ĐANG CHỜ XỬ LÝ
-        ------------------------------------- */
-
         if (data.CanProcess) {
-            if (el.resultSection) {
-                el.resultSection.style.display = data.GhiChuXuLy ? '' : 'none';
-                if (data.GhiChuXuLy) renderResult(data);
-            }
-
-            if (el.actionSection) {
-                el.actionSection.style.display = '';
-            }
-
-            // Lấy URL từ data attribute của nút Xem
-            if (el.approveForm) {
-                el.approveForm.action =
-                    button.dataset.approveUrl || '';
-            }
-
-            if (el.rejectForm) {
-                el.rejectForm.action =
-                    button.dataset.rejectUrl || '';
-            }
-
-            if (el.rejectNote) {
-                el.rejectNote.value = '';
-                el.rejectNote.setCustomValidity('');
-            }
-
-        } else {
-            /* ---------------------------------
-               YÊU CẦU ĐÃ ĐƯỢC XỬ LÝ
-            --------------------------------- */
-
-            if (el.actionSection) {
-                el.actionSection.style.display = 'none';
-            }
-
-            if (el.resultSection) {
-                el.resultSection.style.display = '';
-            }
-
-            renderResult(data);
+            el.approveCode.textContent = el.code.textContent;
+            el.approveForm.action = button.dataset.approveUrl;
+            el.rejectForm.action = button.dataset.rejectUrl;
+            el.rejectNote.value = '';
+            el.rejectNote.setCustomValidity('');
         }
     }
 
@@ -532,7 +498,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             setLoading();
-            openModal();
+            openModal(button);
 
             try {
                 const response = await fetch(url, {

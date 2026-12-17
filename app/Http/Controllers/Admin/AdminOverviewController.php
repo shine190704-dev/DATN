@@ -8,6 +8,7 @@ use App\Models\NguoiDung;
 use App\Models\SanPham;
 use App\Models\YeuCauDoiTra;
 use App\Http\Controllers\Controller;
+use App\Services\NetSales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
@@ -105,8 +106,10 @@ class AdminOverviewController extends Controller
         };
 
         // Đơn hoàn thành và đã thanh toán
-        $completedOrders = function () use ($ordersInPeriod) {
+        $replacementReady = DonHang::supportsReplacement();
+        $completedOrders = function () use ($ordersInPeriod, $replacementReady) {
             return $ordersInPeriod()
+                ->when($replacementReady, fn ($query) => $query->where('LoaiDonHang', DonHang::TYPE_PURCHASE))
                 ->whereIn(
                     'TrangThai',
                     self::TRANG_THAI_HOAN_THANH
@@ -123,10 +126,14 @@ class AdminOverviewController extends Controller
         |--------------------------------------------------------------------------
         */
 
+        $refundsInPeriod = YeuCauDoiTra::query()->where('LoaiYeuCau', 'TraHang')
+            ->where('TrangThai', YeuCauDoiTra::STATUS_COMPLETED)
+            ->where('NgayHoanTat', '>=', $tuThoiDiem)->where('NgayHoanTat', '<', $denThoiDiemLoaiTru)
+            ->sum('SoTienHoan');
         $thongKe = [
-            // Tổng giá trị đơn hoàn thành, đã thanh toán
+            // Hoàn tiền được trừ ở kỳ xác nhận hoàn tiền thực tế.
             'doanhThu' => (int) $completedOrders()
-                ->sum('TongTien'),
+                ->sum('TongTien') - (int) $refundsInPeriod,
 
             // Đồng bộ với tab Tất cả của quản lý đơn hàng
             'tongDonHang' => $ordersInPeriod()->count(),
@@ -190,10 +197,10 @@ class AdminOverviewController extends Controller
                 'hetHang' => (int) $item->soLuong === 0,
             ]);
 
-        // Xếp hạng theo số đã bán lưu trên sản phẩm.
         $sanPhamDangBan = SanPham::query()
-            ->where('TrangThai', self::SAN_PHAM_DANG_BAN)
-            ->selectRaw('TenSanPham as ten, COALESCE(DaBan, 0) as daBan')
+            ->leftJoinSub(NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'sanpham.SanPhamID')
+            ->where('sanpham.TrangThai', self::SAN_PHAM_DANG_BAN)
+            ->selectRaw('TenSanPham as ten, COALESCE(ban.daBan, 0) as daBan')
             ->limit(5);
 
         $dinhDangXepHang = fn ($sanPham) => [
@@ -202,15 +209,15 @@ class AdminOverviewController extends Controller
         ];
 
         $sanPhamBanChay = (clone $sanPhamDangBan)
-            ->where('DaBan', '>', 0)
-            ->orderByDesc('DaBan')
-            ->orderBy('SanPhamID')
+            ->where('ban.daBan', '>', 0)
+            ->orderByDesc('daBan')
+            ->orderBy('sanpham.SanPhamID')
             ->get()
             ->map($dinhDangXepHang);
 
         $sanPhamBanCham = $sanPhamDangBan
             ->orderBy('daBan')
-            ->orderBy('SanPhamID')
+            ->orderBy('sanpham.SanPhamID')
             ->get()
             ->map($dinhDangXepHang);
 

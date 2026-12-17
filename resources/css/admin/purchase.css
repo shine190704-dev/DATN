@@ -414,6 +414,10 @@
     margin-bottom: 16px;
 }
 
+.purchase-receipt-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .purchase-form-grid label,
 .purchase-note {
     display: flex;
@@ -584,6 +588,83 @@
 .purchase-submit-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+.purchase-confirm-modal {
+    width: min(420px, calc(100% - 32px));
+    padding: 20px clamp(16px, 4vw, 24px) 24px;
+    border-radius: 12px;
+    background: #59A78E;
+    color: #FFFFFF;
+    font-family: 'Merriweather', Georgia, serif;
+    overflow: auto;
+}
+
+.purchase-confirm-modal::backdrop {
+    background: rgb(0 0 0 / 25%);
+}
+
+.purchase-confirm-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.purchase-confirm-header h2 {
+    margin: 0;
+    color: #FFDF59;
+    font-size: 16px;
+    text-transform: uppercase;
+}
+
+.purchase-confirm-dismiss {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.purchase-confirm-modal p {
+    margin: 12px 0 0;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.purchase-confirm-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.purchase-confirm-actions button {
+    flex: 0 1 96px;
+    min-width: 0;
+    min-height: 32px;
+    padding: 5px 10px;
+    border: 1px solid #FFD45A;
+}
+
+.purchase-confirm-actions .purchase-close-btn {
+    background: #FFD45A;
+}
+
+.purchase-confirm-actions .purchase-submit-btn {
+    background: transparent;
+}
+
+.purchase-confirm-actions .purchase-submit-btn:hover,
+.purchase-confirm-dismiss:hover {
+    background: rgb(255 255 255 / 12%);
 }
 
 .purchase-detail-info {

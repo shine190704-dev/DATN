@@ -12,6 +12,9 @@ class NhatKyHeThong extends LegacyModel
         'PhanHe',
         'HanhDong',
         'DoiTuong',
+        'DoiTuongID',
+        'DuLieuCu',
+        'DuLieuMoi',
         'MoTa',
         'NgayTao',
         'NguoiThaoTacID',
@@ -19,6 +22,9 @@ class NhatKyHeThong extends LegacyModel
 
     protected $casts = [
         'NgayTao' => 'datetime',
+        'DoiTuongID' => 'integer',
+        'DuLieuCu' => 'array',
+        'DuLieuMoi' => 'array',
     ];
 
     // Liên kết với người thực hiện thao tác

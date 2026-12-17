@@ -55,8 +55,7 @@
                 $giamGia = (float) ($order->SoTienGiam ?? 0);
                 $maVoucher = $order->MaVoucher ?? null;
 
-                // DonHang không có cột phí ship nên suy ra: Tổng = Tạm tính + Ship - Giảm
-                $phiVanChuyen = max(0, $order->TongTien - $subtotal + $giamGia);
+                $phiVanChuyen = $order->shippingFee((int) $subtotal);
             @endphp
 
             <div class="tracking-order-card">
@@ -140,6 +139,8 @@
                                 @if($order->ThoiHanThanhToan)
                                     <p><span>Hạn thanh toán:</span> <strong>{{ \App\Models\DonHang::formatPaymentDeadline($order->ThoiHanThanhToan) }}</strong></p>
                                 @endif
+                            @elseif($order->isExchange())
+                                <p><span>Thanh toán:</span> <strong>Đơn đổi hàng, không phát sinh thanh toán</strong></p>
                             @else
                                 <p><span>Thanh toán:</span> <strong>{{ strtoupper($order->PhuongThucThanhToan) }}</strong></p>
                             @endif

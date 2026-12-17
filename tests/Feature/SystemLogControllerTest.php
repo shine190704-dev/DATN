@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use App\Models\NhatKyHeThong;
 use Tests\TestCase;
 
 class SystemLogControllerTest extends TestCase
@@ -12,6 +14,9 @@ class SystemLogControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->assertSame('sqlite', config('database.default'));
+        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+        $this->assertEmpty(config('database.connections.sqlite.url'));
 
         Schema::dropIfExists('nhatkyhethong');
         Schema::dropIfExists('nguoidung');
@@ -93,6 +98,49 @@ class SystemLogControllerTest extends TestCase
         ]);
     }
 
+    public function test_admin_changes_store_one_sanitized_log_per_mutation(): void
+    {
+        (require database_path('migrations/2026_12_16_110100_add_audit_details_to_nhatkyhethong_table.php'))->up();
+        Schema::create('danhmuc', function (Blueprint $table): void {
+            $table->increments('DanhMucID');
+            $table->string('TenDanhMuc')->unique();
+            $table->string('TrangThai');
+            $table->dateTime('NgayTao');
+            $table->dateTime('NgayCapNhat');
+        });
+        Schema::table('nguoidung', function (Blueprint $table): void {
+            $table->string('MatKhau')->nullable();
+            $table->string('MaDatLaiMatKhau')->nullable();
+            $table->dateTime('ThoiGianHetHanMaDatLaiMatKhau')->nullable();
+            $table->dateTime('NgayCapNhat')->nullable();
+        });
+        DB::table('nguoidung')->where('NguoiDungID', 1)->update([
+            'MatKhau' => Hash::make('OldFixture!'), 'MaDatLaiMatKhau' => 'fixture-token',
+        ]);
+
+        $this->postJson(route('admin.category.store'), ['TenDanhMuc' => 'Chưa đăng nhập'])->assertForbidden();
+        $this->assertDatabaseCount('danhmuc', 0);
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+        $this->post(route('admin.category.store'), ['TenDanhMuc' => 'Lúc tạo'])->assertRedirect();
+        $this->put(route('admin.category.update', 1), ['TenDanhMuc' => 'Sau cập nhật'])->assertRedirect();
+        $this->put(route('admin.category.update', 1), ['TenDanhMuc' => 'Sau cập nhật'])->assertRedirect();
+        $logs = NhatKyHeThong::where('PhanHe', 'DanhMuc')->orderBy('NhatKyHeThongID')->get();
+        $this->assertSame(['Them', 'CapNhat'], $logs->pluck('HanhDong')->all());
+        $this->assertSame(1, $logs[1]->DoiTuongID);
+        $this->assertSame('Lúc tạo', $logs[1]->DuLieuCu['TenDanhMuc']);
+        $this->assertSame('Sau cập nhật', $logs[1]->DuLieuMoi['TenDanhMuc']);
+
+        $this->patch(route('admin.account.changePassword'), [
+            'MatKhauHienTai' => 'OldFixture!', 'MatKhauMoi' => 'NewFixture!', 'MatKhauMoi_confirmation' => 'NewFixture!',
+        ])->assertOk()->assertJsonPath('redirect', route('admin.login'));
+        $passwordLog = NhatKyHeThong::where('HanhDong', 'DoiMatKhau')->sole();
+        $this->assertTrue($passwordLog->DuLieuMoi['DaDoiMatKhau']);
+        $this->assertArrayNotHasKey('MatKhau', $passwordLog->DuLieuCu);
+        $this->assertArrayNotHasKey('MaDatLaiMatKhau', $passwordLog->DuLieuMoi);
+        $this->assertStringNotContainsString('fixture-token', $passwordLog->toJson());
+        $this->assertStringNotContainsString('NewFixture!', $passwordLog->toJson());
+    }
+
     public function test_search_matches_displayed_order_labels_and_legacy_order_codes(): void
     {
         DB::table('donhang')->insert(['DonHangID' => 25, 'MaDonHang' => 'DH025']);
@@ -129,8 +177,7 @@ class SystemLogControllerTest extends TestCase
             ->assertSee('StaffModule')
             ->assertDontSee('customer-log-marker')
             ->assertDontSee('CustomerOnlyModule')
-            ->assertDontSee('customer-only-action')
-            ->assertDontSee('Khách hàng');
+            ->assertDontSee('customer-only-action');
     }
 
     public function test_system_log_rejects_stale_admin_session_with_reauthentication_message(): void

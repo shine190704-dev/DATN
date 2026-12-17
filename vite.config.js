@@ -12,10 +12,16 @@ export default defineConfig({
 
                 // CSS khách hàng
                 'resources/css/user/home.css',
+                'resources/css/user/auth.css',
                 'resources/css/user/profile.css',
                 'resources/css/user/address.css',
+                'resources/css/user/cart.css',
                 'resources/css/user/my-promotions.css',
                 'resources/css/user/product-detail.css',
+                'resources/css/user/order-tracking.css',
+                'resources/css/user/orders.css',
+                'resources/css/user/refund.css',
+                'resources/css/user/reviews.css',
 
                 // CSS quản trị
                 'resources/css/admin/auth.css',
@@ -36,6 +42,11 @@ export default defineConfig({
                 
                 'resources/js/app.js',
                 'resources/js/auth.js',
+                'resources/js/reviews.js',
+                'resources/js/checkout.js',
+                'resources/js/address.js',
+                'resources/js/password.js',
+                'resources/js/refund.js',
 
                 // JavaScript quản trị
                 'resources/js/admin/category.js',

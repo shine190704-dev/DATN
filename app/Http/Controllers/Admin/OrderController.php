@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\DonHang;
 use App\Models\ChiTietDonHang;
 use App\Models\NguoiDung;
+use App\Models\YeuCauDoiTra;
 use App\Services\OrderStatusService;
+use App\Services\ReturnWorkflow;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -148,14 +151,14 @@ class OrderController extends Controller
         $this->authorizeOrderManager();
 
         $paymentMethod = $request->query('payment_method', '');
-        $paymentMethod = in_array($paymentMethod, ['cod', 'online'], true) ? $paymentMethod : '';
+        $paymentMethod = in_array($paymentMethod, ['cod', 'online', 'doihang'], true) ? $paymentMethod : '';
 
         $query = DonHang::query()->from('donhang as dh');
         $methodColumn = "LOWER(TRIM(COALESCE(dh.PhuongThucThanhToan, '')))";
-        if ($paymentMethod === 'cod') {
-            $query->whereRaw("$methodColumn = ?", ['cod']);
+        if (in_array($paymentMethod, ['cod', 'doihang'], true)) {
+            $query->whereRaw("$methodColumn = ?", [$paymentMethod]);
         } elseif ($paymentMethod === 'online') {
-            $query->whereRaw("$methodColumn NOT IN (?, ?)", ['', 'cod']);
+            $query->whereRaw("$methodColumn NOT IN (?, ?, ?)", ['', 'cod', 'doihang']);
         }
 
         $countQuery = clone $query;
@@ -327,9 +330,7 @@ class OrderController extends Controller
             : null;
 
         // Phí vận chuyển
-        $shippingFee = $discount !== null
-            ? (float) $order->TongTien - $subtotal + $discount
-            : null;
+        $shippingFee = $order->shippingFee((int) $subtotal);
 
         // Kiểm tra phương thức thanh toán
         $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
@@ -352,7 +353,7 @@ class OrderController extends Controller
         )) {
 
             // COD hoặc Online đã thanh toán
-            if ($isCOD || $isPaid) {
+            if ($order->isExchange() || $isCOD || $isPaid) {
                 $actions[] = self::STATUS_CONFIRMED;
             }
 
@@ -360,7 +361,7 @@ class OrderController extends Controller
             $canCancel = $isPayOS
                 ? in_array($order->TrangThaiThanhToan, DonHang::UNPAID_STATUSES, true)
                 : !$isPaid;
-            if ($isCOD || $canCancel) {
+            if ($order->isExchange() || $isCOD || $canCancel) {
                 $actions[] = self::STATUS_CANCELLED;
             }
 
@@ -371,7 +372,7 @@ class OrderController extends Controller
         )) {
 
             $actions[] = self::STATUS_SHIPPING;
-            if ($isCOD && !$isPaid) {
+            if ($order->isExchange() || ($isCOD && !$isPaid)) {
                 $actions[] = self::STATUS_CANCELLED;
             }
 
@@ -389,12 +390,12 @@ class OrderController extends Controller
             'data' => [
                 'order' => $order,
                 'items' => $items,
-                'subtotal' => $subtotal,
+                'subtotal' => $order->isExchange() ? 0 : $subtotal,
                 'discount' => $discount,
                 'shippingFee' => $shippingFee,
                 'total' => $order->TongTien,
-                'paymentMethodLabel' => $isPayOS ? 'Online' : null,
-                'paymentStatusLabel' => $isPayOS ? DonHang::payOSPaymentLabel($order->TrangThaiThanhToan) : null,
+                'paymentMethodLabel' => $order->isExchange() ? 'Đơn đổi hàng' : ($isPayOS ? 'Online' : null),
+                'paymentStatusLabel' => $order->isExchange() ? 'Không phát sinh' : ($isPayOS ? DonHang::payOSPaymentLabel($order->TrangThaiThanhToan) : null),
                 'paymentDeadline' => $isPayOS ? DonHang::formatPaymentDeadline($order->ThoiHanThanhToan ?? null) : null,
                 'actions' => $actions,
             ],
@@ -493,6 +494,8 @@ class OrderController extends Controller
                 'TrangThai' => $validated['TrangThai'],
             ]);
 
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
 
             report($e);
@@ -669,10 +672,71 @@ class OrderController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function store(Request $request)
+    public function csrfToken(Request $request)
+    {
+        if (!$request->session()->has('AdminNguoiDungID')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.',
+            ], 401)->header('Cache-Control', 'no-store, private');
+        }
+
+        $this->authorizeOrderManager();
+
+        return response()->json([
+            'success' => true,
+            'csrfToken' => $request->session()->token(),
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function replacementOptions(ReturnWorkflow $workflow)
+    {
+        $this->authorizeOrderManager();
+        abort_unless(session('AdminVaiTro') === 'Admin', 403);
+        abort_unless(DonHang::supportsReplacement(), 503, 'Cần áp dụng cấu trúc đơn thay thế trước khi xử lý tiếp.');
+
+        $options = YeuCauDoiTra::query()->where('LoaiYeuCau', 'DoiHang')
+            ->whereIn('TrangThai', YeuCauDoiTra::STATUS_VALUES[YeuCauDoiTra::STATUS_RECEIVED])
+            ->whereDoesntHave('donThayTheHieuLuc')->with('chiTiets.chiTietDonHang')->orderByDesc('YeuCauDoiTraID')->get();
+        $originals = DonHang::query()->whereKey($options->pluck('DonHangID')->unique()->all())->get()->keyBy('DonHangID');
+
+        return response()->json(['success' => true, 'data' => $options->map(function ($refund) use ($workflow, $originals) {
+            $original = $originals->get($refund->DonHangID);
+            if (!$original || !$original->NguoiDungID || (int) $original->NguoiDungID !== (int) $refund->NguoiDungID || $original->isExchange()) {
+                return null;
+            }
+            $lines = $refund->chiTiets->filter(fn ($line) => $line->SoLuongDaNhan > 0);
+            try {
+                $workflow->verifyReceived($original, $refund, $lines);
+            } catch (ValidationException) {
+                return null;
+            }
+            if (!$workflow->hasEnoughStock($workflow->stockForExchange($refund, $lines, 'SoLuongDaNhan'))) {
+                return null;
+            }
+
+            return [
+                'id' => $refund->getKey(), 'code' => $workflow->code($refund), 'orderCode' => $original->MaDonHang,
+                'name' => $original->TenNguoiNhan, 'phone' => $original->SoDienThoaiNguoiNhan,
+                'address' => $original->DiaChiNhanHang,
+                'items' => $lines->map(fn ($line) => [
+                    'id' => (int) $line->chiTietDonHang->BienTheID,
+                    'name' => $line->chiTietDonHang->TenSanPham,
+                    'variant' => trim($line->chiTietDonHang->MauSac . ' / ' . $line->chiTietDonHang->KichThuoc, ' /'),
+                    'quantity' => (int) $line->SoLuongDaNhan,
+                    'price' => (int) $line->chiTietDonHang->GiaTaiThoiDiemMua,
+                ])->values(),
+            ];
+        })->filter()->values()]);
+    }
+
+    public function store(Request $request, ReturnWorkflow $workflow)
     {
         // Lấy ID Admin hoặc nhân viên đang đăng nhập
         $adminId = $this->authorizeOrderManager();
+        $exchange = $request->input('LoaiDonHang') === DonHang::TYPE_EXCHANGE;
+        abort_if($exchange && session('AdminVaiTro') !== 'Admin', 403);
+        abort_if($exchange && !DonHang::supportsReplacement(), 503, 'Cần áp dụng cấu trúc đơn thay thế trước khi xử lý tiếp.');
 
         /*
         |--------------------------------------------------------------------------
@@ -681,6 +745,8 @@ class OrderController extends Controller
         */
 
         $data = $request->validate([
+            'LoaiDonHang' => ['sometimes', Rule::in([DonHang::TYPE_PURCHASE, DonHang::TYPE_EXCHANGE])],
+            'YeuCauDoiTraID' => [Rule::requiredIf($exchange), Rule::prohibitedIf(!$exchange), 'integer', 'min:1'],
 
             'NguoiDungID' => [
                 'nullable',
@@ -689,24 +755,24 @@ class OrderController extends Controller
             ],
 
             'TenNguoiNhan' => [
-                'required',
+                Rule::excludeIf($exchange), 'required',
                 'string',
                 'max:150',
             ],
 
             'SoDienThoaiNguoiNhan' => [
-                'required',
+                Rule::excludeIf($exchange), 'required',
                 'regex:/^0[0-9]{9}$/',
             ],
 
             'DiaChi' => [
-                'required',
+                Rule::excludeIf($exchange), 'required',
                 'string',
                 'max:225',
             ],
 
             'ThanhPho' => [
-                'required',
+                Rule::excludeIf($exchange), 'required',
                 Rule::in(self::PROVINCES),
             ],
 
@@ -774,10 +840,7 @@ class OrderController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $address =
-            trim($data['DiaChi']) .
-            ', ' .
-            $data['ThanhPho'];
+        $address = $exchange ? '' : trim($data['DiaChi']) . ', ' . $data['ThanhPho'];
 
         if (Str::length($address) > 225) {
 
@@ -799,14 +862,15 @@ class OrderController extends Controller
 
         $normalizedCity = Str::lower(
             Str::ascii(
-                trim($data['ThanhPho'])
+                trim($data['ThanhPho'] ?? '')
             )
         );
 
         $shippingFee =
-            $normalizedCity === 'thanh pho ho chi minh'
+            $exchange || $normalizedCity === 'thanh pho ho chi minh'
                 ? 0
                 : 35000;
+        $originalId = $exchange ? $workflow->originalId((int) $data['YeuCauDoiTraID']) : null;
 
         /*
         |--------------------------------------------------------------------------
@@ -820,7 +884,10 @@ class OrderController extends Controller
                 $data,
                 $adminId,
                 $address,
-                $shippingFee
+                $shippingFee,
+                $exchange,
+                $workflow,
+                $originalId
             ) {
 
                 /*
@@ -831,6 +898,27 @@ class OrderController extends Controller
 
                 // Khách chưa có tài khoản: NULL
                 // Khách đã có tài khoản: NguoiDungID
+                $refund = null;
+                $returned = collect();
+                if ($exchange) {
+                    [$original, $refund] = $workflow->lockContext((int) $data['YeuCauDoiTraID'], $originalId);
+                    if ($original->isExchange() || !$original->NguoiDungID || (int) $original->NguoiDungID !== (int) $refund->NguoiDungID
+                        || $refund->LoaiYeuCau !== 'DoiHang' || YeuCauDoiTra::canonicalStatus($refund->TrangThai) !== YeuCauDoiTra::STATUS_RECEIVED
+                        || $refund->donThayTheHieuLuc()->lockForUpdate()->first()) {
+                        $workflow->invalid('Yêu cầu chưa đủ điều kiện hoặc đã có đơn thay thế.');
+                    }
+                    $returned = $workflow->receivedLines($refund, true);
+                    $workflow->verifyReceived($original, $refund, $returned, true);
+                    $selected = collect($data['items'])->mapWithKeys(fn ($item) => [(int) $item['BienTheID'] => (int) $item['SoLuong']])
+                        ->sortKeys()->all();
+                    if ($selected !== $workflow->exchangeQuantities($returned)) {
+                        $workflow->invalid('Đơn thay thế phải đúng từng biến thể và số lượng hàng thực nhận.');
+                    }
+                    $data['NguoiDungID'] = $original->NguoiDungID;
+                    $data['TenNguoiNhan'] = $original->TenNguoiNhan;
+                    $data['SoDienThoaiNguoiNhan'] = $original->SoDienThoaiNguoiNhan;
+                    $address = $original->DiaChiNhanHang;
+                }
                 $customerId = $data['NguoiDungID'] ?? null;
 
                 if ($customerId !== null) {
@@ -861,6 +949,16 @@ class OrderController extends Controller
 
                 $items = collect($data['items'])
                     ->sortBy('BienTheID');
+                $variants = DB::table('bienthe')->whereIn('BienTheID', $items->pluck('BienTheID'))
+                    ->orderBy('BienTheID')->lockForUpdate()->get()->keyBy('BienTheID');
+                if ($exchange && $returned->contains(function ($line) use ($variants) {
+                    $item = $line->chiTietDonHang;
+                    return (int) $variants->get($item->BienTheID)?->SanPhamID !== (int) $item->SanPhamID;
+                })) {
+                    $workflow->invalid('Biến thể thay thế phải thuộc đúng sản phẩm trong đơn gốc.');
+                }
+                $products = DB::table('sanpham')->whereIn('SanPhamID', $variants->pluck('SanPhamID')->unique())
+                    ->orderBy('SanPhamID')->lockForUpdate()->get()->keyBy('SanPhamID');
 
                 $details = [];
 
@@ -875,13 +973,7 @@ class OrderController extends Controller
                 foreach ($items as $item) {
 
                     // Khóa biến thể để tránh bán vượt tồn kho
-                    $variant = DB::table('bienthe')
-                        ->where(
-                            'BienTheID',
-                            $item['BienTheID']
-                        )
-                        ->lockForUpdate()
-                        ->first();
+                    $variant = $variants->get((int) $item['BienTheID']);
 
                     if (!$variant) {
 
@@ -892,13 +984,7 @@ class OrderController extends Controller
                     }
 
                     // Kiểm tra sản phẩm
-                    $product = DB::table('sanpham')
-                        ->where(
-                            'SanPhamID',
-                            $variant->SanPhamID
-                        )
-                        ->lockForUpdate()
-                        ->first();
+                    $product = $products->get($variant->SanPhamID);
 
                     if (
                         !$product ||
@@ -1025,7 +1111,13 @@ class OrderController extends Controller
                 |--------------------------------------------------------------------------
                 */
 
-                $total = $subtotal + $shippingFee;
+                if ($exchange) {
+                    foreach ($details as &$detail) {
+                        $detail['GiaTaiThoiDiemMua'] = 0;
+                    }
+                    unset($detail);
+                }
+                $total = $exchange ? 0 : $subtotal + $shippingFee;
 
                 if ($total > 999999999999) {
 
@@ -1071,10 +1163,10 @@ class OrderController extends Controller
 
                     // Đơn đặt hộ sử dụng COD
                     'PhuongThucThanhToan' =>
-                        'cod',
+                        $exchange ? DonHang::TYPE_EXCHANGE : 'cod',
 
                     'TrangThaiThanhToan' =>
-                        'Chưa thanh toán',
+                        $exchange ? DonHang::NO_PAYMENT_REQUIRED : 'Chưa thanh toán',
 
                     // Chưa áp dụng mã giảm giá
                     'MaGiamGiaID' =>
@@ -1088,7 +1180,8 @@ class OrderController extends Controller
 
                     'NgayCapNhat' =>
                         now(),
-                ]);
+                ] + DonHang::shippingAttributes($shippingFee)
+                    + ($exchange ? ['LoaiDonHang' => DonHang::TYPE_EXCHANGE, 'YeuCauDoiTraID' => $refund->getKey()] : []));
 
                 /*
                 |--------------------------------------------------------------------------
@@ -1124,6 +1217,19 @@ class OrderController extends Controller
                 DB::table('chitietdonhang')
                     ->insert($details);
 
+                if ($exchange || SystemLogService::supportsDetails()) {
+                    $savedOrder = DonHang::query()->findOrFail($id);
+                    if (!SystemLogService::ghiNhatKy(
+                        $exchange ? 'DoiTra' : 'DonHang',
+                        $exchange ? 'TaoDonThayThe' : 'TaoDonHang',
+                        $exchange ? $workflow->code($refund) : $code,
+                        $exchange ? "Tạo đơn thay thế $code không phát sinh thanh toán." : "Tạo đơn hàng $code.",
+                        $adminId, $id, 'donhang', null, $savedOrder->getAttributes()
+                    )) {
+                        throw new \RuntimeException('Không thể ghi nhật ký tạo đơn hàng.');
+                    }
+                }
+
                 /*
                 |--------------------------------------------------------------------------
                 | Trả về thông tin đơn hàng vừa tạo
@@ -1133,7 +1239,7 @@ class OrderController extends Controller
                 return [
                     'DonHangID' => $id,
                     'MaDonHang' => $code,
-                    'subtotal' => $subtotal,
+                    'subtotal' => $exchange ? 0 : $subtotal,
                     'shippingFee' => $shippingFee,
                     'total' => $total,
                 ];

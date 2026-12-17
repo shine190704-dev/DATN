@@ -286,13 +286,12 @@ class OrderController extends Controller
         // DaGiao -> HoanThanh
         // =====================================================
 
-        $ok = $service->change(
-            (int) $id,
-            'HoanThanh',
-            'khach_hang',
-            'Khách xác nhận đã nhận hàng',
-            $nguoiDungID
-        );
+        try {
+            $ok = $service->change((int) $id, 'HoanThanh', 'khach_hang', 'Khách xác nhận đã nhận hàng', $nguoiDungID);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            report($e);
+            return redirect()->route('order.index')->with('error', 'Đơn đổi hàng cần được cửa hàng đối soát trước khi hoàn thành.');
+        }
 
         $alreadyReceived = !$ok && DonHang::query()
             ->where('DonHangID', (int) $id)

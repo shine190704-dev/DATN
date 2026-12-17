@@ -10,6 +10,7 @@ use App\Models\NhaCungCap;
 use App\Models\SanPham;
 use App\Models\DanhMuc;
 use App\Models\ThuongHieu;
+use App\Services\PurchaseService;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 
@@ -39,7 +40,8 @@ class PurchaseController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $this->authorizePurchaseManager();
+        $manager = $this->authorizePurchaseManager();
+        $managerName = trim($manager->Ho . ' ' . $manager->Ten);
 
         $request->validate([
             'month' => 'nullable|integer|min:1|max:12',
@@ -141,6 +143,7 @@ class PurchaseController extends Controller
             ->get();
 
         return view('admin.purchase', compact(
+            'managerName',
             'phieuNhaps',
             'tongPhieuNhap',
             'tongSoLuong',
@@ -198,14 +201,43 @@ class PurchaseController extends Controller
         ]);
     }
 
-    // Nhập hàng - sẽ kết nối PurchaseService
-    public function store(Request $request)
+    // Lập phiếu nhập và cập nhật kho
+    public function store(Request $request, PurchaseService $purchases)
     {
-        $this->authorizePurchaseManager();
+        $manager = $this->authorizePurchaseManager();
+
+        $data = $request->validate([
+            'requestId' => 'required|uuid:4',
+            'NhaCungCapID' => 'required|integer|min:1',
+            'GhiChu' => 'nullable|string|max:1000',
+            'items' => 'required|array|list|min:1',
+            'items.*' => 'required|array',
+            'items.*.type' => 'required|in:existing,new',
+            'items.*.SoLuongNhap' => 'required|integer|min:1|max:1000000',
+            'items.*.GiaNhap' => 'required|integer|min:1|max:999999999999',
+            'items.*.BienTheID' => 'exclude_unless:items.*.type,existing|required|integer|min:1|distinct',
+            'items.*.TenSanPham' => 'exclude_unless:items.*.type,new|required|string|max:200',
+            'items.*.DanhMucID' => 'exclude_unless:items.*.type,new|required|integer|min:1',
+            'items.*.ThuongHieuID' => 'exclude_unless:items.*.type,new|required|integer|min:1',
+            'items.*.MauSac' => 'exclude_unless:items.*.type,new|required|string|max:50',
+            'items.*.KichThuoc' => 'exclude_unless:items.*.type,new|required|string|max:50',
+        ], [
+            'requestId.required' => 'Vui lòng tải lại trang trước khi nhập hàng.',
+            'items.required' => 'Vui lòng thêm hàng nhập.',
+            'items.*.BienTheID.distinct' => 'Biến thể đã có trong danh sách nhập hàng.',
+            'items.*.SoLuongNhap.*' => 'Số lượng nhập không hợp lệ.',
+            'items.*.GiaNhap.*' => 'Giá nhập không hợp lệ.',
+        ]);
+
+        $receipt = $purchases->receive($data, (int) $manager->getKey());
 
         return response()->json([
-            'success' => false,
-            'message' => 'Chức năng nhập hàng đang được hoàn thiện.'
-        ], 501);
+            'success' => true,
+            'message' => $receipt->wasRecentlyCreated
+                ? 'Nhập hàng thành công!'
+                : 'Phiếu nhập ' . $receipt->MaPhieuNhapHang . ' đã được lưu trước đó.',
+            'PhieuNhapHangID' => $receipt->getKey(),
+            'MaPhieuNhapHang' => $receipt->MaPhieuNhapHang,
+        ], $receipt->wasRecentlyCreated ? 201 : 200);
     }
 }

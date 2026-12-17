@@ -12,6 +12,9 @@ class InventoryControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->assertSame('sqlite', config('database.default'));
+        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+        $this->assertEmpty(config('database.connections.sqlite.url'));
 
         foreach ([
             'chitietdonhang',
@@ -64,6 +67,17 @@ class InventoryControllerTest extends TestCase
             $table->unsignedInteger('DonHangID');
             $table->unsignedInteger('BienTheID')->nullable();
             $table->integer('SoLuong');
+        });
+        Schema::create('yeucaudoitra', function (Blueprint $table): void {
+            $table->increments('YeuCauDoiTraID');
+            $table->unsignedInteger('DonHangID');
+            $table->string('TrangThai');
+            $table->dateTime('NgayHoanTat')->nullable();
+        });
+        Schema::create('chitietyeucaudoitra', function (Blueprint $table): void {
+            $table->unsignedInteger('YeuCauDoiTraID');
+            $table->unsignedInteger('ChiTietDonHangID');
+            $table->integer('SoLuongDaNhan');
         });
 
         DB::table('nguoidung')->insert([
@@ -135,13 +149,15 @@ class InventoryControllerTest extends TestCase
 
     public function test_inventory_sums_only_sold_quantities_for_eligible_orders_by_variant(): void
     {
+        DB::table('yeucaudoitra')->insert(['YeuCauDoiTraID' => 1, 'DonHangID' => 4, 'TrangThai' => 'HoanThanh', 'NgayHoanTat' => now()]);
+        DB::table('chitietyeucaudoitra')->insert(['YeuCauDoiTraID' => 1, 'ChiTietDonHangID' => 4, 'SoLuongDaNhan' => 2]);
         $this->withSession(['AdminNguoiDungID' => 99])
             ->get(route('admin.inventory.index'))
             ->assertOk()
             ->assertViewHas('khoHang', function ($khoHang): bool {
                 $variants = $khoHang->getCollection()->keyBy('BienTheID');
 
-                return (int) $variants->get(1)->SoLuongDaBan === 14
+                return (int) $variants->get(1)->SoLuongDaBan === 3
                     && (int) $variants->get(2)->SoLuongDaBan === 0;
             });
     }

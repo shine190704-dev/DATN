@@ -7,6 +7,7 @@ use App\Models\DanhMuc;
 use App\Models\DanhSachYeuThich;
 use App\Models\SanPham;
 use App\Http\Controllers\Controller;
+use App\Services\NetSales;
 use Illuminate\Support\Facades\DB;
 
 class HomeController extends Controller
@@ -26,12 +27,13 @@ class HomeController extends Controller
         // 8 sản phẩm bán nhiều nhất
         // =========================================
         $sanPhamNoiBat = SanPham::query()->from('SanPham')
+            ->leftJoinSub(NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'SanPham.SanPhamID')
             ->where('SanPham.TrangThai', 'HoatDong')
 
             
 
             // Ưu tiên sản phẩm bán nhiều nhất
-            ->orderByDesc('SanPham.DaBan')
+            ->orderByRaw('COALESCE(ban.daBan, 0) DESC')
 
             // Nếu cùng số lượng đã bán → ưu tiên điểm đánh giá cao hơn
             ->orderByDesc('DiemTrungBinh')
@@ -88,6 +90,7 @@ class HomeController extends Controller
         // Không trùng với SẢN PHẨM NỔI BẬT
         // =========================================
         $sanPhamDanhChoBan = SanPham::query()->from('SanPham')
+            ->leftJoinSub(NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'SanPham.SanPhamID')
             ->where('SanPham.TrangThai', 'HoatDong')
             ->where(
                 'SanPham.NgayMoBan',
@@ -102,7 +105,7 @@ class HomeController extends Controller
             )
 
             // DaBan thấp nhất → bán ít nhất
-            ->orderByRaw('COALESCE(SanPham.DaBan, 0) ASC')
+            ->orderByRaw('COALESCE(ban.daBan, 0) ASC')
 
             // Nếu cùng DaBan → ưu tiên sản phẩm mở bán sớm hơn
             ->orderBy('SanPham.NgayMoBan', 'asc')

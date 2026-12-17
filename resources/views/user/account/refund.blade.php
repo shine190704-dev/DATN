@@ -5,28 +5,7 @@
 @section('content')
 
 @php
-    // ========================================
-    // TRẠNG THÁI YÊU CẦU ĐỔI TRẢ
-    // ========================================
-
-    $statusLabels = [
-        'ChoXuLy'    => 'Chờ xử lý',
-        'DaDuyet'    => 'Đã duyệt',
-        'TuChoi'     => 'Đã từ chối',
-        'DaHuy'      => 'Đã hủy',
-    ];
-
-
-    // ========================================
-    // CHUYỂN TRẠNG THÁI VỀ MÃ CHUẨN
-    // ========================================
-
-    $codeMap = [
-        ...array_fill_keys(\App\Models\YeuCauDoiTra::PENDING_STATUSES, \App\Models\YeuCauDoiTra::STATUS_PENDING),
-        'Đã duyệt'   => 'DaDuyet',
-        'Đã từ chối' => 'TuChoi',
-        'Đã hủy'     => 'DaHuy',
-    ];
+    $statusLabels = \App\Models\YeuCauDoiTra::STATUS_LABELS;
 
 
     // ========================================
@@ -35,7 +14,9 @@
 
     $defaultNotes = [
         'ChoXuLy' => 'Yêu cầu của bạn đang chờ shop xử lý.',
-        'DaDuyet' => 'Yêu cầu đã được duyệt. Cửa hàng sẽ liên hệ với bạn để thực hiện đổi trả.',
+        'DaDuyet' => 'Vui lòng liên hệ cửa hàng để được hướng dẫn gửi sản phẩm đổi trả về cửa hàng.',
+        'DaNhanHang' => 'Cửa hàng đã nhận hàng trả về và đang xử lý yêu cầu của bạn.',
+        'HoanThanh' => 'Cửa hàng đã hoàn thành yêu cầu đổi trả của bạn.',
         'TuChoi'  => 'Yêu cầu chưa được chấp nhận, vui lòng liên hệ CSKH để được hỗ trợ thêm.',
         'DaHuy'   => 'Bạn đã hủy yêu cầu đổi trả này.',
     ];
@@ -55,7 +36,11 @@
             })
             ->first();
 
+    $productError = $errors->first('ChiTiets') ?: $errors->first('ChiTiets.*');
     $selectedOrder = old('DonHangID', $preselect);
+    $selectedItems = collect((array) old('ChiTiets', []))
+        ->filter(fn ($item) => is_array($item) && is_scalar($item['ChiTietDonHangID'] ?? null))
+        ->keyBy('ChiTietDonHangID');
     $description = old('MoTa');
 @endphp
 
@@ -139,12 +124,8 @@
             @php
 
                 // Mã trạng thái
-                $code = $codeMap[$r->TrangThai]
-                    ?? $r->TrangThai;
+                $code = \App\Models\YeuCauDoiTra::canonicalStatus($r->TrangThai);
                 $note = $defaultNotes[$code] ?? '';
-                if (!in_array($code, ['DaDuyet', 'DaHuy'], true)) {
-                    $note = $r->GhiChuXuLy ?: $note;
-                }
 
 
                 // ========================================
@@ -194,7 +175,7 @@
                         </p>
 
 
-                        <span class="refund-status">
+                        <span class="refund-status" data-status="{{ $code }}">
 
                             {{ $statusLabels[$code] ?? $r->TrangThai }}
 
@@ -215,10 +196,30 @@
                         <p class="refund-card-desc">Lý do: {{ $r->LyDo }}</p>
                     @endif
 
-                    <p class="refund-card-desc">
-                        {{ $r->MoTa }}
+                    @if(filled($r->MoTa))
+                        <p class="refund-card-desc">Mô tả: {{ $r->MoTa }}</p>
+                    @endif
 
-                    </p>
+                    @if($r->chiTiets->isNotEmpty())
+                        <h2 class="refund-card-section-title">Sản phẩm yêu cầu đổi trả</h2>
+                        <ul class="refund-request-items" aria-label="Sản phẩm yêu cầu đổi trả">
+                            @foreach($r->chiTiets as $detail)
+                                @php
+                                    $item = $detail->chiTietDonHang;
+                                @endphp
+                                <li>
+                                    <div class="refund-request-product">
+                                        <strong>{{ $item?->TenSanPham ?? 'Sản phẩm #' . $detail->ChiTietDonHangID }}</strong>
+                                        <span>Phân loại: {{ $item?->MauSac ?: '—' }} / {{ $item?->KichThuoc ?: '—' }}</span>
+                                    </div>
+                                    <div class="refund-request-quantity">
+                                        <span>Số lượng đổi trả</span>
+                                        <strong>×{{ $detail->SoLuongDoiTra }}</strong>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
 
 
                     {{-- ========================================
@@ -226,7 +227,7 @@
                     ========================================= --}}
 
                     @if($refundImages->isNotEmpty())
-
+                        <h2 class="refund-card-section-title">Hình ảnh minh chứng</h2>
                         <div class="refund-card-images">
 
                             @foreach($refundImages as $path)
@@ -267,7 +268,12 @@
                 <div class="refund-card-note">
 
                     <div class="refund-card-note-text">
-                        <p>{{ $note }}</p>
+                        @if($note)
+                            <p>{{ $note }}</p>
+                        @endif
+                        @if(filled($r->GhiChuXuLy))
+                            <p>Ghi chú xử lý: {{ $r->GhiChuXuLy }}</p>
+                        @endif
 
                         <small>
                             Gửi ngày
@@ -323,6 +329,7 @@
 <dialog
     class="refund-dialog"
     id="refundDialog"
+    aria-labelledby="refundDialogTitle"
     data-auto-open="{{ ($errors->any() || filled($preselect)) ? '1' : '0' }}"
 >
 
@@ -341,7 +348,7 @@
              TIÊU ĐỀ POPUP
         ========================================= --}}
 
-        <h2>
+        <h2 id="refundDialogTitle">
             Tạo yêu cầu đổi trả
         </h2>
 
@@ -432,6 +439,51 @@
 
 
 
+            <fieldset class="refund-field refund-products" id="refundProducts" hidden>
+                <legend>Sản phẩm đổi trả</legend>
+                <div class="refund-products-list" id="refundProductsList"></div>
+                <p class="refund-error" id="refundProductsError" role="alert" hidden>
+                    Vui lòng chọn ít nhất một sản phẩm đổi trả.
+                </p>
+            </fieldset>
+
+            @if($productError)
+                <p class="refund-error">{{ $productError }}</p>
+            @endif
+
+            @foreach($eligibleOrders as $o)
+                @php
+                    $restoreItems = is_scalar($selectedOrder) && (string) $selectedOrder === (string) $o->DonHangID;
+                @endphp
+                <template id="refund-products-{{ $o->DonHangID }}">
+                    @foreach($o->refundItems as $index => $item)
+                        @php
+                            $itemId = $item->ChiTietDonHangID;
+                            $quantityLimit = $item->SoLuongConDoiTra;
+                            $oldItem = $restoreItems ? $selectedItems->get($itemId) : null;
+                        @endphp
+                        <div class="refund-product" data-refund-product>
+                            <input type="checkbox" id="refund-select-{{ $itemId }}" data-refund-select
+                                @checked($oldItem !== null && $quantityLimit > 0) @disabled($quantityLimit < 1)>
+                            <label class="refund-product-label" for="refund-select-{{ $itemId }}">
+                                @if($item->HinhAnh)
+                                    <img class="refund-product-image" src="{{ asset('images/' . $item->HinhAnh) }}" alt="">
+                                @endif
+                                <span>
+                                    <strong>{{ $item->TenSanPham }}</strong>
+                                    <small>Màu: {{ $item->MauSac ?: '—' }} · Kích thước: {{ $item->KichThuoc ?: '—' }}</small>
+                                    <small>Đã mua: {{ $item->SoLuong }}</small>
+                                </span>
+                            </label>
+                            @if($quantityLimit > 0)
+                                <input type="hidden" name="ChiTiets[{{ $index }}][ChiTietDonHangID]" value="{{ $itemId }}" disabled>
+                                <input type="hidden" name="ChiTiets[{{ $index }}][SoLuongDoiTra]" value="1" disabled>
+                            @endif
+                        </div>
+                    @endforeach
+                </template>
+            @endforeach
+
             <div class="refund-field">
                 <label for="refundType">Loại yêu cầu</label>
                 <select id="refundType" name="LoaiYeuCau" required>
@@ -443,21 +495,6 @@
                     @endforeach
                 </select>
                 @error('LoaiYeuCau')
-                    <span class="refund-error">{{ $message }}</span>
-                @enderror
-            </div>
-
-            <div class="refund-field">
-                <label for="refundReason">Lý do</label>
-                <select id="refundReason" name="LyDo" required>
-                    <option value="">-- Chọn lý do --</option>
-                    @foreach($reasons as $reason)
-                        <option value="{{ $reason }}" @selected(old('LyDo') === $reason)>
-                            {{ $reason }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('LyDo')
                     <span class="refund-error">{{ $message }}</span>
                 @enderror
             </div>

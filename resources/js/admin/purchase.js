@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const modal = $('purchaseModal');
     const detailModal = $('purchaseDetailModal');
+    const confirmModal = $('purchaseConfirmModal');
 
     const supplier = $('purchaseSupplier');
     const product = $('purchaseProduct');
@@ -320,20 +321,22 @@ document.addEventListener('DOMContentLoaded', () => {
         renderItems();
     });
 
-    // Gửi yêu cầu nhập hàng
-    submitBtn.addEventListener('click', async () => {
+    // Mở xác nhận sau khi kiểm tra thông tin nhập hàng
+    submitBtn.addEventListener('click', () => {
+        if (submitting || confirmModal.open) return;
 
         showError();
-
-        if (submitting) return;
-
         if (!supplier.value || !items.length) {
             return showError('Vui lòng chọn nhà cung cấp và thêm hàng nhập.');
         }
 
-        if (!confirm('Xác nhận nhập hàng và cập nhật tồn kho?')) {
-            return;
-        }
+        confirmModal.returnValue = '';
+        confirmModal.showModal();
+    });
+
+    // Chỉ gửi yêu cầu khi Admin chọn Xác nhận
+    confirmModal.addEventListener('close', async () => {
+        if (confirmModal.returnValue !== 'confirm' || submitting) return;
 
         submitting = true;
         submitBtn.disabled = true;
@@ -349,6 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     'X-CSRF-TOKEN': data.csrfToken
                 },
                 body: JSON.stringify({
+                    requestId: data.requestId,
                     NhaCungCapID: supplier.value,
                     GhiChu: $('purchaseNote').value.trim(),
                     items: items
@@ -359,11 +363,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!response.ok || !result.success) {
                 throw new Error(
-                    result.message || 'Không thể nhập hàng.'
+                    response.status < 500 && result.message
+                        ? result.message
+                        : 'Không thể nhập hàng. Vui lòng thử lại.'
                 );
             }
 
-            alert('Nhập hàng thành công!');
+            alert(result.message || 'Nhập hàng thành công!');
             window.location.reload();
 
         } catch (error) {

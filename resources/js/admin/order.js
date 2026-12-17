@@ -295,6 +295,12 @@ document.addEventListener('DOMContentLoaded', function () {
     // ========================================
 
     async function readResponse(response) {
+        if (response.status === 419) {
+            throw new Error('Phiên làm việc đã thay đổi. Vui lòng thử lại.');
+        }
+        if (response.status === 401 || response.redirected) {
+            throw new Error('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+        }
 
         const contentType =
             response.headers.get('content-type') || '';
@@ -304,12 +310,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (response.status === 403) {
                 throw new Error(
                     'Bạn không có quyền thực hiện thao tác này.'
-                );
-            }
-
-            if (response.status === 419 || response.redirected) {
-                throw new Error(
-                    'Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang.'
                 );
             }
 
@@ -334,6 +334,50 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         return result;
+    }
+
+    async function refreshOrderCsrfToken() {
+        const url = config.csrfUrl || config.indexUrl.replace(/\/?$/, '/csrf-token');
+        const response = await fetch(url, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { Accept: 'application/json' },
+        });
+        const result = await readResponse(response);
+        if (typeof result.csrfToken !== 'string' || !result.csrfToken) {
+            throw new Error('Không thể xác thực phiên làm việc. Vui lòng tải lại trang.');
+        }
+
+        config.csrfToken = result.csrfToken;
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        if (meta) meta.content = result.csrfToken;
+        document.querySelectorAll('input[name="_token"]').forEach((input) => {
+            input.value = result.csrfToken;
+        });
+    }
+
+    async function sendOrderRequest(url, method, payload) {
+        await refreshOrderCsrfToken();
+        const send = () => fetch(url, {
+            method,
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': config.csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(payload),
+        });
+
+        let response = await send();
+        // Phản hồi 419 xảy ra trước Controller, chỉ thử lại một lần khi token đổi.
+        if (response.status === 419) {
+            await refreshOrderCsrfToken();
+            response = await send();
+        }
+
+        return readResponse(response);
     }
 
     // ========================================
@@ -462,6 +506,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const paymentDeadlineRow = document.getElementById('orderPaymentDeadlineRow');
         paymentDeadlineRow.hidden = !data.paymentDeadline;
         setText('orderPaymentDeadline', data.paymentDeadline);
+
+        const exchangeRequest = order.LoaiDonHang === 'DoiHang' && order.YeuCauDoiTraID;
+        document.getElementById('orderExchangeRequestRow').hidden = !exchangeRequest;
+        setText('orderExchangeRequest', exchangeRequest ? '#YC' + String(exchangeRequest).padStart(3, '0') : '');
 
         // Danh sách sản phẩm
         renderProducts(items);
@@ -769,26 +817,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 encodeURIComponent(orderId)
             );
 
-            const response = await fetch(url, {
-
-                method: 'PATCH',
-
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-
-                    'X-CSRF-TOKEN': config.csrfToken,
-
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-
-                body: JSON.stringify({
-                    TrangThai: newStatus,
-                    GhiChu: note || null
-                })
+            const result = await sendOrderRequest(url, 'PATCH', {
+                TrangThai: newStatus,
+                GhiChu: note || null,
             });
-
-            const result = await readResponse(response);
 
             // Lưu thông báo để hiển thị sau khi tải lại
             try {
@@ -949,6 +981,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const createError = document.getElementById('orderCreateError');
     const createSuccess = document.getElementById('orderCreateSuccess');
+    const orderType = document.getElementById('createOrderType');
+    const replacementFields = document.getElementById('createReplacementFields');
+    const replacementSelect = document.getElementById('createReplacementRequest');
+    const purchaseSections = createForm.querySelectorAll('[data-purchase-only]');
+    const replacementSections = createForm.querySelectorAll('[data-replacement-only]');
+    const replacementOptions = new Map();
+    const isReplacement = () => orderType?.value === 'DoiHang';
 
     const customerId = document.getElementById('createCustomerId');
     const customerSearch = document.getElementById('createCustomerSearch');
@@ -1003,6 +1042,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         createError.textContent = message;
         createError.hidden = false;
+        createModal.querySelector('.order-create-body').scrollTop = 0;
     }
 
     function hideCreateError() {
@@ -1084,6 +1124,7 @@ document.addEventListener('DOMContentLoaded', function () {
         abortProductSearch();
 
         createForm.reset();
+        updateOrderType();
 
         createItems.clear();
 
@@ -1114,6 +1155,74 @@ document.addEventListener('DOMContentLoaded', function () {
         showModal(createModal);
 
         recipientName.focus();
+    }
+
+    function updateOrderType() {
+        if (!orderType) return;
+        const exchange = isReplacement();
+        createModal.querySelector('.order-create-modal').classList.toggle('is-replacement', exchange);
+        replacementFields.hidden = !exchange;
+        replacementSections.forEach((section) => { section.hidden = !exchange; });
+        purchaseSections.forEach((section) => {
+            section.hidden = exchange;
+            section.querySelectorAll('input, select, textarea, button').forEach((field) => { field.disabled = exchange; });
+        });
+        setText('createPaymentLabel', exchange ? 'Không phát sinh thanh toán' : 'COD');
+        setText('createPaymentNote', exchange ? 'Miễn phí vận chuyển. Khách không cần thanh toán lại.' : 'Thanh toán khi nhận hàng');
+        setText('createSubtotalLabel', exchange ? 'Giá trị sản phẩm' : 'Tiền sản phẩm');
+        setText('createOrderInfoTitle', exchange ? '1. THÔNG TIN ĐƠN HÀNG' : 'THÔNG TIN ĐƠN HÀNG');
+        updateCreateTotal();
+    }
+
+    function showReturnedItems() {
+        const choice = replacementOptions.get(replacementSelect.value);
+        setText('createReplacementName', choice?.name || '—');
+        setText('createReplacementPhone', choice?.phone || '—');
+        setText('createReplacementAddress', choice?.address || '—');
+        const items = document.getElementById('createReturnedItems');
+        items.replaceChildren();
+        if (!choice?.items.length) {
+            const row = createElement('tr');
+            const cell = createElement('td', 'order-create-empty', 'Chọn yêu cầu đổi hàng để xem sản phẩm.');
+            cell.colSpan = 3;
+            row.append(cell);
+            items.append(row);
+        }
+        for (const item of choice?.items ?? []) {
+            const row = createElement('tr');
+            const product = createElement('td');
+            product.append(
+                createElement('strong', '', item.name),
+                createElement('span', '', `Phân loại: ${item.variant}`)
+            );
+            row.append(product, createElement('td', '', item.quantity), createElement('td', '', formatMoney(item.price)));
+            items.append(row);
+        }
+        updateCreateTotal();
+    }
+
+    async function loadReplacementOptions(selected = '') {
+        replacementSelect.disabled = true;
+        replacementSelect.replaceChildren(new Option('Đang tải yêu cầu…', ''));
+        showReturnedItems();
+        try {
+            const response = await fetch(config.replacementOptionsUrl, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Không tải được danh sách yêu cầu đổi hàng.');
+            const { data } = await response.json();
+            replacementOptions.clear();
+            replacementSelect.replaceChildren(new Option('Chọn yêu cầu đổi hàng', ''));
+            for (const option of data) {
+                replacementOptions.set(String(option.id), option);
+                replacementSelect.append(new Option(`${option.code} – ${option.orderCode}`, option.id));
+            }
+            replacementSelect.value = replacementOptions.has(selected) ? selected : '';
+            if (selected && !replacementSelect.value && isReplacement()) showCreateError('Yêu cầu đổi hàng không còn đủ điều kiện.');
+            showReturnedItems();
+        } catch (error) {
+            if (isReplacement()) showCreateError(error.message);
+        } finally {
+            replacementSelect.disabled = false;
+        }
     }
 
     // ========================================
@@ -1907,6 +2016,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ========================================
 
     function calculateCreateShipping() {
+        if (isReplacement()) return 0;
 
         const city = province.value.trim();
 
@@ -1940,15 +2050,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
         let subtotal = 0;
 
-        createItems.forEach(function (item) {
-
-            subtotal +=
-                item.GiaBienThe * item.SoLuong;
-        });
+        if (isReplacement()) {
+            const returnedItems = replacementOptions.get(replacementSelect.value)?.items ?? [];
+            subtotal = returnedItems.reduce((total, item) => total + item.price * item.quantity, 0);
+        } else {
+            createItems.forEach(function (item) {
+                subtotal += item.GiaBienThe * item.SoLuong;
+            });
+        }
 
         const shippingFee = calculateCreateShipping();
 
-        const total = subtotal + (shippingFee ?? 0);
+        const total = isReplacement() ? 0 : subtotal + (shippingFee ?? 0);
 
         setText(
             'createSubtotal',
@@ -1984,87 +2097,96 @@ document.addEventListener('DOMContentLoaded', function () {
 
         hideCreateError();
 
-        // Kiểm tra tài khoản khách hàng
+        if (isReplacement()) {
+            const choice = replacementOptions.get(replacementSelect.value);
+            if (!choice?.items.length) {
+                showCreateError('Vui lòng chọn yêu cầu đổi hàng.');
+                return false;
+            }
+            return true;
+        } else {
+            // Kiểm tra tài khoản khách hàng
 
-        if (getCustomerType() === 'member') {
+            if (getCustomerType() === 'member') {
 
-            if (!customerId.value) {
+                if (!customerId.value) {
+
+                    showCreateError(
+                        'Vui lòng chọn tài khoản khách hàng.'
+                    );
+
+                    return false;
+                }
+
+            }
+
+            // Kiểm tra tên người nhận
+
+            if (!recipientName.value.trim()) {
 
                 showCreateError(
-                    'Vui lòng chọn tài khoản khách hàng.'
+                    'Vui lòng nhập tên người nhận.'
                 );
+
+                recipientName.focus();
 
                 return false;
             }
 
-        }
+            // Kiểm tra số điện thoại
 
-        // Kiểm tra tên người nhận
+            if (!/^0[0-9]{9}$/.test(
+                recipientPhone.value.trim()
+            )) {
 
-        if (!recipientName.value.trim()) {
+                showCreateError(
+                    'Số điện thoại phải có 10 chữ số và bắt đầu bằng số 0.'
+                );
 
-            showCreateError(
-                'Vui lòng nhập tên người nhận.'
-            );
+                recipientPhone.focus();
 
-            recipientName.focus();
+                return false;
+            }
 
-            return false;
-        }
+            // Kiểm tra tỉnh thành
 
-        // Kiểm tra số điện thoại
+            if (!province.value) {
 
-        if (!/^0[0-9]{9}$/.test(
-            recipientPhone.value.trim()
-        )) {
+                showCreateError(
+                    'Vui lòng chọn tỉnh/thành phố.'
+                );
 
-            showCreateError(
-                'Số điện thoại phải có 10 chữ số và bắt đầu bằng số 0.'
-            );
+                province.focus();
 
-            recipientPhone.focus();
+                return false;
+            }
 
-            return false;
-        }
+            // Kiểm tra địa chỉ
 
-        // Kiểm tra tỉnh thành
+            if (!recipientAddress.value.trim()) {
 
-        if (!province.value) {
+                showCreateError(
+                    'Vui lòng nhập địa chỉ nhận hàng.'
+                );
 
-            showCreateError(
-                'Vui lòng chọn tỉnh/thành phố.'
-            );
+                recipientAddress.focus();
 
-            province.focus();
+                return false;
+            }
 
-            return false;
-        }
+            const fullAddress =
+                recipientAddress.value.trim() +
+                ', ' +
+                province.value;
 
-        // Kiểm tra địa chỉ
+            if ([...fullAddress].length > 225) {
 
-        if (!recipientAddress.value.trim()) {
+                showCreateError(
+                    'Địa chỉ đầy đủ không được vượt quá 225 ký tự.'
+                );
 
-            showCreateError(
-                'Vui lòng nhập địa chỉ nhận hàng.'
-            );
-
-            recipientAddress.focus();
-
-            return false;
-        }
-
-        const fullAddress =
-            recipientAddress.value.trim() +
-            ', ' +
-            province.value;
-
-        if ([...fullAddress].length > 225) {
-
-            showCreateError(
-                'Địa chỉ đầy đủ không được vượt quá 225 ký tự.'
-            );
-
-            return false;
+                return false;
+            }
         }
 
         // Kiểm tra danh sách sản phẩm
@@ -2147,6 +2269,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 };
             })
         };
+        if (isReplacement()) {
+            payload.LoaiDonHang = 'DoiHang';
+            payload.YeuCauDoiTraID = Number(replacementSelect.value);
+            const quantities = new Map();
+            for (const item of replacementOptions.get(replacementSelect.value).items) {
+                quantities.set(item.id, (quantities.get(item.id) ?? 0) + item.quantity);
+            }
+            payload.items = [...quantities].map(([BienTheID, SoLuong]) => ({ BienTheID, SoLuong }));
+        }
 
         // Ngăn gửi yêu cầu nhiều lần
 
@@ -2179,28 +2310,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         try {
 
-            const response = await fetch(
-                config.storeUrl,
-                {
-
-                    method: 'POST',
-
-                    headers: {
-
-                        'Content-Type': 'application/json',
-
-                        'Accept': 'application/json',
-
-                        'X-CSRF-TOKEN': config.csrfToken,
-
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-
-                    body: JSON.stringify(payload)
-                }
-            );
-
-            const result = await readResponse(response);
+            const result = await sendOrderRequest(config.storeUrl, 'POST', payload);
 
             created = true;
 
@@ -2235,11 +2345,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             showCreateError(error.message);
 
-            createError.scrollIntoView({
-
-                block: 'nearest'
-            });
-
         } finally {
 
             if (!created) {
@@ -2265,6 +2370,22 @@ document.addEventListener('DOMContentLoaded', function () {
         'click',
         openCreateModal
     );
+
+    orderType?.addEventListener('change', () => {
+        hideCreateError();
+        updateOrderType();
+        if (isReplacement()) loadReplacementOptions();
+    });
+    replacementSelect?.addEventListener('change', showReturnedItems);
+    const requestedAction = new URLSearchParams(window.location.search);
+    if (orderType && /^\d+$/.test(requestedAction.get('doi_hang') ?? '')) {
+        openCreateModal();
+        orderType.value = 'DoiHang';
+        updateOrderType();
+        loadReplacementOptions(requestedAction.get('doi_hang'));
+    } else if (/^\d+$/.test(requestedAction.get('don_hang') ?? '')) {
+        openOrderModal(Number(requestedAction.get('don_hang')));
+    }
 
     document.getElementById('orderCreateClose')
         .addEventListener(

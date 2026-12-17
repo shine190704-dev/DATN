@@ -4,9 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class DonHang extends LegacyModel
 {
+    public const TYPE_PURCHASE = 'MuaHang';
+    public const TYPE_EXCHANGE = 'DoiHang';
+    public const NO_PAYMENT_REQUIRED = 'KhongPhatSinh';
+    public const CANCELLED_STATUSES = ['DaHuy', 'Đã hủy'];
     public const PAYOS_LABEL = 'Thanh toán online qua VietQR';
     public const PARTIALLY_PAID = 'ThanhToanMotPhan';
     public const EXPIRED_PAYMENT = 'HetHanThanhToan';
@@ -18,9 +23,13 @@ class DonHang extends LegacyModel
 
     protected $primaryKey = 'DonHangID';
 
+    protected $hidden = ['YeuCauDoiTraDangHieuLucID'];
+
     protected $fillable = [
         'MaDonHang',
         'TongTien',
+        'PhiVanChuyen',
+        'SoTienGiam',
         'TenNguoiNhan',
         'SoDienThoaiNguoiNhan',
         'DiaChiNhanHang',
@@ -37,7 +46,42 @@ class DonHang extends LegacyModel
         'NguoiDungID',
         'NguoiTaoDonID',
         'MaGiamGiaID',
+        'LoaiDonHang',
+        'YeuCauDoiTraID',
     ];
+
+    protected $casts = ['PhiVanChuyen' => 'integer'];
+
+    public function isExchange(): bool
+    {
+        return $this->LoaiDonHang === self::TYPE_EXCHANGE;
+    }
+
+    public static function shippingAttributes(int $fee): array
+    {
+        return Schema::hasColumn('donhang', 'PhiVanChuyen') ? ['PhiVanChuyen' => $fee] : [];
+    }
+
+    public function shippingFee(int $subtotal): int
+    {
+        return $this->PhiVanChuyen ?? ($this->isExchange()
+            ? 0 : max(0, (int) $this->TongTien + (int) $this->SoTienGiam - $subtotal));
+    }
+
+    public static function supportsReplacement(): bool
+    {
+        return Schema::hasColumns('donhang', ['LoaiDonHang', 'YeuCauDoiTraID', 'YeuCauDoiTraDangHieuLucID']);
+    }
+
+    public static function hasReplacementLink(): bool
+    {
+        return Schema::hasColumns('donhang', ['LoaiDonHang', 'YeuCauDoiTraID']);
+    }
+
+    public function yeuCauDoiTra()
+    {
+        return $this->belongsTo(YeuCauDoiTra::class, 'YeuCauDoiTraID');
+    }
 
     public function scopeVisibleToAdmin(Builder $query, string $table = 'donhang', bool $includePartial = true): void
     {

@@ -27,9 +27,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const shippingFeeElement = document.getElementById('shippingFee');
 
-    const subtotal = Number(
-        document.querySelector('.checkout-page')?.dataset.subtotal || 0
-    );
+    const checkoutPage = document.querySelector('.checkout-page');
+    const subtotal = Number(checkoutPage?.dataset.subtotal || 0);
 
     const totalElement = document.querySelector('.checkout-grand-total strong');
 
@@ -110,6 +109,10 @@ document.addEventListener('DOMContentLoaded', function () {
         toastTimer = setTimeout(function () {
             toast.classList.remove('show');
         }, 3000);
+    }
+
+    if (checkoutPage?.dataset.toastMessage) {
+        showToast(checkoutPage.dataset.toastMessage, checkoutPage.dataset.toastType);
     }
 
     if (couponBtn) {

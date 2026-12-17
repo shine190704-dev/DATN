@@ -658,7 +658,7 @@ $subtotal = $items->sum(function ($item) {
 
                     'NgayCapNhat' =>
                         now(),
-                ]
+                ] + DonHang::shippingAttributes($shippingFee)
             );
 
 

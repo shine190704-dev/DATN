@@ -29,7 +29,7 @@ class RefundController extends Controller
     private const MAX_IMAGES = 5;
     private const EVIDENCE_PATH_LIMIT = 225;
     private const DELIVERED_STATUSES = ['DaGiao', 'Đã giao', 'Đã giao thành công'];
-    private const REQUEST_TYPES = ['DoiHang' => 'Đổi hàng', 'TraHang' => 'Trả hàng'];
+    private const REQUEST_TYPES = ['DoiHang' => 'Đổi hàng', 'TraHang' => 'Trả hàng hoàn tiền'];
     private const REASONS = [
         'Sản phẩm bị lỗi',
         'Giao sai sản phẩm',
@@ -59,6 +59,7 @@ class RefundController extends Controller
 
         $refund = YeuCauDoiTra::query()->from('yeucaudoitra as yc')
             ->join('donhang as dh', 'dh.DonHangID', '=', 'yc.DonHangID')
+            ->with('chiTiets.chiTietDonHang')
             ->where('yc.NguoiDungID', $userId)
             ->orderByDesc('yc.YeuCauDoiTraID')
             ->select([
@@ -102,7 +103,6 @@ class RefundController extends Controller
             'notice' => $notice,
             'refundDays' => self::REFUND_DAYS,
             'requestTypes' => self::REQUEST_TYPES,
-            'reasons' => self::REASONS,
             'user' => $user,
             'danhMucs' => $danhMucs,
         ]);
@@ -117,8 +117,12 @@ class RefundController extends Controller
         $userId = (int) session('NguoiDungID');
         $data = $request->validate([
             'DonHangID' => ['required', 'integer'],
+            'ChiTiets' => ['required', 'array', 'min:1'],
+            'ChiTiets.*' => ['required', 'array:ChiTietDonHangID,SoLuongDoiTra'],
+            'ChiTiets.*.ChiTietDonHangID' => ['required', 'integer', 'min:1', 'distinct'],
+            'ChiTiets.*.SoLuongDoiTra' => ['required', 'integer', 'min:1'],
             'LoaiYeuCau' => ['required', 'string', Rule::in(array_keys(self::REQUEST_TYPES))],
-            'LyDo' => ['required', 'string', 'max:100', Rule::in(self::REASONS)],
+            'LyDo' => ['nullable', 'string', 'max:100', Rule::in(self::REASONS)],
             'MoTa' => ['required', 'string', 'max:1000'],
             'AnhMinhChung' => ['required', 'array', 'min:1', 'max:' . self::MAX_IMAGES],
             'AnhMinhChung.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
@@ -126,9 +130,16 @@ class RefundController extends Controller
         ], [
             'DonHangID.required' => 'Vui lòng chọn đơn hàng.',
             'DonHangID.integer' => 'Đơn hàng không hợp lệ.',
+            'ChiTiets.required' => 'Vui lòng chọn ít nhất một sản phẩm đổi trả.',
+            'ChiTiets.array' => 'Danh sách sản phẩm đổi trả không hợp lệ.',
+            'ChiTiets.min' => 'Vui lòng chọn ít nhất một sản phẩm đổi trả.',
+            'ChiTiets.*.required' => 'Dòng sản phẩm đổi trả không hợp lệ.',
+            'ChiTiets.*.array' => 'Dòng sản phẩm đổi trả không hợp lệ.',
+            'ChiTiets.*.ChiTietDonHangID.distinct' => 'Mỗi dòng sản phẩm chỉ được chọn một lần.',
+            'ChiTiets.*.ChiTietDonHangID.*' => 'Sản phẩm đổi trả không hợp lệ.',
+            'ChiTiets.*.SoLuongDoiTra.*' => 'Số lượng đổi trả phải là số nguyên từ 1 trở lên.',
             'LoaiYeuCau.required' => 'Vui lòng chọn loại yêu cầu.',
             'LoaiYeuCau.in' => 'Loại yêu cầu không hợp lệ.',
-            'LyDo.required' => 'Vui lòng chọn lý do đổi trả.',
             'LyDo.in' => 'Lý do đổi trả không hợp lệ.',
             'MoTa.required' => 'Vui lòng nhập mô tả chi tiết.',
             'MoTa.max' => 'Mô tả tối đa 1000 ký tự.',
@@ -174,6 +185,7 @@ class RefundController extends Controller
             }
 
             DB::transaction(function () use ($order, $userId, $data, $imagePaths, $videoPath) {
+                // Khóa đơn hàng để các lần gửi cho cùng một đơn được kiểm tra lần lượt.
                 $order = $this->eligibleOrderQuery($userId)
                     ->whereKey($order->DonHangID)
                     ->lockForUpdate()
@@ -192,22 +204,61 @@ class RefundController extends Controller
                     throw ValidationException::withMessages(['DonHangID' => 'Đơn hàng này đã có yêu cầu đổi trả.']);
                 }
 
-                if (!YeuCauDoiTra::query()->insert([
+                $items = $this->orderItems([$order->DonHangID])
+                    ->whereKey(array_column($data['ChiTiets'], 'ChiTietDonHangID'))
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('ChiTietDonHangID');
+
+                $details = [];
+                foreach ($data['ChiTiets'] as $detail) {
+                    $item = $items->get((int) $detail['ChiTietDonHangID']);
+                    if (!$item) {
+                        throw ValidationException::withMessages(['ChiTiets' => 'Có sản phẩm không thuộc đơn hàng đã chọn.']);
+                    }
+
+                    $quantity = (int) $detail['SoLuongDoiTra'];
+                    if ($quantity > $this->remainingQuantity($item)) {
+                        throw ValidationException::withMessages([
+                            'ChiTiets' => 'Số lượng đổi trả vượt quá số lượng còn đủ điều kiện của ' . $item->TenSanPham . '.',
+                        ]);
+                    }
+
+                    $details[] = [
+                        'ChiTietDonHangID' => $item->ChiTietDonHangID,
+                        'SoLuongDoiTra' => $quantity,
+                        'SoLuongDaNhan' => 0,
+                        'SoLuongNhapLai' => 0,
+                        'SoTienHoan' => null,
+                        'GhiChu' => null,
+                    ];
+                }
+
+                $refund = new YeuCauDoiTra([
                     'LoaiYeuCau' => $data['LoaiYeuCau'],
-                    'LyDo' => $data['LyDo'],
+                    'LyDo' => $data['LyDo'] ?? null,
                     'MoTa' => $data['MoTa'],
                     'AnhMinhChung' => $imagePaths,
                     'VideoMinhChung' => $videoPath,
-                    'SoTienHoan' => $data['LoaiYeuCau'] === 'TraHang' ? $order->TongTien : null,
+                    'SoTienHoan' => null,
                     'TrangThai' => YeuCauDoiTra::STATUS_PENDING,
                     'GhiChuXuLy' => null,
                     'NgayYeuCau' => now(),
                     'NgayXuLy' => null,
+                    'NgayHoanTat' => null,
                     'DonHangID' => $order->DonHangID,
                     'NguoiDungID' => $userId,
                     'NguoiXuLyID' => null,
-                ])) {
+                ]);
+
+                if (!$refund->save()) {
                     throw new RuntimeException('Không thể lưu yêu cầu đổi trả.');
+                }
+
+                foreach ($details as $detail) {
+                    if (!$refund->chiTiets()->make($detail)->save()) {
+                        throw new RuntimeException('Không thể lưu chi tiết yêu cầu đổi trả.');
+                    }
                 }
             });
         } catch (Throwable $e) {
@@ -264,6 +315,7 @@ class RefundController extends Controller
     {
         return DonHang::query()
             ->where('NguoiDungID', $userId)
+            ->when(DonHang::supportsReplacement(), fn (Builder $query) => $query->where('LoaiDonHang', DonHang::TYPE_PURCHASE))
             ->whereIn('TrangThai', [...self::DELIVERED_STATUSES, 'HoanThanh', 'Hoàn thành']);
     }
 
@@ -286,18 +338,34 @@ class RefundController extends Controller
             return $orders;
         }
 
-        $names = ChiTietDonHang::query()
-            ->whereIn('DonHangID', $orders->modelKeys())
-            ->orderBy('ChiTietDonHangID')
-            ->get(['DonHangID', 'TenSanPham'])
+        $itemsByOrder = $this->orderItems($orders->modelKeys())->get()
             ->groupBy('DonHangID');
 
-        return $orders->map(function (DonHang $o) use ($names) {
-            $tenSp = $names->get($o->DonHangID, collect())->pluck('TenSanPham')->unique()->implode(', ');
+        return $orders->filter(fn (DonHang $o) => $itemsByOrder->get($o->DonHangID, collect())
+            ->contains(fn (ChiTietDonHang $item) => $this->remainingQuantity($item) > 0)
+        )->map(function (DonHang $o) use ($itemsByOrder) {
+            $items = $itemsByOrder->get($o->DonHangID);
+            $tenSp = $items->pluck('TenSanPham')->unique()->implode(', ');
             $o->Nhan = Str::limit($o->MaDonHang . ' - ' . $tenSp, 70);
+            $o->setRelation('refundItems', $items->each(function (ChiTietDonHang $item) {
+                $item->SoLuongConDoiTra = $this->remainingQuantity($item);
+            }));
 
             return $o;
         })->values();
+    }
+
+    private function orderItems(array $orderIds): Builder
+    {
+        return ChiTietDonHang::query()
+            ->whereIn('DonHangID', $orderIds)
+            ->withSum('chiTietYeuCauDoiTras as SoLuongDaYeuCau', 'SoLuongDoiTra')
+            ->orderBy('ChiTietDonHangID');
+    }
+
+    private function remainingQuantity(ChiTietDonHang $item): int
+    {
+        return max(0, (int) $item->SoLuong - (int) $item->SoLuongDaYeuCau);
     }
 
     private function deliveredDates(array $ids): Collection

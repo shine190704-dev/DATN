@@ -4,9 +4,60 @@ namespace App\Services;
 
 use App\Models\NhatKyHeThong;
 use App\Models\NguoiDung;
+use Illuminate\Support\Facades\Schema;
 
 class SystemLogService
 {
+    private const AUDIT_FIELDS = [
+        'donhang' => ['TrangThai', 'TrangThaiThanhToan', 'LoaiDonHang', 'YeuCauDoiTraID', 'TongTien', 'PhiVanChuyen', 'SoTienGiam'],
+        'yeucaudoitra' => ['TrangThai', 'LoaiYeuCau', 'DonHangID', 'SoTienHoan', 'NguoiXuLyID', 'NgayXuLy', 'NgayHoanTat', 'ChiTiets'],
+        'danhmuc' => ['TenDanhMuc', 'TrangThai'],
+        'thuonghieu' => ['TenThuongHieu', 'MaThuongHieu', 'TrangThai'],
+        'nhacungcap' => ['TenNhaCungCap', 'TrangThai'],
+        'magiamgia' => ['LoaiGiamGia', 'GiaTriGiam', 'GiaTriDonHangToiThieu', 'NgayBatDau', 'NgayHetHan', 'SoLuongPhatHanh', 'TrangThai'],
+        'sanpham' => ['TenSanPham', 'MaSKU', 'Gia', 'TrangThai', 'NoiBat', 'DanhMucID', 'ThuongHieuID', 'NhaCungCapID'],
+        'bienthe' => ['MaSKU', 'SanPhamID', 'MauSac', 'KichThuoc', 'GiaBienThe', 'GiaVon', 'SoLuong', 'SoLuongTamGiu', 'LuongTonKhoThap'],
+        'hinhanhsanpham' => ['SanPhamID', 'AnhDaiDien'],
+        'phieunhaphang' => ['MaPhieuNhapHang', 'TrangThai', 'TongTien', 'NhaCungCapID'],
+        'chitietphieunhaphang' => ['PhieuNhapHangID', 'BienTheID', 'SoLuongNhap', 'GiaNhap', 'ThanhTien'],
+        'danhgia' => ['TrangThai', 'SanPhamID', 'DiemDanhGia'],
+        'nguoidung' => ['VaiTro', 'TrangThai', 'DaDoiMatKhau', 'TrangThaiPhien'],
+    ];
+
+    public static function supportsDetails(): bool
+    {
+        return Schema::hasColumns('nhatkyhethong', ['DoiTuongID', 'DuLieuCu', 'DuLieuMoi']);
+    }
+
+    public static function activeActor(?int $id): ?NguoiDung
+    {
+        if (!$id) {
+            return null;
+        }
+
+        return NguoiDung::query()->whereKey($id)->whereIn('VaiTro', ['Admin', 'NhanVien'])
+            ->where('TrangThai', 'HoatDong')->first();
+    }
+
+    public static function snapshot(string $table, ?array $attributes): ?array
+    {
+        if ($attributes === null) {
+            return null;
+        }
+
+        // Chỉ lưu trường nghiệp vụ đã duyệt. Không ghi nội dung yêu cầu hoặc thông tin liên hệ.
+        $snapshot = array_intersect_key($attributes, array_flip(self::AUDIT_FIELDS[$table] ?? []));
+        if (($attributes['ThongTinRiengDaDoi'] ?? false) === true) {
+            $snapshot['ThongTinRiengDaDoi'] = true;
+        }
+        if (isset($snapshot['ChiTiets'])) {
+            $fields = array_flip(['ChiTietYeuCauDoiTraID', 'SoLuongDaNhan', 'SoLuongNhapLai', 'SoTienHoan']);
+            $snapshot['ChiTiets'] = array_map(fn (array $line) => array_intersect_key($line, $fields), $snapshot['ChiTiets']);
+        }
+
+        return $snapshot;
+    }
+
     /**
      * Ghi nhật ký thao tác của Admin và Nhân viên.
      */
@@ -15,38 +66,39 @@ class SystemLogService
         string $hanhDong,
         string $doiTuong,
         string $moTa,
-        ?int $nguoiThaoTacID = null
-    ): void {
+        ?int $nguoiThaoTacID = null,
+        ?int $doiTuongID = null,
+        ?string $bang = null,
+        ?array $duLieuCu = null,
+        ?array $duLieuMoi = null
+    ): bool {
 
         // 1. Lấy ID người đang đăng nhập quản trị
         $nguoiThaoTacID = $nguoiThaoTacID
             ?? session('AdminNguoiDungID');
 
-        // Không xác định được người thao tác
-        if (!$nguoiThaoTacID) {
-            return;
-        }
-
-        // 2. Kiểm tra thông tin và vai trò người thao tác
-        $nguoiThaoTac = NguoiDung::query()
-            ->where('NguoiDungID', $nguoiThaoTacID)
-            ->whereIn('VaiTro', ['Admin', 'NhanVien'])
-            ->where('TrangThai', 'HoatDong')
-            ->first();
-
         // Không ghi nhật ký của khách hàng
-        if (!$nguoiThaoTac) {
-            return;
+        if (!self::activeActor($nguoiThaoTacID)) {
+            return false;
         }
 
         // 3. Lưu nhật ký hệ thống
-        NhatKyHeThong::create([
+        $log = [
             'PhanHe' => $phanHe,
             'HanhDong' => $hanhDong,
             'DoiTuong' => $doiTuong,
             'MoTa' => $moTa,
             'NgayTao' => now(),
             'NguoiThaoTacID' => $nguoiThaoTacID,
-        ]);
+        ];
+        if ($bang !== null && self::supportsDetails()) {
+            $log += [
+                'DoiTuongID' => $doiTuongID,
+                'DuLieuCu' => self::snapshot($bang, $duLieuCu),
+                'DuLieuMoi' => self::snapshot($bang, $duLieuMoi),
+            ];
+        }
+
+        return (new NhatKyHeThong($log))->save();
     }
 }

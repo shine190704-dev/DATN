@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Http\Controllers\Admin;
+
+use App\Services\SystemLogService;
 use App\Models\NguoiDung;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -95,6 +97,7 @@ class AdminAuthController extends Controller
             'AdminEmail' => $nguoiDung->Email,
             'AdminVaiTro' => $nguoiDung->VaiTro,
         ]);
+        $this->logSession((int) $nguoiDung->getKey(), true);
 
         return redirect()
             ->route(
@@ -455,6 +458,7 @@ class AdminAuthController extends Controller
      */
     public function logout(Request $request)
     {
+        $this->logSession((int) $request->session()->get('AdminNguoiDungID'), false);
         $request->session()->forget([
             'AdminNguoiDungID',
             'AdminHo',
@@ -469,5 +473,17 @@ class AdminAuthController extends Controller
         return redirect()
             ->route('admin.login')
             ->with('success', 'Đăng xuất thành công.');
+    }
+
+    private function logSession(int $id, bool $signingIn): void
+    {
+        if (!$id || !SystemLogService::supportsDetails()) {
+            return;
+        }
+
+        SystemLogService::ghiNhatKy('TaiKhoan', $signingIn ? 'DangNhap' : 'DangXuat', "Tài khoản #$id",
+            $signingIn ? 'Đăng nhập quản trị.' : 'Đăng xuất quản trị.', $id, $id, 'nguoidung',
+            ['TrangThaiPhien' => $signingIn ? 'ChuaDangNhap' : 'DangNhap'],
+            ['TrangThaiPhien' => $signingIn ? 'DangNhap' : 'DaDangXuat']);
     }
 }

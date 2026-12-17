@@ -26,4 +26,14 @@ Route::prefix('admin')
         Route::post('/refund/{id}/reject', [RefundController::class, 'reject'])
             ->whereNumber('id')
             ->name('refund.reject');
+
+        Route::post('/refund/{id}/receive', [RefundController::class, 'receive'])
+            ->whereNumber('id')
+            ->name('refund.receive');
+
+        Route::post('/refund/{id}/convert-to-return', [RefundController::class, 'convertToReturn'])
+            ->whereNumber('id')->name('refund.convert');
+
+        Route::post('/refund/{id}/complete-return', [RefundController::class, 'completeReturn'])
+            ->whereNumber('id')->name('refund.completeReturn');
     });

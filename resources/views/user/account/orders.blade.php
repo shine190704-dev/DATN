@@ -391,14 +391,12 @@
 
         $giamGia = (float) ($order->SoTienGiam ?? 0);
 
-        $phiVanChuyen = max(
-            0,
-            $order->TongTien - $subtotal + $giamGia
-        );
+        $phiVanChuyen = $order->shippingFee((int) $subtotal);
 
         $paymentLabels = [
             'ChuaThanhToan' => 'Chưa thanh toán',
             'DaThanhToan'   => 'Đã thanh toán',
+            'KhongPhatSinh' => 'Không phát sinh thanh toán',
         ];
         $isPayOS = strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos';
         $payOSDeadline = $isPayOS ? $order->payOSPaymentDeadline() : null;
@@ -430,7 +428,7 @@
 
                 <div>
                     <h2>
-                        Đơn hàng
+                        {{ $order->isExchange() ? 'Đơn đổi hàng' : 'Đơn hàng' }}
                         <span>#{{ $order->MaDonHang }}</span>
                     </h2>
 
@@ -621,7 +619,7 @@
                         <p>
                             <span>Thanh toán:</span>
                             <strong>
-                                {{ $isPayOS ? \App\Models\DonHang::PAYOS_LABEL : strtoupper($order->PhuongThucThanhToan) }}
+                                {{ $order->isExchange() ? 'Đổi hàng' : ($isPayOS ? \App\Models\DonHang::PAYOS_LABEL : strtoupper($order->PhuongThucThanhToan)) }}
                                 ({{ $paymentStatus }})
                             </strong>
                         </p>

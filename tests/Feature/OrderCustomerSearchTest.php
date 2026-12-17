@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -12,6 +13,9 @@ class OrderCustomerSearchTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->assertSame('sqlite', config('database.default'));
+        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+        $this->assertEmpty(config('database.connections.sqlite.url'));
 
         Schema::dropIfExists('nguoidung');
         Schema::create('nguoidung', function (Blueprint $table): void {
@@ -69,5 +73,38 @@ class OrderCustomerSearchTest extends TestCase
             ->assertJsonPath('data.0.NguoiDungID', 2)
             ->assertJsonPath('data.0.Ho', 'Nguyen Van')
             ->assertJsonCount(1, 'data');
+    }
+
+    public function test_order_csrf_refresh_requires_an_active_management_session(): void
+    {
+        $url = route('admin.order.csrfToken');
+        $this->getJson($url)->assertUnauthorized()->assertJsonMissingPath('csrfToken');
+        $this->withSession(['AdminNguoiDungID' => 2, 'AdminVaiTro' => 'KhachHang'])
+            ->getJson($url)->assertForbidden()->assertJsonMissingPath('csrfToken');
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin'])
+            ->getJson($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+
+        DB::table('nguoidung')->where('NguoiDungID', 1)->update(['TrangThai' => 'DaKhoa']);
+        $this->getJson($url)->assertForbidden()->assertJsonMissingPath('csrfToken');
+    }
+
+    public function test_refreshed_token_recovers_a_stale_order_form_with_csrf_validation_enabled(): void
+    {
+        $this->app->bind(ValidateCsrfToken::class, fn ($app) => new class($app, $app['encrypter']) extends ValidateCsrfToken {
+            protected function runningUnitTests()
+            {
+                return false;
+            }
+        });
+        $this->withSession([
+            'AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin',
+            '_token' => 'current-session-token',
+        ]);
+
+        $this->postJson(route('admin.order.store'), [], ['X-CSRF-TOKEN' => 'stale-page-token'])->assertStatus(419);
+        $token = $this->getJson(route('admin.order.csrfToken'))->assertOk()->json('csrfToken');
+        $this->assertSame('current-session-token', $token);
+        $this->postJson(route('admin.order.store'), [], ['X-CSRF-TOKEN' => $token])
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
     }
 }

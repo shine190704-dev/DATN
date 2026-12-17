@@ -10,6 +10,7 @@ use App\Models\DanhSachYeuThich;
 use App\Models\HinhAnhSanPham;
 use App\Models\SanPham;
 use App\Http\Controllers\Controller;
+use App\Services\NetSales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,7 @@ public function search(Request $request)
     $keyword = trim((string) $request->query('keyword', ''));
 
     $products = SanPham::query()->from('SanPham')
+        ->leftJoinSub(NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'SanPham.SanPhamID')
         ->leftJoin('HinhAnhSanPham', function ($join) {
             $join->on(
                 'SanPham.SanPhamID',
@@ -83,7 +85,7 @@ public function search(Request $request)
             'HinhAnhSanPham.DuongDanAnh'
         )
 
-        ->orderByDesc('SanPham.DaBan')
+        ->orderByRaw('COALESCE(MAX(ban.daBan), 0) DESC')
         ->get();
 
 

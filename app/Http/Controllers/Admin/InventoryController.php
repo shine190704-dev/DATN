@@ -45,28 +45,7 @@ class InventoryController extends Controller
             ELSE 0
         END";
 
-        $daBanTheoBienThe = DB::table('chitietdonhang as ctdh')
-            ->join(
-                'donhang as dh',
-                'ctdh.DonHangID',
-                '=',
-                'dh.DonHangID'
-            )
-            ->whereIn('dh.TrangThai', [
-                'DaXacNhan',
-                'Đã xác nhận',
-                'DangGiao',
-                'DangGiaoHang',
-                'Đang giao hàng',
-                'DaGiao',
-                'Đã giao',
-                'HoanThanh',
-                'Hoàn thành',
-            ])
-            ->whereNotNull('ctdh.BienTheID')
-            ->select('ctdh.BienTheID')
-            ->selectRaw('SUM(ctdh.SoLuong) AS SoLuongDaBan')
-            ->groupBy('ctdh.BienTheID');
+        $daBanTheoBienThe = \App\Services\NetSales::byVariant();
 
         // =========================================
         // 3. TRUY VẤN DỮ LIỆU KHO HÀNG

@@ -101,7 +101,7 @@
                         </span>
 
                         <span>
-                            Quản lý yêu cầu đổi trả
+                            Yêu cầu đổi trả
                         </span>
 
                     </a>

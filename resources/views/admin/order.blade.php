@@ -143,6 +143,7 @@
             <option value="">Phương thức thanh toán</option>
             <option value="cod" @selected($paymentMethod === 'cod')>COD</option>
             <option value="online" @selected($paymentMethod === 'online')>Online</option>
+            <option value="doihang" @selected($paymentMethod === 'doihang')>Đổi hàng</option>
         </select>
 
         <select name="status" aria-label="Trạng thái đơn hàng">
@@ -248,7 +249,7 @@
                                 ? 'order-payment-cod'
                                 : 'order-payment-online' }}">
 
-                                {{ $isCOD ? 'COD' : 'Online' }}
+                                {{ $order->isExchange() ? 'Đổi hàng' : ($isCOD ? 'COD' : 'Online') }}
 
                             </span>
                         </td>
@@ -465,6 +466,11 @@
                         <strong id="orderPaymentDeadline"></strong>
                     </div>
 
+                    <div class="order-info-item" id="orderExchangeRequestRow" hidden>
+                        <span>Yêu cầu đổi hàng:</span>
+                        <strong id="orderExchangeRequest"></strong>
+                    </div>
+
                 </div>
 
             </div>
@@ -665,12 +671,66 @@
             ></div>
 
             <div class="order-create-body">
+                @if(session('AdminVaiTro') === 'Admin' && \App\Models\DonHang::supportsReplacement())
+                    <section class="order-create-section order-replacement-panel">
+                        <h4 id="createOrderInfoTitle">THÔNG TIN ĐƠN HÀNG</h4>
+                        <div class="order-replacement-grid">
+                            <div>
+                                <label for="createOrderType">Loại đơn hàng</label>
+                                <select id="createOrderType">
+                                    <option value="MuaHang">Đơn mua hàng</option>
+                                    <option value="DoiHang">Đơn đổi hàng</option>
+                                </select>
+                            </div>
+                            <div id="createReplacementFields" hidden>
+                                <label for="createReplacementRequest">Yêu cầu đổi hàng</label>
+                                <select id="createReplacementRequest"></select>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="order-create-section" data-replacement-only hidden>
+                        <h4>2. THÔNG TIN NGƯỜI NHẬN</h4>
+                        <dl class="order-replacement-recipient order-replacement-grid">
+                            <div>
+                                <dt>Họ và tên</dt>
+                                <dd id="createReplacementName">—</dd>
+                            </div>
+                            <div>
+                                <dt>Số điện thoại</dt>
+                                <dd id="createReplacementPhone">—</dd>
+                            </div>
+                            <div class="order-replacement-address">
+                                <dt>Địa chỉ nhận hàng</dt>
+                                <dd id="createReplacementAddress">—</dd>
+                            </div>
+                        </dl>
+                    </section>
+
+                    <section class="order-create-section" data-replacement-only hidden>
+                        <h4>3. SẢN PHẨM ĐỔI HÀNG</h4>
+                        <div class="order-replacement-table-wrap">
+                            <table class="order-replacement-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Sản phẩm</th>
+                                        <th scope="col">SL</th>
+                                        <th scope="col">Đơn giá</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="createReturnedItems">
+                                    <tr><td colspan="3">Chọn yêu cầu đổi hàng để xem sản phẩm.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                @endif
 
                 {{-- ========================================
                      1. THÔNG TIN KHÁCH HÀNG
                 ======================================== --}}
 
-                <section class="order-create-section">
+                <section class="order-create-section" data-purchase-only>
 
                     <h4>1. THÔNG TIN KHÁCH HÀNG</h4>
 
@@ -771,7 +831,7 @@
                      2. THÔNG TIN NGƯỜI NHẬN
                 ======================================== --}}
 
-                <section class="order-create-section">
+                <section class="order-create-section" data-purchase-only>
 
                     <h4>2. THÔNG TIN NGƯỜI NHẬN</h4>
 
@@ -871,7 +931,7 @@
                      3. SẢN PHẨM ĐẶT HÀNG
                 ======================================== --}}
 
-                <section class="order-create-section">
+                <section class="order-create-section" data-purchase-only>
 
                     <h4>3. SẢN PHẨM ĐẶT HÀNG</h4>
 
@@ -969,12 +1029,12 @@
 
                     <h4>4. THANH TOÁN</h4>
 
-                    <div class="order-create-payment">
+                    <div class="order-create-payment" data-purchase-only>
 
                         <span>Phương thức thanh toán</span>
 
                         <span class="order-payment order-payment-cod">
-                            COD
+                            <span id="createPaymentLabel">COD</span>
                         </span>
 
                         <input
@@ -985,7 +1045,7 @@
 
                     </div>
 
-                    <div class="order-create-payment-note">
+                    <div class="order-create-payment-note" id="createPaymentNote" data-purchase-only>
                         Thanh toán khi nhận hàng
                     </div>
 
@@ -994,7 +1054,7 @@
                         {{-- Tiền sản phẩm --}}
                         <div class="order-create-summary-row">
 
-                            <span>Tiền sản phẩm</span>
+                            <span id="createSubtotalLabel">Tiền sản phẩm</span>
 
                             <strong id="createSubtotal">
                                 0đ
@@ -1014,7 +1074,7 @@
                         </div>
 
                         {{-- Giảm giá --}}
-                        <div class="order-create-summary-row">
+                        <div class="order-create-summary-row" data-purchase-only>
 
                             <span>Giảm giá</span>
 
@@ -1034,6 +1094,10 @@
                             </strong>
 
                         </div>
+
+                        <p class="order-replacement-payment-note" data-replacement-only hidden>
+                            Đơn đổi hàng không phát sinh thanh toán.
+                        </p>
 
                     </div>
 
@@ -1107,8 +1171,10 @@
         'storeUrl' => route(
             'admin.order.store'
         ),
+        'replacementOptionsUrl' => route('admin.order.replacementOptions'),
 
         'csrfToken' => csrf_token(),
+        'csrfUrl' => route('admin.order.csrfToken', [], false),
 
         'assetUrl' => asset(''),
     ]) }}"

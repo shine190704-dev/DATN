@@ -61,6 +61,56 @@
     }
 
 
+    // Chỉ gửi các dòng được chọn của đơn hàng đang hiển thị.
+    const orderSelect = dialog.querySelector('#refundOrder');
+    const products = dialog.querySelector('#refundProducts');
+    const productList = dialog.querySelector('#refundProductsList');
+    const productError = dialog.querySelector('#refundProductsError');
+
+    if (orderSelect && products && productList && productError) {
+        const syncProduct = function (checkbox) {
+            checkbox.closest('[data-refund-product]').querySelectorAll('input[name]').forEach(function (field) {
+                field.disabled = !checkbox.checked || checkbox.disabled;
+            });
+        };
+
+        const renderProducts = function () {
+            const template = document.getElementById('refund-products-' + orderSelect.value);
+            productList.replaceChildren();
+            products.hidden = !template;
+            productError.hidden = true;
+
+            if (template) {
+                productList.append(template.content.cloneNode(true));
+                productList.querySelectorAll('[data-refund-select]').forEach(syncProduct);
+            }
+        };
+
+        orderSelect.addEventListener('change', renderProducts);
+        renderProducts();
+
+        productList.addEventListener('change', function (event) {
+            if (event.target.matches('[data-refund-select]')) {
+                syncProduct(event.target);
+                productError.hidden = true;
+            }
+        });
+
+        orderSelect.form.addEventListener('submit', function (event) {
+            if (!orderSelect.reportValidity()) {
+                event.preventDefault();
+                return;
+            }
+
+            const selected = productList.querySelector('[data-refund-select]:checked:not(:disabled)');
+            if (!selected) {
+                event.preventDefault();
+                productError.hidden = false;
+                productList.querySelector('[data-refund-select]:not(:disabled)')?.focus();
+            }
+        });
+    }
+
     // ========================================
     // CHỌN ẢNH MINH CHỨNG (TỐI ĐA 5 ẢNH)
     // ========================================

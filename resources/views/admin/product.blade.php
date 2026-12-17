@@ -222,6 +222,7 @@
                                 <span>
                                     {{ $product->SoBienThe }} biến thể
                                 </span>
+                                <span>Đã bán ròng: {{ $product->SoLuongDaBanRong }}</span>
 
                             </div>
 
@@ -338,6 +339,7 @@
                                     <span>
                                         {{ $variant->MauSac }}
                                     </span>
+                                    <span>Đã bán ròng: {{ $variant->SoLuongDaBanRong }}</span>
 
                                 </div>
 

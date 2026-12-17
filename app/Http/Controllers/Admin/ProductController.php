@@ -9,6 +9,7 @@ use App\Models\HinhAnhSanPham;
 use App\Models\DanhMuc;
 use App\Models\ThuongHieu;
 use App\Models\NguoiDung;
+use App\Services\ProductSku;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -18,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
+    public function __construct(private ProductSku $sku) {}
+
     // =========================================
     // KIỂM TRA QUYỀN QUẢN LÝ SẢN PHẨM
     // =========================================
@@ -54,6 +57,7 @@ class ProductController extends Controller
         $status = $request->query('status', '');
 
         $products = SanPham::query()
+            ->leftJoinSub(\App\Services\NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'sanpham.SanPhamID')
             ->leftJoin(
                 'danhmuc as dm',
                 'sanpham.DanhMucID',
@@ -71,6 +75,7 @@ class ProductController extends Controller
                 'dm.TenDanhMuc',
                 'th.TenThuongHieu'
             )
+            ->selectRaw('COALESCE(ban.daBan, 0) AS SoLuongDaBanRong')
 
             // Tìm kiếm theo tên hoặc mã SKU
             ->when($keyword !== '', function ($query) use ($keyword) {
@@ -113,8 +118,10 @@ class ProductController extends Controller
         $productIds = $products->pluck('SanPhamID');
 
         $variants = BienThe::query()
-            ->whereIn('SanPhamID', $productIds)
-            ->orderBy('BienTheID')
+            ->leftJoinSub(\App\Services\NetSales::byVariant(), 'ban', 'ban.BienTheID', '=', 'bienthe.BienTheID')
+            ->whereIn('bienthe.SanPhamID', $productIds)
+            ->select('bienthe.*')->selectRaw('COALESCE(ban.SoLuongDaBan, 0) AS SoLuongDaBanRong')
+            ->orderBy('bienthe.BienTheID')
             ->get()
             ->groupBy('SanPhamID');
 
@@ -299,136 +306,6 @@ class ProductController extends Controller
     }
 
     // =========================================
-    // TỰ ĐỘNG SINH SKU SẢN PHẨM
-    // =========================================
-    private function generateProductSKU($brandId)
-    {
-        $brand = ThuongHieu::findOrFail($brandId);
-
-        $brandCode = strtoupper(
-            preg_replace(
-                '/[^a-zA-Z0-9]/',
-                '',
-                Str::ascii($brand->MaThuongHieu ?? '')
-            )
-        );
-
-        $prefix = substr($brandCode, 0, 3);
-
-        if ($prefix === '') {
-            $prefix = 'SP';
-        }
-
-        // Giữ định dạng SKU hiện tại
-        $maxNumber = 0;
-
-        $existingCodes = SanPham::query()
-            ->pluck('MaSKU');
-
-        foreach ($existingCodes as $code) {
-            if (preg_match('/-SP(\d+)$/', $code, $matches)) {
-                $maxNumber = max(
-                    $maxNumber,
-                    (int) $matches[1]
-                );
-            }
-        }
-
-        $number = $maxNumber + 1;
-
-        do {
-            $sku = $prefix . '-SP' .
-                str_pad($number, 3, '0', STR_PAD_LEFT);
-
-            $number++;
-
-        } while (
-            SanPham::query()
-                ->where('MaSKU', $sku)
-                ->exists()
-        );
-
-        return $sku;
-    }
-
-    // =========================================
-    // TỰ ĐỘNG SINH SKU BIẾN THỂ
-    // =========================================
-    private function generateVariantSKU(
-        $productSKU,
-        $color,
-        $size
-    ) {
-        $colorMap = [
-            'trắng' => 'T',
-            'đen' => 'D',
-            'hồng' => 'H',
-            'vàng' => 'V',
-            'nâu' => 'NA',
-            'xanh lá' => 'XL',
-            'xanh dương' => 'XD',
-            'xám' => 'X',
-            'đỏ' => 'DO',
-            'tím' => 'TI',
-            'cam' => 'C',
-            'kem' => 'K',
-            'be' => 'BE',
-        ];
-
-        $colorKey = mb_strtolower(trim($color));
-
-        $colorCode = $colorMap[$colorKey]
-            ?? strtoupper(
-                substr(
-                    preg_replace(
-                        '/[^a-zA-Z0-9]/',
-                        '',
-                        Str::ascii($color)
-                    ),
-                    0,
-                    3
-                )
-            );
-
-        $sizeCode = strtoupper(
-            preg_replace(
-                '/[^a-zA-Z0-9]/',
-                '',
-                Str::ascii(
-                    preg_replace('/\s*cm$/i', '', trim($size))
-                )
-            )
-        );
-
-        $base = substr(
-            $productSKU . '-' .
-            ($colorCode ?: 'M') .
-            ($sizeCode ?: 'S'),
-            0,
-            45
-        );
-
-        $sku = $base;
-        $suffix = 2;
-
-        while (
-            BienThe::query()
-                ->where('MaSKU', $sku)
-                ->exists()
-        ) {
-            $sku = substr(
-                $base,
-                0,
-                50 - strlen('-' . $suffix)
-            ) . '-' . $suffix;
-
-            $suffix++;
-        }
-
-        return $sku;
-    }
-
-    // =========================================
     // LƯU HÌNH ẢNH
     // =========================================
     private function saveImages(
@@ -508,16 +385,9 @@ class ProductController extends Controller
             return;
         }
 
-        (clone $query)->update([
-            'AnhDaiDien' => 0
-        ]);
-
-        HinhAnhSanPham::query()
-            ->where('SanPhamID', $productId)
-            ->where('HinhAnhSanPhamID', $selectedImage->HinhAnhSanPhamID)
-            ->update([
-                'AnhDaiDien' => 1,
-            ]);
+        foreach ($query->orderBy('HinhAnhSanPhamID')->lockForUpdate()->get() as $image) {
+            $image->update(['AnhDaiDien' => (int) ($image->getKey() === $selectedImage->getKey())]);
+        }
     }
 
     // =========================================
@@ -598,7 +468,7 @@ class ProductController extends Controller
                     'Gia' => collect($validated['variants'])
                         ->min('GiaBienThe'),
 
-                    'MaSKU' => $this->generateProductSKU(
+                    'MaSKU' => $this->sku->forProduct(
                         $validated['ThuongHieuID']
                     ),
 
@@ -630,7 +500,7 @@ class ProductController extends Controller
 
                         'SanPhamID' => $product->SanPhamID,
 
-                        'MaSKU' => $this->generateVariantSKU(
+                        'MaSKU' => $this->sku->forVariant(
                             $product->MaSKU,
                             $variant['MauSac'],
                             $variant['KichThuoc']
@@ -836,7 +706,7 @@ class ProductController extends Controller
 
                             'SanPhamID' => $id,
 
-                            'MaSKU' => $this->generateVariantSKU(
+                            'MaSKU' => $this->sku->forVariant(
                                 $product->MaSKU,
                                 $item['MauSac'],
                                 $item['KichThuoc']
@@ -896,7 +766,7 @@ class ProductController extends Controller
                             'HinhAnhSanPhamID',
                             $deletedImages
                         )
-                        ->delete();
+                        ->get()->each->delete();
                 }
 
                 // Thêm hình ảnh mới

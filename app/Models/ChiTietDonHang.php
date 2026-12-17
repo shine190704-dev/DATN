@@ -19,4 +19,14 @@ class ChiTietDonHang extends LegacyModel
         'BienTheID',
         'SanPhamID',
     ];
+
+    // Một chi tiết đơn hàng có thể có nhiều chi tiết đổi trả
+    public function chiTietYeuCauDoiTras()
+    {
+        return $this->hasMany(
+            ChiTietYeuCauDoiTra::class,
+            'ChiTietDonHangID',
+            'ChiTietDonHangID'
+        );
+    }
 }

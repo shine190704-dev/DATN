@@ -11,6 +11,10 @@ Route::prefix('admin/orders')
         Route::get('/', [OrderController::class, 'index'])
             ->name('index');
 
+        // Đồng bộ token với phiên quản trị hiện tại
+        Route::get('/csrf-token', [OrderController::class, 'csrfToken'])
+            ->name('csrfToken');
+
         // Tìm kiếm khách hàng
         Route::get('/search-customers', [OrderController::class, 'searchCustomers'])
             ->name('searchCustomers');
@@ -18,6 +22,9 @@ Route::prefix('admin/orders')
         // Tìm kiếm sản phẩm và biến thể
         Route::get('/search-products', [OrderController::class, 'searchProducts'])
             ->name('searchProducts');
+
+        Route::get('/replacement-options', [OrderController::class, 'replacementOptions'])
+            ->name('replacementOptions');
 
         // Tạo đơn hàng hộ khách hàng
         Route::post('/', [OrderController::class, 'store'])

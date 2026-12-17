@@ -5,21 +5,11 @@
 @section('content')
 
 
-@if(session('success'))
-    <script>
-        alert("{{ session('success') }}");
-    </script>
-@endif
-
-@if($errors->any())
-    <script>
-        alert("{{ $errors->first() }}");
-    </script>
-@endif
-
 <main
     class="checkout-page"
     data-subtotal="{{ $subtotal }}"
+    data-toast-message="{{ $errors->first() ?: session('success') }}"
+    data-toast-type="{{ $errors->any() ? 'error' : 'success' }}"
 >
 
     <div class="checkout-container">
