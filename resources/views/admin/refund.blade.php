@@ -329,6 +329,7 @@
                 <button type="button" class="refund-reject-btn" id="openRefundReject">Từ chối</button>
                 <button type="button" class="refund-approve-btn" id="openRefundApprove">Chấp thuận</button>
                 <button type="button" class="refund-approve-btn" id="openRefundConvert" hidden>Chuyển sang hoàn tiền</button>
+                {{-- API chi tiết quyết định hiện liên kết dựa trên tình trạng yêu cầu và tồn kho thay thế. --}}
                 <a class="refund-action-link" id="createRefundReplacement" hidden>Tạo đơn hàng thay thế</a>
                 <a class="refund-action-link" id="viewRefundReplacement" hidden></a>
                 <button type="button" class="refund-approve-btn" id="openRefundComplete" hidden>Xác nhận hoàn tiền và hoàn thành</button>

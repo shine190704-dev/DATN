@@ -174,6 +174,7 @@ class OrderStatusService
                 return false;
             }
 
+            // Chuẩn hóa vai trò do nơi gọi truyền vào rồi đối chiếu bằng bản ghi tài khoản đã khóa.
             $role = $this->normalizeActorRole($actor);
 
             if ($role === null) {
@@ -205,6 +206,7 @@ class OrderStatusService
                 return false;
             }
 
+            // Khách hàng chỉ có thể đổi trạng thái đơn thuộc chính tài khoản của mình.
             if ($role === 'KhachHang' && (int) $order->NguoiDungID !== $nguoiDungID) {
                 return false;
             }
@@ -284,6 +286,7 @@ class OrderStatusService
                     ? fn () => $this->allowsPayOSTransition($order, $targetStatus)
                     : null;
 
+                // Đơn thay thế cũng dùng luồng xác nhận hoặc hủy chung. Lịch sử đơn xác định phần kho cần điều chỉnh.
                 if (!$this->adjustStock($quantities['variants'], $stockDelta, $deducted ? 0 : -1, $verifyPayment)) {
                     return false;
                 }
@@ -295,6 +298,7 @@ class OrderStatusService
                 }
 
                 if ($replacement) {
+                    // Chỉ khi giao đổi hoàn tất mới cân đối số đã bán và đóng yêu cầu trong cùng giao dịch.
                     if ((int) $returned->sum('SoLuongDaNhan') !== array_sum($quantities['products'])) {
                         $workflow->invalid('Số lượng giao thay thế không khớp số lượng thực nhận.');
                     }
@@ -417,6 +421,8 @@ class OrderStatusService
         return $statuses[trim($status)] ?? null;
     }
 
+    // Quyền chuyển trạng thái còn phụ thuộc trạng thái hiện tại, phương thức thanh toán và loại đơn.
+    // Admin và Nhân viên xử lý các bước giao hàng. Khách hàng hoặc tác vụ hệ thống hoàn thành sau khi đã giao.
     private function isAllowedTransition(string $current, string $target, string $role, string $paymentMethod, bool $replacement): bool
     {
         if ($current === $target) {

@@ -21,6 +21,7 @@ class ReturnWorkflow
         return (int) YeuCauDoiTra::query()->whereKey($id)->value('DonHangID');
     }
 
+    // Các luồng ghi luôn khóa đơn gốc trước, rồi đến yêu cầu đổi trả để dùng cùng thứ tự khóa.
     public function lockContext(int $id, ?int $originalId = null): array
     {
         $originalId ??= $this->originalId($id);
@@ -99,11 +100,13 @@ class ReturnWorkflow
         ])->orderBy('ChiTietYeuCauDoiTraID')->when($lock, fn ($q) => $q->lockForUpdate())->get();
     }
 
+    // Bước tạo đơn thay thế hoặc hoàn tiền chỉ xét các dòng đã ghi nhận số lượng thực nhận.
     public function receivedLines(YeuCauDoiTra $refund, bool $lock = false): Collection
     {
         return $this->refundLines($refund, $lock)->filter(fn ($line) => (int) $line->SoLuongDaNhan > 0)->values();
     }
 
+    // Xác minh đơn gốc, khách hàng và dòng thực nhận thuộc cùng một yêu cầu, rồi đối chiếu lịch sử đã xử lý.
     public function verifyReceived(DonHang $original, YeuCauDoiTra $refund, Collection $lines, bool $lock = false): void
     {
         if ($original->isExchange() || (int) $original->NguoiDungID !== (int) $refund->NguoiDungID) {

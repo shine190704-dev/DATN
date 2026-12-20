@@ -18,7 +18,7 @@ class AdminDashboardController extends Controller
                 ]);
         }
 
-        // Kiểm tra quyền
+        // Kiểm tra vai trò trong session để chọn trang quản trị phù hợp.
         $vaiTro = $request->session()->get('AdminVaiTro');
 
         if (!in_array($vaiTro, ['Admin', 'NhanVien'])) {
@@ -37,6 +37,7 @@ class AdminDashboardController extends Controller
                 ]);
         }
 
+        // Trang đích tiếp tục kiểm tra tài khoản và phân quyền trước khi trả dữ liệu.
         return redirect()->route(
             $vaiTro === 'Admin'
                 ? 'admin.overview'

@@ -585,6 +585,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ĐỔI MẬT KHẨU - CHỈ ADMIN
     // =================================================
 
+    // Chỉ khởi tạo form đổi mật khẩu khi Blade đã cấp giao diện cho Admin. Endpoint tự kiểm tra quyền.
     if (
         role === 'Admin' &&
         passwordForm &&

@@ -671,7 +671,9 @@
             ></div>
 
             <div class="order-create-body">
-                @if(session('AdminVaiTro') === 'Admin' && \App\Models\DonHang::supportsReplacement())
+                {{-- Đơn đổi hàng được mở cho cả Admin và Nhân viên có quyền vào trang đơn hàng.
+                     Điều kiện ở đây kiểm tra CSDL đã hỗ trợ liên kết đơn thay thế với yêu cầu đổi trả. --}}
+                @if(\App\Models\DonHang::supportsReplacement())
                     <section class="order-create-section order-replacement-panel">
                         <h4 id="createOrderInfoTitle">THÔNG TIN ĐƠN HÀNG</h4>
                         <div class="order-replacement-grid">

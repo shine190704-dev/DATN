@@ -89,15 +89,18 @@
                                 Sửa
                             </button>
 
-                            <button
-                                type="button"
-                                class="category-btn category-btn-delete"
-                                data-brand-action="delete"
-                                data-brand-id="{{ $brand->ThuongHieuID }}"
-                                data-brand-name="{{ $brand->TenThuongHieu }}"
-                            >
-                                Xóa
-                            </button>
+                            {{-- Hiện nút Xóa cho Admin. Route DELETE kiểm tra quyền bằng RequireActiveAdmin. --}}
+                            @if (session('AdminVaiTro') === 'Admin')
+                                <button
+                                    type="button"
+                                    class="category-btn category-btn-delete"
+                                    data-brand-action="delete"
+                                    data-brand-id="{{ $brand->ThuongHieuID }}"
+                                    data-brand-name="{{ $brand->TenThuongHieu }}"
+                                >
+                                    Xóa
+                                </button>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -179,7 +182,8 @@
     </div>
 </div>
 
-{{-- Popup xác nhận xóa --}}
+{{-- Chỉ dựng popup và form gửi DELETE cho Admin. --}}
+@if (session('AdminVaiTro') === 'Admin')
 <div
     class="category-modal-overlay"
     id="brandDeleteModal"
@@ -231,6 +235,7 @@
         </form>
     </div>
 </div>
+@endif
 
 {{-- Cấu hình JavaScript --}}
 <div

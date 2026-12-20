@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\RefundController;
 
-// QUẢN LÝ YÊU CẦU HOÀN TIỀN
+// RefundController kiểm tra Admin hoặc Nhân viên đang hoạt động ở từng route quản lý đổi trả.
 Route::prefix('admin')
     ->name('admin.')
     ->group(function () {

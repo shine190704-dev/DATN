@@ -12,7 +12,7 @@ use Carbon\Carbon;
 
 class SystemLogController extends Controller
 {
-    // Kiểm tra quyền truy cập của Admin
+    // Lịch sử hệ thống chỉ mở cho vai trò Admin trong session và tài khoản Admin đang hoạt động trong CSDL.
     private function checkAdmin()
     {
         $adminID = session('AdminNguoiDungID');

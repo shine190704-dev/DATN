@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DanhGia;
-use App\Models\NguoiDung;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -13,37 +12,11 @@ use Carbon\Carbon;
 class ReviewController extends Controller
 {
     /* =========================================================
-       KIỂM TRA QUYỀN TRUY CẬP
-    ========================================================= */
-
-    private function checkAccess()
-    {
-        $adminId = session('AdminNguoiDungID');
-        $adminRole = session('AdminVaiTro');
-
-        if (!$adminId || !in_array($adminRole, ['Admin', 'NhanVien'], true)) {
-            return false;
-        }
-
-        return NguoiDung::query()
-            ->where('NguoiDungID', $adminId)
-            ->where('VaiTro', $adminRole)
-            ->where('TrangThai', 'HoatDong')
-            ->exists();
-    }
-
-
-    /* =========================================================
        DANH SÁCH ĐÁNH GIÁ
     ========================================================= */
 
     public function index(Request $request)
     {
-        // Kiểm tra quyền truy cập
-        if (!$this->checkAccess()) {
-            return redirect()->route('admin.login');
-        }
-
         // Kiểm tra dữ liệu bộ lọc
         $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
@@ -308,17 +281,6 @@ class ReviewController extends Controller
 
     public function show($id)
     {
-        // Kiểm tra quyền truy cập
-        if (!$this->checkAccess()) {
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Bạn không có quyền truy cập.',
-            ], 403);
-
-        }
-
-
         // Lấy thông tin đánh giá
         $review = DanhGia::query()
             ->with([
@@ -390,17 +352,6 @@ class ReviewController extends Controller
 
     public function updateStatus(Request $request, $id)
     {
-        // Kiểm tra quyền truy cập
-        if (!$this->checkAccess()) {
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Bạn không có quyền thực hiện thao tác này.',
-            ], 403);
-
-        }
-
-
         /* =====================================================
            KIỂM TRA TRẠNG THÁI
         ===================================================== */

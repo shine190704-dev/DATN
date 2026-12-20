@@ -1,10 +1,12 @@
 @extends('layouts.admin')
 
 @section('content')
-@vite([
-    'resources/css/admin/supplier.css',
-    'resources/js/admin/supplier.js'
-])
+{{-- SupplierController cấp canManageSuppliers từ tài khoản đã xác minh.
+     Admin nhận các nút, popup và JavaScript quản lý. Nhân viên dùng danh sách và tìm kiếm. --}}
+@vite('resources/css/admin/supplier.css')
+@if ($canManageSuppliers)
+    @vite('resources/js/admin/supplier.js')
+@endif
 
 <div class="supplier-page">
 
@@ -12,13 +14,15 @@
     <div class="supplier-heading">
         <h2>QUẢN LÝ NHÀ CUNG CẤP</h2>
 
-        <button
-            type="button"
-            class="supplier-btn supplier-btn-primary"
-            id="btnAddSupplier"
-        >
-            Thêm nhà cung cấp +
-        </button>
+        @if ($canManageSuppliers)
+            <button
+                type="button"
+                class="supplier-btn supplier-btn-primary"
+                id="btnAddSupplier"
+            >
+                Thêm nhà cung cấp +
+            </button>
+        @endif
     </div>
 
     {{-- Thông báo --}}
@@ -71,7 +75,9 @@
                     <th>Email</th>
                     <th>Địa chỉ</th>
                     <th>Trạng thái</th>
-                    <th>Chi tiết</th>
+                    @if ($canManageSuppliers)
+                        <th>Chi tiết</th>
+                    @endif
                 </tr>
             </thead>
 
@@ -101,35 +107,37 @@
                             @endif
                         </td>
 
-                        <td class="supplier-actions">
+                        @if ($canManageSuppliers)
+                            <td class="supplier-actions">
 
-                            <button
-                                type="button"
-                                class="supplier-btn supplier-btn-edit"
-                                data-supplier-action="edit"
-                                data-supplier-id="{{ $ncc->NhaCungCapID }}"
-                            >
-                                Sửa
-                            </button>
+                                <button
+                                    type="button"
+                                    class="supplier-btn supplier-btn-edit"
+                                    data-supplier-action="edit"
+                                    data-supplier-id="{{ $ncc->NhaCungCapID }}"
+                                >
+                                    Sửa
+                                </button>
 
-                            <button
-                                type="button"
-                                class="supplier-btn supplier-btn-delete"
-                                data-supplier-action="delete"
-                                data-supplier-id="{{ $ncc->NhaCungCapID }}"
-                                data-supplier-name="{{ $ncc->TenNhaCungCap }}"
-                            >
-                                Xóa
-                            </button>
+                                <button
+                                    type="button"
+                                    class="supplier-btn supplier-btn-delete"
+                                    data-supplier-action="delete"
+                                    data-supplier-id="{{ $ncc->NhaCungCapID }}"
+                                    data-supplier-name="{{ $ncc->TenNhaCungCap }}"
+                                >
+                                    Xóa
+                                </button>
 
-                        </td>
+                            </td>
+                        @endif
 
                     </tr>
 
                 @empty
 
                     <tr>
-                        <td colspan="7" class="supplier-empty">
+                        <td colspan="{{ $canManageSuppliers ? 7 : 6 }}" class="supplier-empty">
 
                             @if (!empty($search))
                                 Không tìm thấy nhà cung cấp phù hợp.
@@ -156,6 +164,7 @@
 </div>
 
 
+@if ($canManageSuppliers)
 {{-- Popup thêm / sửa nhà cung cấp --}}
 <div
     class="supplier-modal-overlay"
@@ -407,5 +416,6 @@
         'csrfToken' => csrf_token(),
     ]) }}"
 ></div>
+@endif
 
 @endsection

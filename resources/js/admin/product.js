@@ -202,7 +202,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         modal.setAttribute('aria-hidden', 'true');
 
-        if (productModal.hidden && productDeleteModal.hidden) {
+        if (productModal.hidden && (!productDeleteModal || productDeleteModal.hidden)) {
 
             document.body.style.overflow = '';
 
@@ -258,7 +258,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         productImageInput.value = '';
 
-        deleteProductButton.hidden = true;
+        if (deleteProductButton) deleteProductButton.hidden = true;
 
         get('productStatus').value = 'ChuaMoBan';
 
@@ -909,7 +909,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             renderExistingImages();
 
-            deleteProductButton.hidden = false;
+            if (deleteProductButton) deleteProductButton.hidden = false;
 
             productForm.hidden = false;
 
@@ -1192,7 +1192,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // MỞ POPUP XÁC NHẬN XÓA
     // =========================================
 
-    deleteProductButton.addEventListener('click', function () {
+    // Blade chỉ dựng nút xóa cả sản phẩm cho Admin. Nếu nút vắng mặt, bỏ qua việc gắn sự kiện.
+    deleteProductButton?.addEventListener('click', function () {
 
         if (!currentProduct || isSubmitting || isDeleting) return;
 
@@ -1221,7 +1222,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     }
 
-    get('closeProductDeleteModal').addEventListener(
+    get('closeProductDeleteModal')?.addEventListener(
 
         'click',
 
@@ -1229,7 +1230,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     );
 
-    get('cancelProductDelete').addEventListener(
+    get('cancelProductDelete')?.addEventListener(
 
         'click',
 
@@ -1242,7 +1243,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // XÁC NHẬN XÓA SẢN PHẨM
     // =========================================
 
-    confirmProductDelete.addEventListener('click', async function () {
+    confirmProductDelete?.addEventListener('click', async function () {
 
         if (!currentProduct || isDeleting || isSubmitting) return;
 
@@ -1317,7 +1318,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (event.key !== 'Escape') return;
 
-        if (!productDeleteModal.hidden) {
+        if (productDeleteModal && !productDeleteModal.hidden) {
 
             closeDeleteModal();
 

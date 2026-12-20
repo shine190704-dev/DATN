@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\SupplierController;
 
+// SupplierController cho Admin và Nhân viên xem qua GET. Thêm, sửa và xóa yêu cầu quyền Admin.
 Route::prefix('admin/suppliers')
     ->name('admin.supplier.')
     ->group(function () {

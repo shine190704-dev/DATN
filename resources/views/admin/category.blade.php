@@ -90,15 +90,19 @@
                                 Sửa
                             </button>
 
-                            <button
-                                type="button"
-                                class="category-btn category-btn-delete"
-                                data-category-action="delete"
-                                data-category-id="{{ $category->DanhMucID }}"
-                                data-category-name="{{ $category->TenDanhMuc }}"
-                            >
-                                Xóa
-                            </button>
+                            {{-- Chỉ hiện nút Xóa cho Admin. Quyền gửi yêu cầu xóa được kiểm tra ở middleware của route DELETE. --}}
+
+                            @if (session('AdminVaiTro') === 'Admin')
+                                <button
+                                    type="button"
+                                    class="category-btn category-btn-delete"
+                                    data-category-action="delete"
+                                    data-category-id="{{ $category->DanhMucID }}"
+                                    data-category-name="{{ $category->TenDanhMuc }}"
+                                >
+                                    Xóa
+                                </button>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -182,7 +186,8 @@
     </div>
 </div>
 
-{{-- Popup xác nhận xóa --}}
+{{-- Chỉ dựng popup và form xác nhận xóa cho Admin. --}}
+@if (session('AdminVaiTro') === 'Admin')
 <div
     class="category-modal-overlay"
     id="deleteModal"
@@ -234,6 +239,7 @@
         </form>
     </div>
 </div>
+@endif
 
 
 {{-- Dữ liệu cho JavaScript --}}

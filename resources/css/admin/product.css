@@ -992,7 +992,7 @@
 
 .product-modal-footer {
     display: flex;
-    justify-content: flex-end;
+    justify-content: center;
     align-items: center;
     flex-wrap: wrap;
     flex-shrink: 0;

@@ -16,6 +16,8 @@
                  MENU
             ================================================== --}}
 
+            {{-- Các điều kiện vai trò trong menu điều khiển việc hiện hoặc khóa liên kết.
+                 Khi có yêu cầu gửi đến, quyền thực hiện được xác định theo kiểm tra ở route hoặc Controller tương ứng. --}}
             <nav class="admin-sidebar-menu">
 
 
@@ -27,7 +29,7 @@
                         TỔNG QUAN
                     </div>
 
-                    {{-- Thống kê chỉ dành cho Admin --}}
+                    {{-- Admin thấy liên kết Thống kê. Nhân viên thấy mục ở trạng thái vô hiệu hóa. --}}
                     @if (session('AdminVaiTro') === 'Admin')
                     <a
                         href="{{ route('admin.overview') }}"
@@ -82,19 +84,11 @@
                     
 
 
-                    @if (session('AdminVaiTro') === 'Admin')
+                    {{-- Đổi trả mở cho Admin và Nhân viên đang hoạt động. RefundController xác minh khi truy cập. --}}
                     <a
                         href="{{ route('admin.refund.index') }}"
                         class="admin-menu-item {{ request()->routeIs('admin.refund.*') ? 'active' : '' }}"
                     >
-                    @else
-                    <a
-                        href="javascript:void(0)"
-                        class="admin-menu-item disabled"
-                        aria-disabled="true"
-                        title="Chỉ Admin được xem yêu cầu đổi trả"
-                    >
-                    @endif
 
                         <span class="admin-menu-icon">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h3"/><path d="m14 16 2 2 3-3"/></svg>
@@ -180,6 +174,7 @@
 
 
 
+                    {{-- Nhân viên có thể mở danh sách Nhà cung cấp với quyền xem. Các thao tác ghi dành cho Admin. --}}
                     <a
                         href="{{ route('admin.supplier.index') }}"
                         class="admin-menu-item {{ request()->routeIs('admin.supplier.*') ? 'active' : '' }}"
@@ -227,7 +222,7 @@
                         </span>
 
                         <span>
-                            Kho hàng/Tồn kho
+                            Tồn kho
                         </span>
 
                     </a>
@@ -274,8 +269,9 @@
 
     </a>
 
-    {{-- QUẢN LÝ ĐÁNH GIÁ --}}
+    {{-- Ẩn toàn bộ liên kết Đánh giá với Nhân viên. Nhóm route đánh giá được bảo vệ bằng RequireActiveAdmin. --}}
 
+    @if (session('AdminVaiTro') === 'Admin')
     <a
         href="{{ route('admin.review.index') }}"
         class="admin-menu-item {{ request()->routeIs('admin.review.*') ? 'active' : '' }}"
@@ -298,6 +294,7 @@
         </span>
 
     </a>
+    @endif
 
 </div>
 
@@ -312,6 +309,7 @@
                     </div>
 
 
+               {{-- Điều kiện vai trò ở đây chỉ bật hoặc tắt liên kết Mã giảm giá trên menu. --}}
                @if (session('AdminVaiTro') === 'Admin')
                     <a
                      href="{{ route('admin.promotion.index') }}"
@@ -351,7 +349,7 @@
             HỆ THỐNG
         </div>
 
-        {{-- TÀI KHOẢN NHÂN VIÊN --}}
+        {{-- Chỉ Admin có liên kết quản lý Nhân viên. EmployeeController xác minh lại khi có yêu cầu. --}}
 
         @if (session('AdminVaiTro') === 'Admin')
         <a
@@ -380,7 +378,7 @@
 
         </a>
 
-        {{-- LỊCH SỬ HỆ THỐNG --}}
+        {{-- Chỉ Admin có liên kết Lịch sử hệ thống. SystemLogController kiểm tra vai trò và trạng thái tài khoản. --}}
 
         @if (session('AdminVaiTro') === 'Admin')
         <a

@@ -16,6 +16,7 @@ class AccountController extends Controller
     // KIỂM TRA TÀI KHOẢN ĐANG ĐĂNG NHẬP
     // =================================================
 
+    // Admin và Nhân viên được xem, sửa hồ sơ của chính tài khoản lấy từ session.
     private function checkAccess(bool $adminOnly = false): NguoiDung
     {
         $nguoiDungID = session('AdminNguoiDungID');
@@ -28,6 +29,7 @@ class AccountController extends Controller
             'Bạn không có quyền truy cập.'
         );
 
+        // Dùng tài khoản đang hoạt động có vai trò khớp session, không nhận ID tài khoản từ form.
         $account = NguoiDung::query()
             ->where('NguoiDungID', $nguoiDungID)
             ->where('VaiTro', $vaiTro)
@@ -40,6 +42,7 @@ class AccountController extends Controller
             'Tài khoản không tồn tại hoặc đã bị khóa.'
         );
 
+        // Luồng đổi mật khẩu bật adminOnly để kiểm tra thêm vai trò Admin.
         if ($adminOnly) {
             abort_unless(
                 $account->VaiTro === 'Admin',

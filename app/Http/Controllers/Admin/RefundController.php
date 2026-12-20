@@ -41,6 +41,8 @@ class RefundController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    // Admin và Nhân viên đang hoạt động được xem và xử lý yêu cầu đổi trả.
+    // ID trả về dùng để lưu người xử lý và ghi nhật ký theo tài khoản đã được xác minh.
     private function authorizeRefundManager(): int
     {
         $adminId = session('AdminNguoiDungID');
@@ -48,14 +50,14 @@ class RefundController extends Controller
 
         if (
             !$adminId ||
-            $role !== 'Admin'
+            !in_array($role, ['Admin', 'NhanVien'], true)
         ) {
             abort(403, 'Bạn không có quyền truy cập chức năng này.');
         }
 
         $admin = NguoiDung::where('NguoiDungID', $adminId)
             ->where('TrangThai', 'HoatDong')
-            ->where('VaiTro', 'Admin')
+            ->where('VaiTro', $role)
             ->first();
 
         if (!$admin) {
@@ -221,6 +223,7 @@ class RefundController extends Controller
         if ($exchange && $refund->CanProcess && !$refund->CanApprove && !$refund->CanConvert) {
             $refund->SettlementError = 'Chưa xác định được tồn kho của biến thể gốc.';
         }
+        // Chỉ chuẩn bị thao tác tiếp theo sau khi đã nhận hàng và chưa có đơn thay thế còn hiệu lực.
         if ($status === YeuCauDoiTra::STATUS_RECEIVED && !$replacement) {
             try {
                 $original = DonHang::query()->findOrFail($refund->DonHangID);
@@ -247,6 +250,7 @@ class RefundController extends Controller
         }
         $refund->ReplacementCode = $replacement?->MaDonHang;
         $refund->ReplacementUrl = $replacement ? route('admin.order.index', ['don_hang' => $replacement->getKey()]) : null;
+        // doi_hang mở sẵn popup tạo đơn và chọn yêu cầu này. Đơn chỉ được lưu sau khi gửi form.
         $refund->ReplacementCreateUrl = $refund->CanCreateReplacement ? route('admin.order.index', ['doi_hang' => $refund->getKey()]) : null;
         $refund->RefundQuote = $refund->CanCompleteReturn ? array_sum($amounts) : null;
 

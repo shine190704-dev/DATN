@@ -14,7 +14,8 @@ class PromotionController extends Controller
 {
 
 /**
- * Chỉ Admin được sử dụng chức năng quản lý mã khuyến mãi.
+ * Kiểm tra vai trò Admin trong session nếu hàm được gọi.
+ * Hiện các action chưa gọi hàm này. Việc khóa mục trên menu chỉ điều khiển giao diện.
  */
 private function authorizeAdmin()
 {

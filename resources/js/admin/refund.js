@@ -455,6 +455,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         renderResult(data);
 
+        // Dùng các cờ từ API chi tiết để hiện nút phù hợp với trạng thái hiện tại.
+        // Mỗi endpoint kiểm tra lại điều kiện khi người dùng thực hiện thao tác.
         el.openApprove.hidden = !data.CanApprove;
         el.openReject.hidden = !data.CanProcess;
         el.openConvert.hidden = !data.CanConvert;
@@ -468,6 +470,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el.completeForm.action = button.dataset.completeUrl;
         el.completeForm.elements.SoTienHoan.value = data.RefundQuote ?? '';
         el.quoteAmount.textContent = formatMoney(data.RefundQuote);
+        // Liên kết mang mã yêu cầu sang trang đơn hàng để mở sẵn form tạo đơn thay thế.
         if (data.ReplacementCreateUrl) el.createReplacement.href = data.ReplacementCreateUrl;
         if (data.ReplacementUrl) {
             el.viewReplacement.href = data.ReplacementUrl;

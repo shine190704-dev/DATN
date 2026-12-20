@@ -41,6 +41,7 @@ class AdminAuditObserver
         }
     }
 
+    // Xác định phân hệ theo tên route và HTTP method để middleware chỉ áp dụng cho các thao tác ghi đã đăng ký.
     public static function section(Request $request): ?array
     {
         $route = explode('.', $request->route()?->getName() ?? '', 3);

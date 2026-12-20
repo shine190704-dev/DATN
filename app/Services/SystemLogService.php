@@ -29,6 +29,7 @@ class SystemLogService
         return Schema::hasColumns('nhatkyhethong', ['DoiTuongID', 'DuLieuCu', 'DuLieuMoi']);
     }
 
+    // Tra vai trò và trạng thái hiện tại theo ID tài khoản. Nơi gọi kiểm tra thêm quyền cần thiết của từng thao tác.
     public static function activeActor(?int $id): ?NguoiDung
     {
         if (!$id) {

@@ -104,7 +104,7 @@
                 Chỉnh sửa thông tin
             </button>
 
-            {{-- Chỉ Admin được đổi mật khẩu --}}
+            {{-- Nút Đổi mật khẩu chỉ hiện cho Admin. AccountController kiểm tra quyền khi lưu mật khẩu. --}}
 
             @if ($account->VaiTro === 'Admin')
 

@@ -13,8 +13,9 @@ class SupplierControllerTest extends TestCase
     {
         parent::setUp();
 
-        Schema::dropIfExists('nhacungcap');
-        Schema::dropIfExists('nguoidung');
+        $this->assertSame('sqlite', config('database.default'));
+        $this->assertSame(':memory:', config('database.connections.sqlite.database'));
+        $this->assertEmpty(config('database.connections.sqlite.url'));
 
         Schema::create('nguoidung', function (Blueprint $table): void {
             $table->increments('NguoiDungID');
@@ -33,10 +34,54 @@ class SupplierControllerTest extends TestCase
         });
 
         DB::table('nguoidung')->insert([
-            'NguoiDungID' => 1,
-            'VaiTro' => 'Admin',
-            'TrangThai' => 'HoatDong',
+            ['NguoiDungID' => 1, 'VaiTro' => 'Admin', 'TrangThai' => 'HoatDong'],
+            ['NguoiDungID' => 2, 'VaiTro' => 'NhanVien', 'TrangThai' => 'HoatDong'],
+            ['NguoiDungID' => 3, 'VaiTro' => 'NhanVien', 'TrangThai' => 'DaKhoa'],
         ]);
+    }
+
+    public function test_employee_can_search_and_view_suppliers_without_editing_them(): void
+    {
+        $supplier = $this->validSupplierData(['TrangThai' => 'HoatDong']);
+        $id = DB::table('nhacungcap')->insertGetId($supplier);
+        DB::table('nhacungcap')->insert($this->validSupplierData([
+            'TenNhaCungCap' => 'Cơ sở khác', 'SoDienThoai' => '0900000001', 'Email' => 'other@example.test',
+        ]));
+        $this->withoutVite()->withSession(['AdminNguoiDungID' => 2, 'AdminVaiTro' => 'NhanVien']);
+
+        $this->get(route('admin.supplier.index', ['search' => $supplier['SoDienThoai']]))->assertOk()
+            ->assertSee($supplier['TenNhaCungCap'])->assertDontSee('Cơ sở khác')
+            ->assertDontSee('id="btnAddSupplier"', false)
+            ->assertDontSee('data-supplier-action="edit"', false)
+            ->assertDontSee('data-supplier-action="delete"', false)
+            ->assertDontSee('id="supplierPageConfig"', false);
+        $this->getJson(route('admin.supplier.show', $id))->assertOk()->assertJsonPath('data.NhaCungCapID', $id);
+        $this->postJson(route('admin.supplier.store'), $supplier)->assertForbidden();
+        $this->putJson(route('admin.supplier.update', $id), $supplier)->assertForbidden();
+        $this->deleteJson(route('admin.supplier.destroy', $id))->assertForbidden();
+        $this->assertDatabaseHas('nhacungcap', ['NhaCungCapID' => $id, ...$supplier]);
+    }
+
+    public function test_supplier_reads_require_an_active_management_account_with_a_matching_role(): void
+    {
+        $this->get(route('admin.supplier.index'))->assertForbidden();
+
+        foreach ([[2, 'Admin'], [3, 'NhanVien']] as [$id, $role]) {
+            $this->withSession(['AdminNguoiDungID' => $id, 'AdminVaiTro' => $role]);
+            $this->get(route('admin.supplier.index'))->assertForbidden();
+            $this->getJson(route('admin.supplier.show', 1))->assertForbidden();
+        }
+    }
+
+    public function test_admin_still_sees_supplier_management_controls(): void
+    {
+        DB::table('nhacungcap')->insert($this->validSupplierData(['TrangThai' => 'HoatDong']));
+        $this->withoutVite()->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+
+        $this->get(route('admin.supplier.index'))->assertOk()
+            ->assertSee('id="btnAddSupplier"', false)
+            ->assertSee('data-supplier-action="edit"', false)
+            ->assertSee('data-supplier-action="delete"', false);
     }
 
     public function test_supplier_phone_must_be_exactly_ten_digits(): void

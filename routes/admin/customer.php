@@ -7,7 +7,7 @@ Route::prefix('admin/customers')
     ->name('admin.customer.')
     ->group(function () {
 
-        // Danh sách khách hàng
+        // Admin và Nhân viên đang hoạt động được xem danh sách và chi tiết khách hàng.
         Route::get('/', [CustomerController::class, 'index'])
             ->name('index');
 
@@ -16,7 +16,7 @@ Route::prefix('admin/customers')
             ->whereNumber('id')
             ->name('show');
 
-        // Khóa hoặc mở khóa tài khoản
+        // Cả khóa và mở khóa dùng cùng route. updateStatus() kiểm tra quyền Admin trước khi lưu.
         Route::patch('/{id}/status', [CustomerController::class, 'updateStatus'])
             ->whereNumber('id')
             ->name('updateStatus');

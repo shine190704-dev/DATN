@@ -11,6 +11,8 @@ use Tests\TestCase;
 
 class AdminRefundControllerTest extends TestCase
 {
+    private const EMPLOYEE_ID = 3;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -37,6 +39,7 @@ class AdminRefundControllerTest extends TestCase
         DB::table('nguoidung')->insert([
             ['Ho' => 'Nguyễn', 'Ten' => 'Quản trị', 'Email' => 'admin@example.test', 'VaiTro' => 'Admin', 'TrangThai' => 'HoatDong'],
             ['Ho' => 'Phạm', 'Ten' => 'Khách', 'Email' => 'customer@example.test', 'VaiTro' => 'KhachHang', 'TrangThai' => 'HoatDong'],
+            ['Ho' => 'Lê', 'Ten' => 'Nhân viên', 'Email' => 'employee@example.test', 'VaiTro' => 'NhanVien', 'TrangThai' => 'HoatDong'],
         ]);
 
         Schema::create('donhang', function (Blueprint $table): void {
@@ -259,6 +262,78 @@ class AdminRefundControllerTest extends TestCase
         $this->assertSame(1, $refund->NguoiXuLyID);
         $this->assertNotNull($refund->NgayXuLy);
         $this->assertSame($order, (array) DB::table('donhang')->first());
+    }
+
+    public function test_employee_can_manage_return_requests_and_record_a_refund(): void
+    {
+        $this->withSession(['AdminNguoiDungID' => self::EMPLOYEE_ID, 'AdminVaiTro' => 'NhanVien']);
+        DB::table('donhang')->where('DonHangID', 1)->update(['TongTien' => 180000]);
+        $variant = $this->exchangeProduct(9, 0);
+        $refund = $this->createRefund();
+        $line = $this->createLine($refund, ['BienTheID' => $variant, 'SanPhamID' => 9]);
+
+        $this->get(route('admin.refund.index'))->assertOk()
+            ->assertSee('href="' . route('admin.refund.index') . '"', false);
+        $this->getJson(route('admin.refund.show', $refund))->assertOk()->assertJsonPath('data.CanConvert', true);
+        $this->post(route('admin.refund.convert', $refund))->assertRedirect(route('admin.refund.index'));
+        $this->post(route('admin.refund.receive', $refund), ['ChiTiets' => [$this->receipt($line, 1, 1, true)]])
+            ->assertRedirect(route('admin.refund.index'));
+        $this->getJson(route('admin.refund.show', $refund))->assertOk()->assertJsonPath('data.RefundQuote', 60000);
+        $this->post(route('admin.refund.completeReturn', $refund), ['DaHoanTien' => 1, 'SoTienHoan' => 60000])
+            ->assertRedirect(route('admin.refund.index'));
+        $this->assertDatabaseHas('yeucaudoitra', [
+            'YeuCauDoiTraID' => $refund->getKey(), 'LoaiYeuCau' => 'TraHang', 'TrangThai' => 'HoanThanh',
+            'NguoiXuLyID' => self::EMPLOYEE_ID, 'SoTienHoan' => 60000,
+        ]);
+        $this->assertDatabaseHas('nhatkyhethong', ['HanhDong' => 'HoanTien', 'NguoiThaoTacID' => self::EMPLOYEE_ID]);
+
+        $rejected = $this->createRefund();
+        $this->post(route('admin.refund.reject', $rejected), ['GhiChuXuLy' => 'Minh chứng chưa đủ'])
+            ->assertRedirect(route('admin.refund.index'));
+        $this->assertDatabaseHas('yeucaudoitra', [
+            'YeuCauDoiTraID' => $rejected->getKey(), 'TrangThai' => 'TuChoi', 'NguoiXuLyID' => self::EMPLOYEE_ID,
+        ]);
+    }
+
+    public function test_employee_can_approve_an_exchange_and_create_its_replacement(): void
+    {
+        $this->withSession(['AdminNguoiDungID' => self::EMPLOYEE_ID, 'AdminVaiTro' => 'NhanVien']);
+        $variant = $this->exchangeProduct(9, 3);
+        $refund = $this->createRefund();
+        $line = $this->createLine($refund, ['BienTheID' => $variant, 'SanPhamID' => 9]);
+
+        $this->post(route('admin.refund.approve', $refund))->assertRedirect(route('admin.refund.index'));
+        $this->assertSame(self::EMPLOYEE_ID, $refund->fresh()->NguoiXuLyID);
+        $this->post(route('admin.refund.receive', $refund), ['ChiTiets' => [$this->receipt($line, 1)]])
+            ->assertRedirect(route('admin.refund.index'));
+        $orderUrl = route('admin.order.index', ['doi_hang' => $refund->getKey()]);
+        $this->getJson(route('admin.refund.show', $refund))->assertOk()->assertJsonPath('data.ReplacementCreateUrl', $orderUrl);
+        $this->get($orderUrl)->assertOk()->assertSee('id="createReplacementRequest"', false);
+        $this->getJson(route('admin.order.replacementOptions'))->assertOk()->assertJsonPath('data.0.id', $refund->getKey());
+        $replacement = $this->storeReplacement($refund, $variant)->assertCreated()->json('data.DonHangID');
+        $this->assertDatabaseHas('donhang', [
+            'DonHangID' => $replacement, 'YeuCauDoiTraID' => $refund->getKey(),
+            'NguoiTaoDonID' => self::EMPLOYEE_ID, 'TongTien' => 0,
+        ]);
+        $this->assertDatabaseHas('nhatkyhethong', ['HanhDong' => 'TaoDonThayThe', 'NguoiThaoTacID' => self::EMPLOYEE_ID]);
+    }
+
+    public function test_refund_management_denies_customers_mismatched_roles_and_locked_employees(): void
+    {
+        $refund = $this->createRefund();
+        DB::table('nguoidung')->where('NguoiDungID', self::EMPLOYEE_ID)->update(['TrangThai' => 'DaKhoa']);
+
+        foreach ([[2, 'KhachHang'], [2, 'NhanVien'], [self::EMPLOYEE_ID, 'NhanVien']] as [$id, $role]) {
+            $this->withSession(['AdminNguoiDungID' => $id, 'AdminVaiTro' => $role]);
+            $this->get(route('admin.refund.index'))->assertForbidden();
+            $this->getJson(route('admin.refund.show', $refund))->assertForbidden();
+            $this->postJson(route('admin.refund.approve', $refund))->assertForbidden();
+            $this->postJson(route('admin.refund.completeReturn', $refund))->assertForbidden();
+            $this->getJson(route('admin.order.replacementOptions'))->assertForbidden();
+            $this->storeReplacement($refund, 1)->assertForbidden();
+        }
+
+        $this->assertSame(YeuCauDoiTra::STATUS_PENDING, $refund->fresh()->TrangThai);
     }
 
     public function test_admin_cannot_process_canceled_or_previously_processed_requests(): void
@@ -669,6 +744,11 @@ class AdminRefundControllerTest extends TestCase
             'DiaChi' => 'Địa chỉ giao hàng', 'ThanhPho' => 'Tỉnh Đồng Nai',
             'items' => [['BienTheID' => $variant, 'SoLuong' => 1]],
         ])->assertCreated()->assertJsonPath('data.total', 95000)->json('data.DonHangID');
+        $this->getJson(route('admin.order.show', $id))->assertOk()
+            ->assertJsonPath('data.items.0.ThanhTien', 60000)
+            ->assertJsonPath('data.subtotal', 60000)
+            ->assertJsonPath('data.shippingFee', 35000)
+            ->assertJsonPath('data.actions', ['DaXacNhan', 'DaHuy']);
         $this->assertDatabaseHas('donhang', ['DonHangID' => $id, 'LoaiDonHang' => 'MuaHang',
             'YeuCauDoiTraID' => null, 'PhuongThucThanhToan' => 'cod', 'TongTien' => 95000, 'PhiVanChuyen' => 35000]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 4, 'SoLuongTamGiu' => 1]);

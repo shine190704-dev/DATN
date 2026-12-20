@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\ProductController;
+use App\Http\Middleware\RequireActiveAdmin;
 
 Route::prefix('admin/products')
     ->name('admin.product.')
@@ -25,8 +26,9 @@ Route::prefix('admin/products')
             ->whereNumber('id')
             ->name('update');
 
-        // Xóa sản phẩm
+        // Xóa cả sản phẩm chỉ dành cho Admin. Quyền sửa sản phẩm và biến thể dùng kiểm tra riêng của Controller.
         Route::delete('/{id}', [ProductController::class, 'destroy'])
             ->whereNumber('id')
+            ->middleware(RequireActiveAdmin::class)
             ->name('destroy');
     });

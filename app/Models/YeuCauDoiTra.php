@@ -84,6 +84,8 @@ class YeuCauDoiTra extends LegacyModel
         return $this->hasMany(DonHang::class, 'YeuCauDoiTraID');
     }
 
+    // Đơn thay thế chưa hủy, kể cả đơn đã giao xong, giữ liên kết để tránh tạo trùng.
+    // Đơn đã hủy vẫn có trong lịch sử và được loại khỏi kiểm tra này khi tạo lại.
     public function donThayTheHieuLuc()
     {
         return $this->hasOne(DonHang::class, 'YeuCauDoiTraID')

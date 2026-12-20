@@ -1175,6 +1175,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function showReturnedItems() {
+        // Hiện người nhận từ đơn gốc và các dòng thực nhận mà API đã trả về theo yêu cầu đang chọn.
         const choice = replacementOptions.get(replacementSelect.value);
         setText('createReplacementName', choice?.name || '—');
         setText('createReplacementPhone', choice?.phone || '—');
@@ -1202,6 +1203,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     async function loadReplacementOptions(selected = '') {
+        // Tải danh sách đủ điều kiện từ backend. Mã trên URL chỉ được chọn nếu vẫn có trong danh sách.
         replacementSelect.disabled = true;
         replacementSelect.replaceChildren(new Option('Đang tải yêu cầu…', ''));
         showReturnedItems();
@@ -2272,6 +2274,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (isReplacement()) {
             payload.LoaiDonHang = 'DoiHang';
             payload.YeuCauDoiTraID = Number(replacementSelect.value);
+            // Gộp số lượng nếu nhiều dòng thực nhận cùng một biến thể. Server đối chiếu lại khi lưu.
             const quantities = new Map();
             for (const item of replacementOptions.get(replacementSelect.value).items) {
                 quantities.set(item.id, (quantities.get(item.id) ?? 0) + item.quantity);
@@ -2377,6 +2380,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (isReplacement()) loadReplacementOptions();
     });
     replacementSelect?.addEventListener('change', showReturnedItems);
+    // Liên kết từ trang đổi trả dùng doi_hang để mở popup ở chế độ đơn đổi và điền yêu cầu đang xử lý.
     const requestedAction = new URLSearchParams(window.location.search);
     if (orderType && /^\d+$/.test(requestedAction.get('doi_hang') ?? '')) {
         openCreateModal();

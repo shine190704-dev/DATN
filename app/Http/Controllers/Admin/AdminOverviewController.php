@@ -29,6 +29,7 @@ class AdminOverviewController extends Controller
             return $redirect;
         }
 
+        // Phiên quản trị hợp lệ chưa đủ để xem thống kê. Chỉ Admin được vào trang này.
         abort_unless(
             $request->session()->get('AdminVaiTro') === 'Admin',
             403,
@@ -268,6 +269,7 @@ class AdminOverviewController extends Controller
 
         $vaiTro = $session->get('AdminVaiTro');
 
+        // Tài khoản đang hoạt động và vai trò trong CSDL phải khớp với phiên đăng nhập.
         $taiKhoan = NguoiDung::query()
             ->where(
                 'NguoiDungID',
@@ -281,6 +283,7 @@ class AdminOverviewController extends Controller
             !in_array($vaiTro, ['Admin', 'NhanVien'], true)
             || !$taiKhoan
         ) {
+            // Xóa thông tin phiên cũ khi quyền hoặc trạng thái tài khoản đã thay đổi.
             $session->forget([
                 'AdminNguoiDungID',
                 'AdminHo',

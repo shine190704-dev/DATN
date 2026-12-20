@@ -350,6 +350,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function renderStatusButton(status) {
 
+        // Dựa vào vai trò để cập nhật nhãn nút trên giao diện. Quyền đổi trạng thái được kiểm tra tại API.
         if (!toggleStatusBtn || role !== 'Admin') return;
 
         if (status === 'HoatDong') {
@@ -597,6 +598,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function updateCustomerStatus() {
 
+        // Chỉ gửi thao tác từ popup Admin ở trạng thái hợp lệ. Server kiểm tra lại trước khi cập nhật.
         if (
             role !== 'Admin' ||
             !currentCustomer ||

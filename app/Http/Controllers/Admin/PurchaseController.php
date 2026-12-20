@@ -16,7 +16,7 @@ use Carbon\Carbon;
 
 class PurchaseController extends Controller
 {
-    // Kiểm tra quyền quản lý nhập hàng
+    // Admin và Nhân viên được quản lý nhập hàng nếu tài khoản đang hoạt động và vai trò khớp session.
     private function authorizePurchaseManager(): NguoiDung
     {
         $nguoiDung = NguoiDung::find(session('AdminNguoiDungID'));

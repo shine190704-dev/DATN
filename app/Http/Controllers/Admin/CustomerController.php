@@ -14,6 +14,7 @@ class CustomerController extends Controller
     // 1. KIỂM TRA QUYỀN TRUY CẬP
     // ========================================
 
+    // Danh sách và chi tiết khách hàng cho phép Admin hoặc Nhân viên đang hoạt động.
     private function checkAccess($adminOnly = false)
     {
         $userId = session('AdminNguoiDungID');
@@ -23,6 +24,7 @@ class CustomerController extends Controller
             abort(403, 'Bạn không có quyền truy cập.');
         }
 
+        // Vai trò trong phiên phải còn khớp với vai trò thực tế của người thao tác.
         $user = NguoiDung::where('NguoiDungID', $userId)
             ->where('VaiTro', $role)
             ->where('TrangThai', 'HoatDong')
@@ -169,7 +171,7 @@ class CustomerController extends Controller
 
     public function updateStatus(Request $request, $id)
     {
-        // Chỉ Admin được thay đổi trạng thái
+        // Cả khóa và mở khóa dùng route này. Chỉ Admin được thay đổi trạng thái, kể cả khi gửi PATCH trực tiếp.
         $this->checkAccess(true);
 
         $validated = $request->validate([
@@ -181,6 +183,7 @@ class CustomerController extends Controller
 
         return DB::transaction(function () use ($validated, $id) {
 
+            // Endpoint này chỉ được tác động vào tài khoản KhachHang, kể cả khi ID gửi lên thuộc tài khoản khác.
             $customer = NguoiDung::where('NguoiDungID', $id)
                 ->where('VaiTro', 'KhachHang')
                 ->lockForUpdate()

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\NhaCungCap;
 use App\Models\NguoiDung;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -12,25 +13,18 @@ use Illuminate\Validation\Rule;
 class SupplierController extends Controller
 {
     /* =========================================
-       1. KIỂM TRA QUYỀN QUẢN TRỊ VIÊN
+       1. KIỂM TRA QUYỀN TRUY CẬP
     ========================================= */
 
-    private function checkAdmin()
+    // Danh sách và chi tiết dùng adminOnly: false để Nhân viên được xem.
+    // Mặc định yêu cầu Admin cho các thao tác thêm, sửa và xóa nhà cung cấp.
+    private function authorizeSupplierAccess(bool $adminOnly = true): NguoiDung
     {
-        $nguoiDungID = session('AdminNguoiDungID');
+        $actor = SystemLogService::activeActor((int) session('AdminNguoiDungID'));
+        abort_unless($actor && $actor->VaiTro === session('AdminVaiTro'), 403, 'Bạn không có quyền xem nhà cung cấp.');
+        abort_if($adminOnly && $actor->VaiTro !== 'Admin', 403, 'Chỉ Admin mới có quyền thay đổi nhà cung cấp.');
 
-        if (!$nguoiDungID) {
-            abort(403, 'Vui lòng đăng nhập.');
-        }
-
-        $admin = NguoiDung::where('NguoiDungID', $nguoiDungID)
-            ->where('VaiTro', 'Admin')
-            ->where('TrangThai', 'HoatDong')
-            ->first();
-
-        if (!$admin || session('AdminVaiTro') !== 'Admin') {
-            abort(403, 'Bạn không có quyền quản lý nhà cung cấp.');
-        }
+        return $actor;
     }
 
 
@@ -40,7 +34,9 @@ class SupplierController extends Controller
 
     public function index(Request $request)
     {
-        $this->checkAdmin();
+        $actor = $this->authorizeSupplierAccess(adminOnly: false);
+        // Blade dùng vai trò đã xác minh để quyết định có hiển thị các nút quản lý hay không.
+        $canManageSuppliers = $actor->VaiTro === 'Admin';
 
         $search = trim($request->input('search', ''));
 
@@ -67,7 +63,8 @@ class SupplierController extends Controller
 
         return view('admin.supplier', compact(
             'nhaCungCaps',
-            'search'
+            'search',
+            'canManageSuppliers'
         ));
     }
 
@@ -78,7 +75,7 @@ class SupplierController extends Controller
 
     public function store(Request $request)
     {
-        $this->checkAdmin();
+        $this->authorizeSupplierAccess();
 
         $data = $this->validateSupplier($request);
 
@@ -101,7 +98,7 @@ class SupplierController extends Controller
 
     public function show($id)
     {
-        $this->checkAdmin();
+        $this->authorizeSupplierAccess(adminOnly: false);
 
         $nhaCungCap = NhaCungCap::findOrFail($id);
 
@@ -118,7 +115,7 @@ class SupplierController extends Controller
 
     public function update(Request $request, $id)
     {
-        $this->checkAdmin();
+        $this->authorizeSupplierAccess();
 
         $nhaCungCap = NhaCungCap::findOrFail($id);
 
@@ -142,7 +139,7 @@ class SupplierController extends Controller
 
 public function destroy($id)
 {
-    $this->checkAdmin();
+    $this->authorizeSupplierAccess();
 
     try {
 

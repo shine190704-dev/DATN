@@ -23,10 +23,11 @@ Route::prefix('admin/orders')
         Route::get('/search-products', [OrderController::class, 'searchProducts'])
             ->name('searchProducts');
 
+        // Trả danh sách yêu cầu đổi hàng đủ điều kiện cho popup của Admin và Nhân viên.
         Route::get('/replacement-options', [OrderController::class, 'replacementOptions'])
             ->name('replacementOptions');
 
-        // Tạo đơn hàng hộ khách hàng
+        // Cùng route tạo đơn đặt hộ và đơn thay thế. Controller phân biệt theo LoaiDonHang.
         Route::post('/', [OrderController::class, 'store'])
             ->name('store');
 

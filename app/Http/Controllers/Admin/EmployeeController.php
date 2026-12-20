@@ -17,6 +17,7 @@ class EmployeeController extends Controller
     |--------------------------------------------------------------------------
     */
 
+    // Các thao tác quản lý tài khoản Nhân viên yêu cầu Admin đang hoạt động, khớp với phiên đăng nhập.
     private function checkAdmin()
     {
         $adminID = session('AdminNguoiDungID');
@@ -152,6 +153,7 @@ public function store(Request $request)
     {
         $this->checkAdmin();
 
+        // Chỉ lấy bản ghi Nhân viên để ID trên URL không trỏ sang tài khoản Admin hoặc Khách hàng.
         $employee = NguoiDung::where('NguoiDungID', $id)
             ->where('VaiTro', 'NhanVien')
             ->firstOrFail();

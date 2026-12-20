@@ -89,7 +89,8 @@ class AdminAuthController extends Controller
         // Chống Session Fixation
         $request->session()->regenerate();
 
-        // Lưu session Admin
+        // Lưu ID và vai trò thật từ CSDL vào session dùng chung cho Admin và Nhân viên.
+        // Các route và Controller dựa vào phiên này để kiểm tra quyền theo từng chức năng.
         session([
             'AdminNguoiDungID' => $nguoiDung->NguoiDungID,
             'AdminHo' => $nguoiDung->Ho,
@@ -99,6 +100,7 @@ class AdminAuthController extends Controller
         ]);
         $this->logSession((int) $nguoiDung->getKey(), true);
 
+        // Admin vào Thống kê, Nhân viên vào Đơn hàng vì Thống kê cần quyền Admin.
         return redirect()
             ->route(
                 $nguoiDung->VaiTro === 'Admin'

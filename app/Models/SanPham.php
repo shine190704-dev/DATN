@@ -13,7 +13,6 @@ class SanPham extends LegacyModel
         'MoTa',
         'Gia',
         'ChatLieu',
-        'BoLoc',
         'MaSKU',
         'NoiBat',
         'DaBan',

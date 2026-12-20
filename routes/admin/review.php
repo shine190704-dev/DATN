@@ -2,9 +2,13 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\ReviewController;
+use App\Http\Middleware\RequireActiveAdmin;
 
+// Mọi route trong nhóm quản lý đánh giá đều yêu cầu Admin, kể cả danh sách và chi tiết.
+// Các route khách hàng viết và xem đánh giá được khai báo riêng.
 Route::prefix('admin/reviews')
     ->name('admin.review.')
+    ->middleware(RequireActiveAdmin::class)
     ->group(function () {
 
         // Danh sách đánh giá

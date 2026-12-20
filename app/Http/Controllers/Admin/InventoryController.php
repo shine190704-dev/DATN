@@ -21,6 +21,7 @@ class InventoryController extends Controller
             return redirect()->route('admin.login');
         }
 
+        // Tra vai trò trực tiếp từ CSDL theo ID trong session. Admin và Nhân viên đang hoạt động đều được xem kho.
         $nguoiDung = NguoiDung::where('NguoiDungID', $adminID)
             ->where('TrangThai', 'HoatDong')
             ->whereIn('VaiTro', ['Admin', 'NhanVien'])

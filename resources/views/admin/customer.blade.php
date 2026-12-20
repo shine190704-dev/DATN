@@ -461,7 +461,7 @@
 
             </button>
 
-            {{-- Chỉ Admin được khóa hoặc mở khóa --}}
+            {{-- Nút khóa hoặc mở khóa chỉ hiện cho Admin. CustomerController kiểm tra lại vai trò khi nhận PATCH. --}}
 
             @if (session('AdminVaiTro') === 'Admin')
 
@@ -483,7 +483,7 @@
 </div>
 
 {{-- ========================================
-     5. POPUP XÁC NHẬN KHÓA / MỞ KHÓA
+     5. POPUP XÁC NHẬN KHÓA / MỞ KHÓA - CHỈ HIỂN THỊ CHO ADMIN
 ======================================== --}}
 
 @if (session('AdminVaiTro') === 'Admin')

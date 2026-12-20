@@ -824,14 +824,17 @@
 
             <div class="product-modal-footer">
 
-                <button
-                    type="button"
-                    id="deleteProductButton"
-                    class="product-delete-btn"
-                    hidden
-                >
-                    Xóa sản phẩm
-                </button>
+                {{-- Chỉ Admin thấy nút xóa cả sản phẩm. Nút này gửi đến route có RequireActiveAdmin. --}}
+                @if (session('AdminVaiTro') === 'Admin')
+                    <button
+                        type="button"
+                        id="deleteProductButton"
+                        class="product-delete-btn"
+                        hidden
+                    >
+                        Xóa sản phẩm
+                    </button>
+                @endif
 
                 <button
                     type="button"
@@ -917,9 +920,10 @@
 
 
 {{-- ========================================
-    POPUP XÁC NHẬN XÓA SẢN PHẨM
+    POPUP XÁC NHẬN XÓA SẢN PHẨM - CHỈ HIỂN THỊ CHO ADMIN
 ========================================= --}}
 
+@if (session('AdminVaiTro') === 'Admin')
 <div
     class="product-modal-overlay"
     id="productDeleteModal"
@@ -1002,6 +1006,7 @@
     </div>
 
 </div>
+@endif
 
 
 {{-- ========================================

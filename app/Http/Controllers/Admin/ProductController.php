@@ -24,6 +24,8 @@ class ProductController extends Controller
     // =========================================
     // KIỂM TRA QUYỀN QUẢN LÝ SẢN PHẨM
     // =========================================
+    // Cho phép Admin và Nhân viên đang hoạt động quản lý sản phẩm theo quyền chung.
+    // Route xóa cả sản phẩm áp dụng thêm RequireActiveAdmin trước khi vào destroy().
     private function authorizeProductManager()
     {
         $id = session('AdminNguoiDungID');
@@ -34,6 +36,7 @@ class ProductController extends Controller
             403
         );
 
+        // Xác minh vai trò trong session còn khớp tài khoản trong CSDL.
         $user = NguoiDung::query()
             ->where('NguoiDungID', $id)
             ->where('VaiTro', $role)
@@ -462,8 +465,6 @@ class ProductController extends Controller
                     'MoTa' => $validated['MoTa'] ?? null,
 
                     'ChatLieu' => $validated['ChatLieu'] ?? null,
-
-                    'BoLoc' => null,
 
                     'Gia' => collect($validated['variants'])
                         ->min('GiaBienThe'),
