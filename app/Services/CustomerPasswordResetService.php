@@ -21,7 +21,7 @@ class CustomerPasswordResetService
             'MaDatLaiMatKhau' => Hash::make($token),
             'ThoiGianHetHanMaDatLaiMatKhau' => now()->addMinutes(15),
         ]);
-
+      // gửi token xac thuc dên email
         $link = route('password.reset', ['token' => $token, 'email' => $user->Email]);
         Mail::send('emails.customer.reset-password', [
             'name' => $user->Ho . ' ' . $user->Ten,

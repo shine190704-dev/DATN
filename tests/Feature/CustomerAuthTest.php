@@ -73,6 +73,33 @@ class CustomerAuthTest extends TestCase
         $this->post(route('logout'))->assertRedirect(route('home'))->assertSessionMissing('NguoiDungID');
     }
 
+    public function test_resending_verification_respects_the_original_countdown_without_showing_a_429_page(): void
+    {
+        $this->freezeSecond();
+        $email = ['email' => 'mai@example.test'];
+        $notice = route('verification.notice');
+        $resend = route('verification.resend');
+        $transport = Mail::mailer('array')->getSymfonyTransport();
+
+        $this->post(route('register.submit'), $email + [
+            'name' => 'Nguyễn Mai', 'phone' => '0912345678',
+            'birthday' => '2000-01-01', 'password' => 'customer-password',
+        ])->assertRedirect($notice);
+        $this->assertCount(1, $transport->messages());
+
+        $this->travel(20)->seconds();
+        $this->post($resend, $email)->assertRedirect($notice)->assertSessionHas('error');
+        $this->get($notice)->assertOk()->assertSee('data-retry-after="40"', false);
+        $this->assertCount(1, $transport->messages());
+
+        $this->travel(40)->seconds();
+        $this->get($notice)->assertOk()->assertSee('data-retry-after="0"', false);
+        $this->post($resend, $email)->assertRedirect($notice)->assertSessionHas('success');
+        $this->assertCount(2, $transport->messages());
+        $this->post($resend, $email)->assertRedirect($notice)->assertSessionHas('error');
+        $this->assertCount(2, $transport->messages());
+    }
+
     public function test_password_reset_sends_a_link_and_consumes_the_token_once(): void
     {
         $user = NguoiDung::query()->create([

@@ -8,6 +8,7 @@ use App\Services\CustomerEmailVerificationService;
 use App\Services\CustomerPasswordResetService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Stringable;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -20,20 +21,30 @@ class AuthController extends Controller
     ) {
     }
 
+    // Giao diện đăng nhập
+
     public function showLogin(): View
     {
         return $this->authView('login');
     }
+
+    // Giao diện đăng ký
 
     public function showRegister(): View
     {
         return $this->authView('register');
     }
 
+
+    // Giao diện quên mat khẩu
+
     public function showForgotPassword(): View
     {
         return $this->authView('forgot-password');
     }
+
+
+
 
     public function register(Request $request): RedirectResponse
     {
@@ -92,6 +103,9 @@ class AuthController extends Controller
             ->with('success', 'Liên kết xác thực đã được gửi đến email của bạn.');
     }
 
+
+
+
     public function login(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -137,6 +151,7 @@ class AuthController extends Controller
         return redirect()->intended(route('home'));
     }
 
+
     public function logout(Request $request): RedirectResponse
     {
         $session = $request->session();
@@ -148,12 +163,15 @@ class AuthController extends Controller
 
     public function showVerifyEmail(Request $request): View
     {
-        $email = $this->verification->pendingEmail($request->session()->get('PendingVerificationID'));
+        $pendingId = $request->session()->get('PendingVerificationID');
+        $email = $this->verification->pendingEmail($pendingId);
+        $retryAfter = $this->verification->retryAfter($request->ip(), $pendingId);
 
-        return $this->authView('verify-email', compact('email'));
+        return $this->authView('verify-email', compact('email', 'retryAfter'));
     }
 
-    public function verifyEmail(Request $request, $id, $hash): RedirectResponse
+
+    public function verifyEmail(Request $request, int $id, string $hash): RedirectResponse
     {
         if (!$request->hasValidSignature()) {
             return redirect()->route('verification.notice')
@@ -171,19 +189,32 @@ class AuthController extends Controller
             ->with('verified', true)
             ->with('success', 'Xác thực email thành công. Vui lòng đăng nhập.');
     }
+    
 
     public function resendVerificationEmail(Request $request): RedirectResponse
     {
+        $pendingId = $request->session()->get('PendingVerificationID');
+        $retryAfter = $this->verification->retryAfter($request->ip(), $pendingId);
+        if ($retryAfter > 0) {
+            $message = 'Vui lòng chờ hết thời gian đếm ngược trước khi gửi lại email.';
+            abort_if($request->expectsJson(), 429, $message, ['Retry-After' => $retryAfter]);
+
+            return redirect()->route('verification.notice')->with('error', $message);
+        }
+
         $data = $request->validate(['email' => 'required|email|max:100'], [
             'email.required' => 'Vui lòng nhập email.',
             'email.email' => 'Email không đúng định dạng.',
         ]);
 
-        $this->verification->resend($data['email']);
+        $this->verification->resend($data['email'], $request->ip());
 
         return redirect()->route('verification.notice')
-            ->with('success', 'Nếu tài khoản đủ điều kiện, email xác thực sẽ được gửi. Vui lòng kiểm tra hộp thư hoặc thử lại sau 60 giây.');
+            ->withInput($data)
+            ->with('success', 'Nếu tài khoản đủ điều kiện, email xác thực sẽ được gửi. Vui lòng kiểm tra hộp thư.');
     }
+
+
 
     public function sendResetLink(Request $request): RedirectResponse
     {
@@ -200,7 +231,7 @@ class AuthController extends Controller
             . 'liên kết đặt lại mật khẩu đã được gửi đến hộp thư của bạn.');
     }
 
-    public function showResetPassword(Request $request, $token): View|RedirectResponse
+    public function showResetPassword(Request $request, String $token): View|RedirectResponse
     {
         $email = $request->query('email');
         if (!is_string($email) || !$this->passwordReset->hasValidToken($email, $token)) {
@@ -231,12 +262,16 @@ class AuthController extends Controller
         return redirect()->route('login')->with('success', 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập.');
     }
 
+
+
     private function invalidResetLink(): RedirectResponse
     {
         return redirect()->route('password.request')->withErrors([
             'email' => 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
         ]);
     }
+
+
 
     private function authView(string $page, array $data = []): View
     {

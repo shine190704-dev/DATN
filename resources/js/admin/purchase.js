@@ -2,6 +2,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const $ = id => document.getElementById(id);
 
+    const success = $('purchaseSuccess');
+    if (success) {
+        success.querySelector('button').addEventListener('click', () => success.remove());
+        setTimeout(() => success.remove(), 4000);
+    }
+
     const data = JSON.parse($('purchaseData').textContent);
     const products = data.products || [];
 
@@ -369,15 +375,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 );
             }
 
-            alert(result.message || 'Nhập hàng thành công!');
             window.location.reload();
 
         } catch (error) {
 
             showError(error.message);
-
-        } finally {
-
             submitting = false;
             submitBtn.disabled = false;
             submitBtn.textContent = 'Nhập hàng';

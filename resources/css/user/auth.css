@@ -340,6 +340,12 @@
     font-size: 12px;
 }
 
+.verify-email-page .auth-button:disabled {
+    background: #E4F2EC;
+    color: #346857;
+    cursor: not-allowed;
+}
+
 /* Xác thực thành công */
 
 .verify-email-icon {

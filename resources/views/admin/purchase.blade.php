@@ -10,6 +10,17 @@
 
 <div class="purchase-page">
 
+    @if (session('purchase_success'))
+        <div id="purchaseSuccess" class="purchase-success" role="status">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <path d="m7 12 3 3 7-7"/>
+            </svg>
+            <span>{{ session('purchase_success') }}</span>
+            <button type="button" aria-label="Đóng thông báo">&times;</button>
+        </div>
+    @endif
+
     {{-- TIÊU ĐỀ VÀ NÚT NHẬP HÀNG --}}
     <div class="purchase-header">
 

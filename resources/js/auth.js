@@ -1,5 +1,23 @@
 document.addEventListener('DOMContentLoaded', function () {
 
+    // Tính theo thời điểm kết thúc để đồng hồ vẫn đúng khi khách chuyển sang tab email.
+    const resend = document.getElementById('resendEmail');
+    if (resend) {
+        const deadline = Date.now() + Number(resend.dataset.retryAfter) * 1000;
+        function updateResendButton() {
+            const seconds = Math.ceil((deadline - Date.now()) / 1000);
+            resend.disabled = seconds > 0;
+            resend.textContent = seconds > 0 ? `Gửi lại sau ${seconds}s` : 'Gửi lại email';
+            if (seconds > 0) setTimeout(updateResendButton, 1000);
+        }
+
+        updateResendButton();
+        resend.form.addEventListener('submit', () => {
+            resend.disabled = true;
+            resend.textContent = 'Đang gửi...';
+        });
+    }
+
     // =========================================
     // ĐĂNG KÝ
     // =========================================

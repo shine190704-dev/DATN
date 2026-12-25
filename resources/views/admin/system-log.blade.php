@@ -1,5 +1,7 @@
 @extends('layouts.admin')
 
+@section('title', 'Lịch sử hệ thống - Dollie')
+
 @section('content')
 
 @vite(['resources/css/admin/system-log.css', 'resources/js/admin/system-log.js'])
@@ -13,196 +15,86 @@
         </a>
     </h1>
 
-    {{-- TÌM KIẾM VÀ BỘ LỌC --}}
-    <form
-        id="systemLogFilterForm"
-        method="GET"
-        action="{{ route('admin.system-log.index') }}"
-    >
-
+    {{-- Giữ nguyên bộ lọc khi tìm kiếm hoặc chuyển trang. --}}
+    <form id="systemLogFilterForm" method="GET" action="{{ route('admin.system-log.index') }}">
         <div class="system-log-toolbar">
-
-            {{-- Thanh tìm kiếm --}}
             <div class="system-log-search">
-
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ $search }}"
-                    placeholder="Tìm kiếm lịch sử..."
-                    maxlength="200"
-                >
-
+                <input type="text" name="search" value="{{ $filters['search'] ?? '' }}"
+                       aria-label="Tìm kiếm lịch sử" maxlength="200"
+                       placeholder="Tìm theo người, hành động, đối tượng...">
                 <button type="submit" aria-label="Tìm kiếm">
                     <svg viewBox="0 0 24 24">
                         <circle cx="10.5" cy="10.5" r="6.5"/>
                         <path d="m16 16 5 5"/>
                     </svg>
                 </button>
-
             </div>
-
-            {{-- Bộ lọc phân hệ --}}
             <div class="system-log-filter">
-
-                <select name="phan_he" id="filterPhanHe">
-
+                <select name="phan_he" id="filterPhanHe" aria-label="Phân hệ">
                     <option value="">Phân hệ</option>
-
-                    @foreach($phanHes as $item)
-
-                        <option
-                            value="{{ $item }}"
-                            @selected($phanHe === $item)
-                        >
-                            {{ $systemLogModuleLabels[$item] ?? $item }}
+                    @foreach($phanHes as $code => $label)
+                        <option value="{{ $code }}" @selected(($filters['phan_he'] ?? '') === $code)>
+                            {{ $label }}
                         </option>
-
                     @endforeach
-
                 </select>
-
             </div>
-
-            {{-- Bộ lọc hành động --}}
             <div class="system-log-filter">
-
-                <select name="hanh_dong" id="filterHanhDong">
-
+                <select name="hanh_dong" id="filterHanhDong" aria-label="Hành động">
                     <option value="">Hành động</option>
-
-                    @foreach($hanhDongs as $item)
-
-                        <option
-                            value="{{ $item }}"
-                            @selected($hanhDong === $item)
-                        >
-                            {{ $systemLogActionLabels[$item] ?? $item }}
+                    @foreach($hanhDongs as $code => $label)
+                        <option value="{{ $code }}" @selected(($filters['hanh_dong'] ?? '') === $code)>
+                            {{ $label }}
                         </option>
-
                     @endforeach
-
                 </select>
-
             </div>
-
-            {{-- Bộ lọc thời gian --}}
+            @php
+                $period = $filters['thoi_gian'] ?? '';
+            @endphp
             <div class="system-log-filter">
-
-                <select name="thoi_gian" id="filterThoiGian">
-
+                <select name="thoi_gian" id="filterThoiGian" aria-label="Thời gian">
                     <option value="">Thời gian</option>
-
-                    <option value="today"
-                        @selected($thoiGian === 'today')>
-                        Hôm nay
-                    </option>
-
-                    <option value="yesterday"
-                        @selected($thoiGian === 'yesterday')>
-                        Hôm qua
-                    </option>
-
-                    <option value="7"
-                        @selected($thoiGian === '7')>
-                        7 ngày gần đây
-                    </option>
-
-                    <option value="30"
-                        @selected($thoiGian === '30')>
-                        30 ngày gần đây
-                    </option>
-
-                    <option value="90"
-                        @selected($thoiGian === '90')>
-                        90 ngày gần đây
-                    </option>
-
-                    <option value="custom"
-                        @selected($thoiGian === 'custom')>
-                        Tùy chọn thời gian
-                    </option>
-
+                    <option value="today" @selected($period === 'today')>Hôm nay</option>
+                    <option value="yesterday" @selected($period === 'yesterday')>Hôm qua</option>
+                    @foreach(['7', '30', '90'] as $days)
+                        <option value="{{ $days }}" @selected($period === $days)>{{ $days }} ngày gần đây</option>
+                    @endforeach
+                    <option value="custom" @selected($period === 'custom')>Tùy chọn thời gian</option>
                 </select>
-
             </div>
-
         </div>
 
-        {{-- Khoảng thời gian tùy chọn --}}
-        <div
-            id="systemLogCustomDate"
-            class="system-log-custom-date"
-            @if($thoiGian !== 'custom') hidden @endif
-        >
-
+        {{-- Chỉ gửi hai mốc ngày khi người dùng chọn khoảng thời gian tùy chỉnh. --}}
+        <div id="systemLogCustomDate" class="system-log-custom-date" @if($period !== 'custom') hidden @endif>
             <div class="system-log-date-field">
-
-                <label for="filterTuNgay">
-                    Từ ngày
-                </label>
-
-                <input
-                    type="date"
-                    name="tu_ngay"
-                    id="filterTuNgay"
-                    value="{{ $tuNgay }}"
-                    max="{{ now()->format('Y-m-d') }}"
-                    @disabled($thoiGian !== 'custom')
-                    @required($thoiGian === 'custom')
-                >
-
+                <label for="filterTuNgay">Từ ngày</label>
+                <input type="date" name="tu_ngay" id="filterTuNgay" value="{{ $filters['tu_ngay'] ?? '' }}"
+                       max="{{ now()->toDateString() }}" @disabled($period !== 'custom') @required($period === 'custom')>
             </div>
-
             <div class="system-log-date-field">
-
-                <label for="filterDenNgay">
-                    Đến ngày
-                </label>
-
-                <input
-                    type="date"
-                    name="den_ngay"
-                    id="filterDenNgay"
-                    value="{{ $denNgay }}"
-                    max="{{ now()->format('Y-m-d') }}"
-                    @disabled($thoiGian !== 'custom')
-                    @required($thoiGian === 'custom')
-                >
-
+                <label for="filterDenNgay">Đến ngày</label>
+                <input type="date" name="den_ngay" id="filterDenNgay" value="{{ $filters['den_ngay'] ?? '' }}"
+                       max="{{ now()->toDateString() }}" @disabled($period !== 'custom') @required($period === 'custom')>
             </div>
-
-            <button
-                type="submit"
-                class="system-log-apply-btn"
-            >
-                Áp dụng
-            </button>
-
+            <button type="submit" class="system-log-apply-btn">Áp dụng</button>
         </div>
-
     </form>
 
     {{-- THÔNG BÁO LỖI --}}
     @if($errors->any())
-
         <div class="system-log-error">
-
             @foreach($errors->all() as $error)
                 <p>{{ $error }}</p>
             @endforeach
-
         </div>
 
     @endif
 
     {{-- BẢNG LỊCH SỬ HỆ THỐNG --}}
     <div class="system-log-table-wrapper">
-
         <table class="system-log-table">
-
             <thead>
-
                 <tr>
                     <th>Thời gian</th>
                     <th>Người thao tác</th>
@@ -210,158 +102,116 @@
                     <th>Hành động</th>
                     <th>Đối tượng</th>
                     <th>Nội dung</th>
+                    <th>Chi tiết</th>
                 </tr>
-
             </thead>
-
             <tbody>
-
-                @forelse($nhatKys as $nhatKy)
-
-                    @php
-
-                        // Chuẩn hóa hành động để xác định màu sắc
-                        $action = \Illuminate\Support\Str::lower(
-                            \Illuminate\Support\Str::ascii(
-                                trim($nhatKy->HanhDong)
-                            )
-                        );
-
-                        $action = preg_replace('/[^a-z0-9]/', '', $action);
-                        $actionLabel = $systemLogActionLabels[$nhatKy->HanhDong]
-                            ?? $nhatKy->HanhDong;
-
-                        $actionClass = match($action) {
-
-                            'moitao',
-                            'choxacnhan',
-                            'danggiao'
-                                => 'action-warning',
-
-                            'them',
-                            'tao',
-                            'create',
-                            'store'
-                                => 'action-success',
-
-                            'daxacnhan',
-                            'dagiao',
-                            'xacnhan',
-                            'duyet',
-                            'mokhoa',
-                            'moban',
-                            'hoanthanh'
-                                => 'action-success',
-
-                            'sua',
-                            'capnhat',
-                            'update',
-                            'edit'
-                                => 'action-warning',
-
-                            'xoa',
-                            'huy',
-                            'dahuy',
-                            'khoa',
-                            'tuchoi',
-                            'ngungban',
-                            'delete',
-                            'destroy'
-                                => 'action-danger',
-
-                            default => 'action-default',
-
-                        };
-
-                        // Lấy thông tin người thao tác
-                        $nguoiThaoTac = $nhatKy->nguoiThaoTac;
-
-                        $vaiTro = match($nguoiThaoTac?->VaiTro) {
-                            'Admin' => 'Admin',
-                            'NhanVien' => 'Nhân viên',
-                            default => '—',
-                        };
-
-                        $doiTuong = $orderTargets->get($nhatKy->DoiTuong)
-                            ?? (trim($nhatKy->DoiTuong ?? '') ?: '—');
-                        $moTa = trim($nhatKy->MoTa ?? '');
-
-                        if ($nhatKy->PhanHe === 'DonHang' && in_array(
-                            \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($moTa)),
-                            ['', 'thay doi trang thai don hang', 'khong co'],
-                            true
-                        )) {
-                            $moTa = match ($nhatKy->HanhDong) {
-                                'DaXacNhan' => "Xác nhận đơn hàng {$doiTuong}.",
-                                'DangGiao' => "Chuyển đơn hàng {$doiTuong} sang đang giao.",
-                                'DaGiao' => "Xác nhận đã giao đơn hàng {$doiTuong}.",
-                                'DaHuy' => "Hủy đơn hàng {$doiTuong}.",
-                                default => "Cập nhật trạng thái đơn hàng {$doiTuong}.",
-                            };
-                        }
-
-                    @endphp
-
+                @forelse($nhatKys as $log)
                     <tr>
-
-                        {{-- Thời gian --}}
                         <td class="system-log-time">
-
-                            {{ $nhatKy->NgayTao?->format('d/m/Y H:i') }}
-
+                            {{ $log['time']?->format('d/m/Y H:i') }}
                         </td>
-
-                        {{-- Người thao tác --}}
-                        <td>
-
-                            {{ $vaiTro }}
-
+                        <td class="system-log-actor">
+                            <strong>{{ $log['name'] }}</strong>
+                            <small>{{ $log['role'] }}</small>
                         </td>
-
-                        {{-- Phân hệ --}}
+                        <td>{{ $log['module'] }}</td>
                         <td>
-                            {{ $systemLogModuleLabels[$nhatKy->PhanHe] ?? $nhatKy->PhanHe }}
-                        </td>
-
-                        {{-- Hành động --}}
-                        <td>
-
-                            <span class="system-log-action {{ $actionClass }}">
-                                {{ $actionLabel }}
+                            <span class="system-log-action action-{{ $log['color'] }}">
+                                {{ $log['action'] }}
                             </span>
-
                         </td>
-
-                        <td>{{ $doiTuong }}</td>
-                        <td class="system-log-description">{{ $moTa ?: '—' }}</td>
-
+                        <td>{{ $log['target'] }}</td>
+                        <td class="system-log-description">
+                            <span>{{ $log['summary'] ?: '—' }}</span>
+                        </td>
+                        <td>
+                            <button type="button" class="system-log-view"
+                                    aria-label="Xem chi tiết nhật ký #{{ $log['id'] }}"
+                                    aria-haspopup="dialog" aria-controls="log-{{ $log['id'] }}"
+                                    title="Xem chi tiết">
+                                <svg width="19" height="19" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                            </button>
+                            <dialog class="system-log-dialog" id="log-{{ $log['id'] }}"
+                                    aria-labelledby="log-title-{{ $log['id'] }}">
+                                <form method="dialog" class="log-dialog-heading">
+                                    <h2 id="log-title-{{ $log['id'] }}">Chi tiết lịch sử hệ thống</h2>
+                                    <button aria-label="Đóng" autofocus>×</button>
+                                </form>
+                                <div class="log-dialog-body">
+                                    <dl class="log-details">
+                                        <div>
+                                            <dt>Người thao tác</dt>
+                                            <dd>{{ $log['name'] }} ({{ $log['role'] }})</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Thời gian</dt>
+                                            <dd>{{ $log['time']?->format('d/m/Y H:i:s') }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Phân hệ</dt>
+                                            <dd>{{ $log['module'] }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Hành động</dt>
+                                            <dd>{{ $log['action'] }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Đối tượng</dt>
+                                            <dd>{{ $log['target'] }}</dd>
+                                        </div>
+                                        <div class="log-full-description">
+                                            <dt>Nội dung</dt>
+                                            <dd>{{ $log['description'] }}</dd>
+                                        </div>
+                                    </dl>
+                                    @if($log['changes'])
+                                        <table class="log-changes">
+                                            <caption>Thông tin thay đổi</caption>
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Thuộc tính</th>
+                                                    <th scope="col">Trước thay đổi</th>
+                                                    <th scope="col">Sau thay đổi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($log['changes'] as [$field, $old, $new])
+                                                    <tr>
+                                                        <th scope="row">{{ $field }}</th>
+                                                        <td>{{ $old }}</td>
+                                                        <td>{{ $new }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    @else
+                                        <p class="log-no-changes">Nhật ký này không có dữ liệu để so sánh.</p>
+                                    @endif
+                                </div>
+                            </dialog>
+                        </td>
                     </tr>
-
                 @empty
-
                     <tr>
-
-                        <td colspan="6" class="system-log-empty">
+                        <td colspan="7" class="system-log-empty">
 
                             Không tìm thấy lịch sử hệ thống.
-
                         </td>
-
                     </tr>
-
                 @endforelse
-
             </tbody>
-
         </table>
 
     </div>
 
     {{-- PHÂN TRANG --}}
     @if ($nhatKys->hasPages())
-
         <div class="system-log-pagination">
-
             @if ($nhatKys->onFirstPage())
                 <span class="system-log-page-btn disabled" aria-disabled="true">
                     &lsaquo;
@@ -373,14 +223,12 @@
                     &lsaquo;
                 </a>
             @endif
-
             @php
                 $currentPage = $nhatKys->currentPage();
                 $lastPage = $nhatKys->lastPage();
                 $startPage = max(1, $currentPage - 2);
                 $endPage = min($lastPage, $currentPage + 2);
             @endphp
-
             @for ($page = $startPage; $page <= $endPage; $page++)
                 <a href="{{ $nhatKys->url($page) }}"
                    class="system-log-page-btn {{ $currentPage === $page ? 'active' : '' }}"
@@ -388,7 +236,6 @@
                     {{ $page }}
                 </a>
             @endfor
-
             @if ($nhatKys->hasMorePages())
                 <a href="{{ $nhatKys->nextPageUrl() }}"
                    class="system-log-page-btn"
@@ -400,7 +247,6 @@
                     &rsaquo;
                 </span>
             @endif
-
         </div>
 
     @endif

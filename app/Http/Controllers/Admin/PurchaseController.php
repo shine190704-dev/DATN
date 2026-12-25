@@ -230,12 +230,16 @@ class PurchaseController extends Controller
         ]);
 
         $receipt = $purchases->receive($data, (int) $manager->getKey());
+        $message = $receipt->wasRecentlyCreated
+            ? 'Nhập hàng thành công!'
+            : 'Phiếu nhập ' . $receipt->MaPhieuNhapHang . ' đã được lưu trước đó.';
+
+        // Giữ thông báo cho lần tải lại danh sách ngay sau khi lưu phiếu.
+        $request->session()->flash('purchase_success', $message);
 
         return response()->json([
             'success' => true,
-            'message' => $receipt->wasRecentlyCreated
-                ? 'Nhập hàng thành công!'
-                : 'Phiếu nhập ' . $receipt->MaPhieuNhapHang . ' đã được lưu trước đó.',
+            'message' => $message,
             'PhieuNhapHangID' => $receipt->getKey(),
             'MaPhieuNhapHang' => $receipt->MaPhieuNhapHang,
         ], $receipt->wasRecentlyCreated ? 201 : 200);

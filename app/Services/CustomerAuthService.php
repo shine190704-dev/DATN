@@ -19,6 +19,7 @@ class CustomerAuthService
             throw ValidationException::withMessages(['phone' => 'Số điện thoại này đã được đăng ký.']);
         }
 
+        // cắt chuỗi lấy tên là từ cuối
         $parts = preg_split('/\s+/', trim($data['name']));
         $name = array_pop($parts);
 

@@ -102,7 +102,8 @@
                         Đăng nhập
                     </a>
 
-                    <button type="submit" class="auth-button">
+                    <button type="submit" class="auth-button" id="resendEmail"
+                            data-retry-after="{{ $retryAfter }}">
                         Gửi lại email
                     </button>
 

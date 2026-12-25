@@ -139,6 +139,22 @@ class PurchaseControllerTest extends TestCase
             ->assertJsonPath('phieuNhap.chiTiets.0.TenSanPham', 'Thỏ bông');
     }
 
+    public function test_purchase_success_message_appears_only_on_the_next_page_load(): void
+    {
+        $this->withoutVite();
+        $this->withSession($this->adminSession());
+        $payload = $this->payload([$this->existingLine()]);
+        $url = route('admin.purchase.index');
+
+        $this->postJson(route('admin.purchase.store'), $payload)->assertCreated();
+        $this->get($url)->assertOk()->assertSee('id="purchaseSuccess"', false)
+            ->assertSeeText('Nhập hàng thành công!');
+        $this->get($url)->assertOk()->assertDontSee('id="purchaseSuccess"', false);
+
+        $this->postJson(route('admin.purchase.store'), $payload)->assertOk();
+        $this->get($url)->assertSeeText('đã được lưu trước đó.')->assertDontSeeText('Nhập hàng thành công!');
+    }
+
     public function test_new_product_is_created_unpublished_with_multiple_received_variants(): void
     {
         $payload = $this->payload([$this->newLine(), $this->newLine('50cm')]);

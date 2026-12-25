@@ -25,6 +25,42 @@
     stroke-linejoin: round;
 }
 
+/* Thông báo sau khi lưu phiếu nhập */
+.purchase-success {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: fit-content;
+    height: fit-content;
+    z-index: 1000;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 28px;
+    align-items: center;
+    justify-items: center;
+    text-align: center;
+    overflow-wrap: anywhere;
+    gap: 10px;
+    max-width: min(420px, 100vw - 32px);
+    padding: 12px 14px;
+    border: 1px solid #B4DFC9;
+    border-radius: 10px;
+    background: #EFFAF3;
+    color: #226845;
+    box-shadow: 0 6px 20px #174C3420;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.purchase-success button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 22px;
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+}
+
 /* 2. TIÊU ĐỀ VÀ NÚT NHẬP HÀNG */
 .purchase-header {
     display: flex;
@@ -592,6 +628,7 @@
 
 .purchase-confirm-modal {
     width: min(420px, calc(100% - 32px));
+    text-align: center;
     padding: 20px clamp(16px, 4vw, 24px) 24px;
     border-radius: 12px;
     background: #59A78E;
@@ -605,10 +642,8 @@
 }
 
 .purchase-confirm-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
+    position: relative;
+    padding: 0 30px;
 }
 
 .purchase-confirm-header h2 {
@@ -619,9 +654,12 @@
 }
 
 .purchase-confirm-dismiss {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
     display: grid;
     place-items: center;
-    flex: none;
     width: 22px;
     height: 22px;
     padding: 0;

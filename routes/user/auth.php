@@ -10,7 +10,7 @@ use App\Http\Controllers\user\Account\AuthController;
 Route::get('/dang-nhap', [AuthController::class, 'showLogin'])
     ->name('login');
 
-Route::get('/dang-ky', [AuthController::class, 'showRegister'])
+Route::get('/dang-ky', [AuthController::class, 'showRegister'])  
     ->name('register');
 
 Route::post('/dang-ky', [AuthController::class, 'register'])
@@ -39,9 +39,8 @@ Route::get('/xac-thuc-email/{id}/{hash}', [AuthController::class, 'verifyEmail']
     ->middleware('throttle:10,1')
     ->name('verification.verify');
 
-// Gửi lại email xác thực
+// Service giới hạn riêng theo IP và tài khoản để trang xác thực hiển thị thời gian chờ.
 Route::post('/xac-thuc-email/gui-lai', [AuthController::class, 'resendVerificationEmail'])
-    ->middleware('throttle:1,1')
     ->name('verification.resend');
 
 

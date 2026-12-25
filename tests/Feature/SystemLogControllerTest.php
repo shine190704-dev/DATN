@@ -171,6 +171,7 @@ class SystemLogControllerTest extends TestCase
         ])
             ->get(route('admin.system-log.index'))
             ->assertOk()
+            ->assertSeeText('Nhật ký này không có dữ liệu để so sánh.')
             ->assertSee('admin-log-marker')
             ->assertSee('staff-log-marker')
             ->assertSee('AdminModule')
@@ -178,6 +179,108 @@ class SystemLogControllerTest extends TestCase
             ->assertDontSee('customer-log-marker')
             ->assertDontSee('CustomerOnlyModule')
             ->assertDontSee('customer-only-action');
+    }
+
+    public function test_admin_can_search_translated_labels_and_view_only_changed_fields(): void
+    {
+        (require database_path('migrations/2026_12_16_110100_add_audit_details_to_nhatkyhethong_table.php'))->up();
+        $log = NhatKyHeThong::create([
+            'PhanHe' => 'NhapHang',
+            'HanhDong' => 'CapNhat',
+            'DoiTuong' => 'BienThe #70',
+            'MoTa' => 'Cập nhật BienThe #70.',
+            'NgayTao' => now(),
+            'NguoiThaoTacID' => 2,
+            'DuLieuCu' => ['SoLuong' => 0, 'GiaVon' => 120000, 'MaSKU' => 'unchanged-sku'],
+            'DuLieuMoi' => ['SoLuong' => 2, 'GiaVon' => 150000, 'MaSKU' => 'unchanged-sku',
+                'MatKhau' => 'hidden-password', 'Email' => 'hidden-email'],
+        ]);
+
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+        foreach (['Nhập hàng', 'nhap hang', 'cap nhat'] as $search) {
+            $this->get(route('admin.system-log.index', ['search' => $search]))
+                ->assertOk()
+                ->assertSeeText('Nhập hàng')
+                ->assertSeeText('Cập nhật')
+                ->assertSeeText('Nhan Vien')
+                ->assertSeeText('Nhân viên')
+                ->assertSeeText('Cập nhật biến thể #70.')
+                ->assertSee('aria-controls="log-'.$log->getKey().'"', false)
+                ->assertSee('id="log-'.$log->getKey().'"', false)
+                ->assertSeeTextInOrder(['Giá vốn', '120.000 ₫', '150.000 ₫', 'Số lượng', '0', '2'])
+                ->assertDontSee('unchanged-sku')
+                ->assertDontSee('hidden-password')
+                ->assertDontSee('hidden-email')
+                ->assertDontSee('admin-log-marker');
+        }
+    }
+
+    public function test_refund_details_are_matched_by_line_id_and_description_is_escaped(): void
+    {
+        (require database_path('migrations/2026_12_16_110100_add_audit_details_to_nhatkyhethong_table.php'))->up();
+        $line = ['ChiTietYeuCauDoiTraID' => 2, 'SoLuongNhapLai' => 1];
+        NhatKyHeThong::create([
+            'PhanHe' => 'DoiTra',
+            'HanhDong' => 'DaNhanHang',
+            'DoiTuong' => 'YC012',
+            'MoTa' => 'Đã nhận 1 sản phẩm. Biến thể #70: 0 → 1. <b>ghi chú</b>',
+            'NgayTao' => now(),
+            'NguoiThaoTacID' => 1,
+            'DuLieuCu' => ['ChiTiets' => [$line, ['ChiTietYeuCauDoiTraID' => 3, 'SoLuongNhapLai' => 0]]],
+            'DuLieuMoi' => ['ChiTiets' => [
+                ['ChiTietYeuCauDoiTraID' => 3, 'SoLuongNhapLai' => 1, 'GhiChu' => 'hidden-note'], $line,
+            ]],
+        ]);
+
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin'])
+            ->get(route('admin.system-log.index', ['phan_he' => 'DoiTra', 'hanh_dong' => 'DaNhanHang']))
+            ->assertOk()
+            ->assertSeeText('Đổi trả')
+            ->assertSeeText('Đã nhận hàng')
+            ->assertSee('<span>Đã nhận 1 sản phẩm.</span>', false)
+            ->assertSee('Biến thể #70: 0 → 1. <b>ghi chú</b>')
+            ->assertDontSee('<b>ghi chú</b>', false)
+            ->assertSeeText('Dòng #3 · Nhập lại')
+            ->assertDontSee('Dòng #2')
+            ->assertDontSee('hidden-note')
+            ->assertDontSee('staff-log-marker');
+    }
+
+    public function test_search_respects_date_boundaries_and_keeps_filter_options(): void
+    {
+        $this->freezeTime();
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+        foreach ([0, 1, 6, 7, 29, 30, 89, 91] as $days) {
+            DB::table('nhatkyhethong')->insert([
+                'PhanHe' => 'DoiTra', 'HanhDong' => 'DaNhanHang', 'DoiTuong' => "YC-$days",
+                'NgayTao' => $days === 1 ? today()->subDay()->endOfDay() : today()->subDays($days),
+                'NguoiThaoTacID' => 2,
+            ]);
+        }
+
+        $filters = ['search' => 'nhan vien', 'phan_he' => 'DoiTra', 'hanh_dong' => 'DaNhanHang'];
+        foreach (['today' => 1, 'yesterday' => 1, '7' => 3, '30' => 5, '90' => 7] as $period => $count) {
+            $this->get(route('admin.system-log.index', $filters + ['thoi_gian' => $period]))
+                ->assertOk()
+                ->assertViewHas('nhatKys', fn ($logs) => $logs->total() === $count)
+                ->assertSee('AdminModule')
+                ->assertDontSee('staff-log-marker')
+                ->assertDontSee('YC-91');
+        }
+
+        $this->get(route('admin.system-log.index', $filters + [
+            'thoi_gian' => 'custom', 'tu_ngay' => today()->subDays(6)->toDateString(),
+            'den_ngay' => today()->subDay()->toDateString(),
+        ]))->assertOk()->assertSeeText('YC-6')->assertSeeText('YC-1')
+            ->assertDontSee('YC-0')->assertDontSee('YC-7');
+    }
+
+    public function test_staff_cannot_open_log_details(): void
+    {
+        $this->withSession(['AdminNguoiDungID' => 2, 'AdminVaiTro' => 'NhanVien'])
+            ->get(route('admin.system-log.index'))
+            ->assertForbidden()
+            ->assertDontSee('admin-log-marker');
     }
 
     public function test_system_log_rejects_stale_admin_session_with_reauthentication_message(): void

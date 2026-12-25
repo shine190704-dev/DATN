@@ -10,6 +10,19 @@ use Illuminate\Support\Facades\URL;
 
 class CustomerEmailVerificationService
 {
+    private const COOLDOWN = 60;
+    private const ACCOUNT_KEY = 'dollie-email-verification:';
+    private const RESEND_KEY = 'dollie-resend-ip:';
+
+    // Chỉ tra thời gian chờ của tài khoản trong phiên, tránh tiết lộ email nào đã đăng ký.
+    public function retryAfter(string $ip, int|string|null $pendingId): int
+    {
+        return max(
+            RateLimiter::availableIn(self::RESEND_KEY . $ip),
+            $pendingId ? RateLimiter::availableIn(self::ACCOUNT_KEY . $pendingId) : 0
+        );
+    }
+
     public function pendingEmail(int|string|null $id): ?string
     {
         return NguoiDung::query()
@@ -21,8 +34,8 @@ class CustomerEmailVerificationService
     public function send(NguoiDung $user): bool
     {
         // Giới hạn gửi theo tài khoản, kể cả khi đổi địa chỉ IP.
-        $key = 'dollie-email-verification:' . $user->NguoiDungID;
-        if (!RateLimiter::attempt($key, 1, function () {}, 60)) {
+        $key = self::ACCOUNT_KEY . $user->NguoiDungID;
+        if (RateLimiter::hit($key, self::COOLDOWN) > 1) {
             return false;
         }
 
@@ -66,8 +79,13 @@ class CustomerEmailVerificationService
         });
     }
 
-    public function resend(string $email): void
+    public function resend(string $email, string $ip): void
     {
+        // Dùng bộ đếm riêng cho gửi lại, kể cả khi email không tồn tại.
+        if (RateLimiter::hit(self::RESEND_KEY . $ip, self::COOLDOWN) > 1) {
+            return;
+        }
+
         $user = NguoiDung::query()->where('Email', $email)
             ->where('VaiTro', 'KhachHang')
             ->where('TrangThai', 'HoatDong')

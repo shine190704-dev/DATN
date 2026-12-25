@@ -4,6 +4,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!form) return;
 
+    // Dialog gốc của trình duyệt xử lý Escape và trả tiêu điểm về nút đã mở.
+    document.querySelectorAll('.system-log-view').forEach(function (button) {
+        const dialog = document.getElementById(button.getAttribute('aria-controls'));
+
+        button.addEventListener('click', function () {
+            dialog.showModal();
+            dialog.scrollTop = 0;
+        });
+
+        dialog.addEventListener('click', function (event) {
+            if (event.target !== dialog) return;
+
+            const rect = dialog.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right ||
+                event.clientY < rect.top || event.clientY > rect.bottom) {
+                dialog.close();
+            }
+        });
+    });
+
     const filterPhanHe = document.getElementById('filterPhanHe');
     const filterHanhDong = document.getElementById('filterHanhDong');
     const filterThoiGian = document.getElementById('filterThoiGian');

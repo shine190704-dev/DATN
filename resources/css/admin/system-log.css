@@ -38,6 +38,7 @@
 
 .system-log-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     margin: 0 5px 12px;
@@ -114,13 +115,13 @@
 /* Bộ lọc */
 
 .system-log-filter {
-    flex-shrink: 0;
+    min-width: 0;
 }
 
 .system-log-filter select {
     height: 36px;
     min-width: 150px;
-    max-width: 210px;
+    max-width: 245px;
     padding: 0 32px 0 14px;
     border: 1px solid #FFD45A;
     border-radius: 999px;
@@ -148,7 +149,8 @@
 }
 
 .system-log-filter select:focus-visible {
-    outline: none;
+    outline: 2px solid #348065;
+    outline-offset: 2px;
 }
 
 .system-log-filter select option {
@@ -247,7 +249,7 @@
 
 .system-log-table {
     width: 100%;
-    min-width: 840px;
+    min-width: 975px;
     border-collapse: collapse;
     table-layout: fixed;
     text-align: center;
@@ -257,12 +259,12 @@
 
 /* Tiêu đề các cột */
 
-.system-log-table thead th {
+.system-log-table > thead th {
     padding: 12px 8px;
     background: #E4F2EC;
     font-size: 14px;
     font-weight: 700;
-    color: #008B85;
+    color: #116F5F;
     white-space: nowrap;
     border-bottom: 1px solid #8BD4B7;
 }
@@ -270,20 +272,20 @@
 
 /* Dữ liệu từng dòng */
 
-.system-log-table tbody td {
+.system-log-table > tbody > tr > td {
     padding: 11px 8px;
-    color: #3F8A72;
-    border-bottom: 1px solid #8BD4B7;
+    color: #346857;
+    border-bottom: 1px solid #C9E6D9;
     vertical-align: middle;
     line-height: 1.6;
     overflow-wrap: anywhere;
 }
 
-.system-log-table tbody tr:last-child td {
+.system-log-table > tbody > tr:last-child > td {
     border-bottom: none;
 }
 
-.system-log-table tbody tr:hover {
+.system-log-table > tbody > tr:hover {
     background: #FBFEFC;
 }
 
@@ -292,50 +294,48 @@
    5. ĐỘ RỘNG CÁC CỘT
 ========================================= */
 
-/* Thời gian */
+.system-log-table > thead th:nth-child(1) { width: max(14%, 148px); }
+.system-log-table > thead th:nth-child(2) { width: 16%; }
+.system-log-table > thead th:nth-child(3) { width: 12%; }
+.system-log-table > thead th:nth-child(4) { width: 15%; }
+.system-log-table > thead th:nth-child(5) { width: 12%; }
+.system-log-table > thead th:last-child { width: 80px; }
 
-.system-log-table th:nth-child(1) {
-    width: 16%;
+.system-log-table > thead th:last-child,
+.system-log-table > tbody > tr > td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
 }
 
-.system-log-table th:nth-child(2) {
-    width: 14%;
+.system-log-table > tbody > tr > td:last-child:not([colspan]) {
+    background: #fff;
 }
-
-.system-log-table th:nth-child(3) {
-    width: 13%;
-}
-
-.system-log-table th:nth-child(4) {
-    width: 13%;
-}
-
-.system-log-table th:nth-child(5) {
-    width: 12%;
-}
-
-
-/* =========================================
-   6. ĐỊNH DẠNG DỮ LIỆU
-========================================= */
-
-/* Thời gian */
 
 .system-log-time {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 
-/* Nội dung nhật ký */
-
-.system-log-table th:last-child,
-.system-log-table td.system-log-description {
-    text-align: left;
-    padding-left: calc(8px + 1cm);
+.system-log-actor strong {
+    color: #245644;
 }
 
-.system-log-table td.system-log-description {
-    white-space: pre-line;
+.system-log-actor small {
+    display: block;
+    font-size: 12px;
+    color: #62766F;
+}
+
+.system-log-table > thead th:nth-child(6),
+.system-log-description {
+    text-align: left;
+}
+
+.system-log-description span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
 }
 
 /* =========================================
@@ -360,7 +360,7 @@
 
 .system-log-action.action-success {
     background: #DCF5D5;
-    color: #548338;
+    color: #396326;
 }
 
 
@@ -368,7 +368,7 @@
 
 .system-log-action.action-warning {
     background: #FFF0BE;
-    color: #A78024;
+    color: #79530B;
 }
 
 
@@ -376,7 +376,7 @@
 
 .system-log-action.action-danger {
     background: #FAD7DE;
-    color: #AC566B;
+    color: #91324C;
 }
 
 
@@ -384,7 +384,17 @@
 
 .system-log-action.action-default {
     background: #DBEDF8;
-    color: #3F8A72;
+    color: #215E82;
+}
+
+.system-log-action.action-exchange {
+    background: #F0E7FC;
+    color: #684098;
+}
+
+.system-log-action.action-neutral {
+    background: #EDF0F1;
+    color: #505F66;
 }
 
 
@@ -487,7 +497,258 @@
     border-radius: 10px;
 }
 
+/* Chi tiết nhật ký */
+
+.system-log-view,
+.log-dialog-heading button {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #BFDCD0;
+    border-radius: 9px;
+    color: #236A55;
+    background: #F4FBF8;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.system-log-view:hover,
+.log-dialog-heading button:hover {
+    background: #DFF3E9;
+    border-color: #59A78E;
+}
+
+.system-log-view:focus-visible,
+.log-dialog-heading button:focus-visible {
+    outline: 2px solid #236A55;
+    outline-offset: 2px;
+}
+
+body:has(.system-log-dialog[open]) {
+    overflow: hidden;
+}
+
+.system-log-dialog {
+    margin: auto;
+    width: min(660px, 94vw);
+    max-height: 88dvh;
+    border: none;
+    border-radius: 15px;
+    box-shadow: 0 18px 70px #112F2652;
+    color: #2D4B42;
+    text-align: left;
+    white-space: normal;
+    overscroll-behavior: contain;
+}
+
+.system-log-dialog::backdrop {
+    background: rgb(14 41 33 / 46%);
+}
+
+.log-dialog-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    background: #E4F2EC;
+    padding: 14px 22px;
+    color: #205D4B;
+}
+
+.log-dialog-heading h2 {
+    font-size: 17px;
+}
+
+.log-dialog-heading button {
+    flex-shrink: 0;
+}
+
+.log-dialog-body {
+    padding: 20px 22px 24px;
+}
+
+.log-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 15px 24px;
+}
+
+.log-details dt {
+    font-size: 12px;
+    color: #5C7069;
+    margin-bottom: 3px;
+}
+
+.log-details dd {
+    font-weight: 700;
+}
+
+.log-full-description {
+    grid-column: 1 / -1;
+}
+
+.log-full-description dd {
+    font-weight: 400;
+    white-space: pre-line;
+}
+
+.log-changes {
+    margin-top: 20px;
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.log-changes caption {
+    color: #235D49;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: left;
+    margin-bottom: 8px;
+}
+
+.log-changes th,
+.log-changes td {
+    padding: 9px 10px;
+    vertical-align: top;
+    border-bottom: 1px solid #DAEAE3;
+    text-align: left;
+}
+
+.log-changes thead th {
+    background: #EAF5EF;
+    color: #2B604F;
+}
+
+.log-changes td:last-child {
+    background: #F4FBF8;
+    color: #145842;
+}
+
+.log-no-changes {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid #DAEAE3;
+    color: #5C7069;
+}
+
+/* Tránh để thanh bên cố định chiếm hết chiều ngang trên điện thoại. */
 @media (max-width: 760px) {
+    .admin-shell:has(.system-log-page) {
+        flex-direction: column;
+    }
+
+    .admin-shell:has(.system-log-page) .admin-sidebar {
+        position: static;
+        flex-direction: row;
+        align-items: center;
+        width: 100%;
+        min-height: 0;
+        overflow-x: auto;
+    }
+
+    .admin-shell:has(.system-log-page) .admin-sidebar-menu,
+    .admin-shell:has(.system-log-page) .admin-menu-section {
+        display: flex;
+        align-items: center;
+        padding: 0;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .admin-shell:has(.system-log-page) .admin-menu-item {
+        width: auto;
+        margin: 0;
+    }
+
+    .admin-shell:has(.system-log-page) .admin-menu-title,
+    .admin-shell:has(.system-log-page) .admin-sidebar-logo {
+        display: none;
+    }
+
+    .admin-shell .admin-main:has(.system-log-page) {
+        width: 100%;
+        margin-left: 0;
+        padding: 0;
+    }
+
+    .system-log-table,
+    .system-log-table > tbody {
+        display: block;
+        min-width: 0;
+    }
+
+    .system-log-table > thead {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .system-log-table > tbody > tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+        grid-template-areas:
+            "time time view"
+            "actor action action"
+            "module target target"
+            "summary summary summary";
+        align-items: center;
+        gap: 6px 12px;
+        padding: 10px 14px 14px;
+        text-align: left;
+    }
+
+    .system-log-table > tbody > tr + tr {
+        border-top: 1px solid #BFDCD0;
+    }
+
+    .system-log-table > tbody > tr > td {
+        padding: 0;
+        border: 0;
+    }
+
+    .system-log-table > tbody > tr > td:nth-child(1) { grid-area: time; }
+    .system-log-table > tbody > tr > td:nth-child(2) { grid-area: actor; }
+    .system-log-table > tbody > tr > td:nth-child(3) { grid-area: module; }
+    .system-log-table > tbody > tr > td:nth-child(4) { grid-area: action; text-align: right; }
+    .system-log-table > tbody > tr > td:nth-child(5) { grid-area: target; text-align: right; }
+    .system-log-table > tbody > tr > td:nth-child(6) { grid-area: summary; }
+    .system-log-table > tbody > tr > td:last-child:not([colspan]) {
+        position: static;
+        grid-area: view;
+        background: transparent;
+    }
+
+    .system-log-table > tbody > tr > td.system-log-empty {
+        grid-area: 1 / 1 / -1 / -1;
+        padding: 15px 0;
+    }
+}
+
+@media (max-width: 540px) {
+    .log-details {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .log-dialog-heading,
+    .log-dialog-body {
+        padding: 14px;
+    }
+
+    .log-changes th,
+    .log-changes td {
+        padding: 8px 5px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 1050px) {
     .system-log-page {
         padding: 20px 10px 30px;
     }
@@ -501,8 +762,7 @@
     }
 
     .system-log-filter {
-        flex: 1;
-        min-width: 0;
+        flex: 1 1 155px;
     }
 
     .system-log-filter select {
