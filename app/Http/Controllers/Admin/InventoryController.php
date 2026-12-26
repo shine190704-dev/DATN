@@ -40,11 +40,19 @@ class InventoryController extends Controller
         $tinhTrang = $request->input('tinh_trang');
 
         // Công thức tính số lượng tồn khả dụng
-        $tonThucTe = 'bt.SoLuong - COALESCE(bt.SoLuongTamGiu, 0)';
+        $tonThucTe = 'CAST(bt.SoLuong AS SIGNED) - CAST(COALESCE(bt.SoLuongTamGiu, 0) AS SIGNED)';
         $tonKhaDung = "CASE
             WHEN $tonThucTe > 0 THEN $tonThucTe
             ELSE 0
         END";
+
+        // Thống kê tất cả biến thể, độc lập với bộ lọc danh sách.
+        $statistics = DB::table('bienthe as bt')->selectRaw("
+            COALESCE(SUM(bt.SoLuong), 0) AS total_stock,
+            COALESCE(SUM(COALESCE(bt.SoLuongTamGiu, 0)), 0) AS held_stock,
+            COALESCE(SUM(CASE WHEN $tonThucTe > 0 AND $tonThucTe <= COALESCE(bt.LuongTonKhoThap, 5) THEN 1 ELSE 0 END), 0) AS low_stock,
+            COALESCE(SUM(CASE WHEN $tonThucTe <= 0 THEN 1 ELSE 0 END), 0) AS out_of_stock
+        ")->first();
 
         $daBanTheoBienThe = \App\Services\NetSales::byVariant();
 
@@ -74,9 +82,16 @@ class InventoryController extends Controller
                 'bt.MauSac',
                 'bt.KichThuoc',
                 'bt.GiaBienThe',
-                'bt.GiaVon',
                 'bt.SoLuong',
                 'bt.LuongTonKhoThap'
+            )
+            ->selectSub(
+                DB::table('chitietphieunhaphang as ctpn')
+                    ->select('ctpn.GiaNhap')
+                    ->whereColumn('ctpn.BienTheID', 'bt.BienTheID')
+                    ->orderByDesc('ctpn.ChiTietPhieuNhapHangID')
+                    ->limit(1),
+                'GiaNhapGanNhat'
             )
             ->leftJoinSub(
                 $daBanTheoBienThe,
@@ -187,6 +202,7 @@ class InventoryController extends Controller
 
         return view('admin.inventory', compact(
             'khoHang',
+            'statistics',
             'danhMucs',
             'search',
             'danhMucID',

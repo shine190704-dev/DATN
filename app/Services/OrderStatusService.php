@@ -26,6 +26,7 @@ class OrderStatusService
     private const AUTO_COMPLETION_NOTE = 'Tự động hoàn thành sau 7 ngày khách chưa xác nhận nhận hàng.';
     private const AUTO_PAYOS_EXPIRATION_NOTE = 'Tự động hủy đơn PayOS hết hạn; link đã đóng và chưa nhận tiền.';
     private const PAYOS_STOCK_DEDUCTED = 'DaTruTonKhoPayOS';
+    private const COD_STOCK_HELD_UNTIL_SHIPPING = 'GiuKhoCODDenKhiGiao';
 
     private const SHIPPED_STATUSES = [
         'DangGiao', 'DangGiaoHang', 'Đang giao hàng', 'DaGiao', 'Đã giao', 'Đã giao thành công', 'HoanThanh', 'Hoàn thành',
@@ -258,7 +259,7 @@ class OrderStatusService
             $items = $this->lockOrderItems($donHangID);
 
             if (
-                in_array($targetStatus, ['DaXacNhan', 'DaHuy', 'HoanThanh'], true) &&
+                in_array($targetStatus, ['DaXacNhan', 'DangGiao', 'DaHuy', 'HoanThanh'], true) &&
                 $items->isEmpty()
             ) {
                 return false;
@@ -270,11 +271,26 @@ class OrderStatusService
                 return false;
             }
 
-            if ($targetStatus === 'DaXacNhan' || $targetStatus === 'DaHuy') {
-                $deducted = $this->hasStockDeduction($donHangID);
+            // Dấu mốc cho đơn COD mới giúp phân biệt đơn cũ đã trừ kho khi xác nhận.
+            $codHeldUntilShipping = !$replacement && $paymentMethod === 'cod'
+                && $this->hasOrderHistory($donHangID, [self::COD_STOCK_HELD_UNTIL_SHIPPING]);
+            if ($targetStatus === 'DaXacNhan' && $paymentMethod === 'cod' && !$replacement) {
+                $variants = $this->lockVariants($quantities['variants']);
+                foreach ($quantities['variants'] as $variantId => $quantity) {
+                    $variant = $variants->get($variantId);
+                    if (!$variant || (int) $variant->SoLuong < $quantity || (int) $variant->SoLuongTamGiu < $quantity) {
+                        return false;
+                    }
+                }
+            } elseif ($targetStatus === 'DangGiao' && $codHeldUntilShipping) {
+                if (!$this->adjustStock($quantities['variants'], -1, -1)) {
+                    return false;
+                }
+            } elseif (($targetStatus === 'DaXacNhan' && ($paymentMethod !== 'cod' || $replacement)) || $targetStatus === 'DaHuy') {
+                $deducted = !$codHeldUntilShipping && $this->hasStockDeduction($donHangID);
                 if (
                     $targetStatus === 'DaHuy' && (
-                        ($currentStatus === 'DaXacNhan' && !$deducted) ||
+                        ($currentStatus === 'DaXacNhan' && !$deducted && !$codHeldUntilShipping) ||
                         $this->hasOrderHistory($donHangID, [...self::SHIPPED_STATUSES, 'DaHuy', 'Đã hủy'])
                     )
                 ) {
@@ -364,6 +380,17 @@ class OrderStatusService
                 'NguoiThayDoiID' => $nguoiDungID,
             ]);
 
+            if ($targetStatus === 'DaXacNhan' && $paymentMethod === 'cod' && !$replacement) {
+                LichSuDonHang::query()->insert([
+                    'TrangThaiCu' => $oldStatus,
+                    'TrangThaiMoi' => self::COD_STOCK_HELD_UNTIL_SHIPPING,
+                    'GhiChu' => 'Giữ hàng đến khi giao đơn vị vận chuyển.',
+                    'NgayCapNhat' => now(),
+                    'DonHangID' => $donHangID,
+                    'NguoiThayDoiID' => $nguoiDungID,
+                ]);
+            }
+
             if (in_array($role, ['Admin', 'NhanVien'], true)) {
                 $code = $order->MaDonHang ?: '#' . $donHangID;
                 $description = match ($targetStatus) {
@@ -431,7 +458,8 @@ class OrderStatusService
 
         if ($target === 'DaHuy') {
             return ($current === 'MoiTao' && in_array($role, ['Admin', 'NhanVien', 'KhachHang', self::SYSTEM_ROLE], true))
-                || ($current === 'DaXacNhan' && ($paymentMethod === 'cod' || $replacement) && in_array($role, ['Admin', 'NhanVien'], true));
+                || ($current === 'DaXacNhan' && $paymentMethod === 'cod' && in_array($role, ['Admin', 'NhanVien', 'KhachHang'], true))
+                || ($current === 'DaXacNhan' && $replacement && in_array($role, ['Admin', 'NhanVien'], true));
         }
 
         if ($current === 'MoiTao' && $target === 'DaXacNhan') {

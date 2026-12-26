@@ -61,6 +61,16 @@ class CustomerController extends Controller
         $keyword = trim($request->input('search') ?? '');
         $status = $request->input('status');
 
+        // Thống kê tất cả khách hàng, độc lập với tìm kiếm và bộ lọc.
+        $customerCounts = NguoiDung::query()->where('VaiTro', 'KhachHang')
+            ->select('TrangThai')->selectRaw('COUNT(*) as total')
+            ->groupBy('TrangThai')->pluck('total', 'TrangThai');
+        $statistics = [
+            'total' => $customerCounts->sum(),
+            'active' => $customerCounts->get('HoatDong', 0),
+            'locked' => $customerCounts->get('DaKhoa', 0),
+        ];
+
         // Chỉ lấy tài khoản khách hàng
         $query = NguoiDung::query()
             ->select([
@@ -115,6 +125,7 @@ class CustomerController extends Controller
 
         return view('admin.customer', compact(
             'customers',
+            'statistics',
             'keyword',
             'status'
         ));

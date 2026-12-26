@@ -10,6 +10,7 @@ use App\Models\DonHang;
 use App\Models\NguoiDung;
 use App\Http\Controllers\Controller;
 use App\Services\OrderStatusService;
+use App\Services\OrderReturnStatusService;
 use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
@@ -68,7 +69,7 @@ class OrderController extends Controller
     // DANH SÁCH ĐƠN HÀNG CỦA TÔI
     // =========================================================
 
-    public function index()
+    public function index(OrderReturnStatusService $returnStatuses)
     {
         // Chưa đăng nhập
         if (!session()->has('NguoiDungID')) {
@@ -185,6 +186,7 @@ class OrderController extends Controller
             )
 
             ->select(
+                'ChiTietDonHangID',
                 'DonHangID',
                 'SanPhamID',
                 'TenSanPham',
@@ -195,9 +197,10 @@ class OrderController extends Controller
                 'GiaTaiThoiDiemMua'
             )
 
-            ->get()
+            ->get();
 
-            ->groupBy('DonHangID');
+        $returnStatuses->attach($orders, $items);
+        $items = $items->groupBy('DonHangID');
 
         $reviewedItems = DanhGia::query()->from('DanhGia')
             ->where('NguoiDungID', $nguoiDungID)
@@ -284,7 +287,7 @@ class OrderController extends Controller
 
     // =========================================================
     // KHÁCH HỦY ĐƠN
-    // Chỉ được hủy khi đơn vẫn còn là MoiTao
+    // Đơn COD được hủy trước khi chuyển sang giao hàng.
     // =========================================================
 
     public function cancel(
@@ -310,7 +313,7 @@ class OrderController extends Controller
                 $ok ? 'success' : 'error',
                 $ok
                     ? 'Đã hủy đơn hàng.'
-                    : 'Không thể hủy đơn hàng này vì đơn đã được xác nhận, đã thanh toán Online hoặc không tồn tại.'
+                    : 'Không thể hủy đơn hàng này vì đơn đã chuyển giao, đã thanh toán hoặc không còn hợp lệ.'
             );
     }
 

@@ -79,6 +79,11 @@ class InventoryControllerTest extends TestCase
             $table->unsignedInteger('ChiTietDonHangID');
             $table->integer('SoLuongDaNhan');
         });
+        Schema::create('chitietphieunhaphang', function (Blueprint $table): void {
+            $table->increments('ChiTietPhieuNhapHangID');
+            $table->unsignedInteger('BienTheID');
+            $table->integer('GiaNhap');
+        });
 
         DB::table('nguoidung')->insert([
             'NguoiDungID' => 99,
@@ -147,6 +152,23 @@ class InventoryControllerTest extends TestCase
         }
     }
 
+    public function test_inventory_statistics_use_available_stock_and_ignore_filters(): void
+    {
+        $this->withoutVite();
+        DB::table('bienthe')->where('BienTheID', 1)->update(['SoLuongTamGiu' => 15]);
+        DB::table('bienthe')->where('BienTheID', 2)->update(['SoLuongTamGiu' => 11]);
+
+        $this->withSession(['AdminNguoiDungID' => 99])
+            ->get(route('admin.inventory.index', ['tinh_trang' => 'SapHet']))
+            ->assertOk()
+            ->assertViewHas('statistics', fn ($stats) => (int) $stats->total_stock === 30
+                && (int) $stats->held_stock === 26
+                && (int) $stats->low_stock === 1
+                && (int) $stats->out_of_stock === 1)
+            ->assertViewHas('khoHang', fn ($items) => $items->total() === 1)
+            ->assertSee('Tổng số lượng tồn kho');
+    }
+
     public function test_inventory_sums_only_sold_quantities_for_eligible_orders_by_variant(): void
     {
         DB::table('yeucaudoitra')->insert(['YeuCauDoiTraID' => 1, 'DonHangID' => 4, 'TrangThai' => 'HoanThanh', 'NgayHoanTat' => now()]);
@@ -162,15 +184,21 @@ class InventoryControllerTest extends TestCase
             });
     }
 
-    public function test_inventory_displays_actual_costs_including_zero(): void
+    public function test_inventory_displays_latest_import_price_or_dash_without_receipt(): void
     {
+        DB::table('chitietphieunhaphang')->insert([
+            ['BienTheID' => 1, 'GiaNhap' => 180000],
+            ['BienTheID' => 1, 'GiaNhap' => 210000],
+        ]);
+
         $response = $this->withSession(['AdminNguoiDungID' => 99])
             ->get(route('admin.inventory.index'))
             ->assertOk()
-            ->assertSeeInOrder(['SKU-1', '210.000đ', 'SKU-2']);
+            ->assertSeeInOrder(['SKU-1', '210.000đ', 'SKU-2'])
+            ->assertDontSee('180.000đ');
 
         $this->assertMatchesRegularExpression(
-            '/<td class="inventory-price">\s*0đ\s*<\/td>/u',
+            '/<td class="inventory-price">\s*—\s*<\/td>/u',
             $response->getContent()
         );
     }

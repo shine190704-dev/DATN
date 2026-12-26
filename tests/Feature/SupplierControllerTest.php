@@ -84,7 +84,7 @@ class SupplierControllerTest extends TestCase
             ->assertSee('data-supplier-action="delete"', false);
     }
 
-    public function test_supplier_phone_must_be_exactly_ten_digits(): void
+    public function test_supplier_phone_must_have_seven_to_fifteen_digits(): void
     {
         $session = [
             'AdminNguoiDungID' => 1,
@@ -92,8 +92,8 @@ class SupplierControllerTest extends TestCase
         ];
 
         foreach ([
-            '123456789',
-            '12345678901',
+            '123456',
+            '1234567890123456',
             '+123456789',
             '12345abc90',
         ] as $phone) {
@@ -105,17 +105,18 @@ class SupplierControllerTest extends TestCase
                 ->assertJsonValidationErrors('SoDienThoai');
         }
 
-        $this->withSession($session)
-            ->postJson(route('admin.supplier.store'), $this->validSupplierData([
-                'SoDienThoai' => '0123456789',
-            ]))
-            ->assertCreated()
-            ->assertJsonPath('data.SoDienThoai', '0123456789');
+        foreach (['1234567', '0123456789', '123456789012345'] as $index => $phone) {
+            $this->withSession($session)
+                ->postJson(route('admin.supplier.store'), $this->validSupplierData([
+                    'TenNhaCungCap' => "Nhà cung cấp $index",
+                    'Email' => "supplier$index@gmail.com",
+                    'SoDienThoai' => $phone,
+                ]))
+                ->assertCreated()
+                ->assertJsonPath('data.SoDienThoai', $phone);
+        }
 
-        $this->assertSame(
-            '0123456789',
-            DB::table('nhacungcap')->value('SoDienThoai')
-        );
+        $this->assertDatabaseCount('nhacungcap', 3);
     }
 
     public function test_supplier_validation_still_checks_other_fields(): void

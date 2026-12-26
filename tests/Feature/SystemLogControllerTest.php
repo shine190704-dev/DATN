@@ -141,6 +141,27 @@ class SystemLogControllerTest extends TestCase
         $this->assertStringNotContainsString('NewFixture!', $passwordLog->toJson());
     }
 
+    public function test_supplier_contact_change_is_logged_once_without_its_content(): void
+    {
+        (require database_path('migrations/2026_12_16_110100_add_audit_details_to_nhatkyhethong_table.php'))->up();
+        Schema::create('nhacungcap', function (Blueprint $table): void {
+            $table->increments('NhaCungCapID');
+            foreach (['TenNhaCungCap', 'SoDienThoai', 'Email', 'DiaChi', 'TrangThai'] as $column) {
+                $table->string($column);
+            }
+            $table->dateTime('NgayCapNhat')->nullable();
+        });
+        $supplier = ['TenNhaCungCap' => 'Cơ sở A', 'SoDienThoai' => '0900000001', 'Email' => 'supplier@gmail.com', 'DiaChi' => 'Đường A'];
+        DB::table('nhacungcap')->insert($supplier + ['TrangThai' => 'HoatDong']);
+
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin'])
+            ->putJson(route('admin.supplier.update', 1), array_replace($supplier, ['SoDienThoai' => '0900000002']))->assertOk();
+
+        $log = NhatKyHeThong::where('PhanHe', 'NhaCungCap')->sole();
+        $this->assertTrue($log->DuLieuMoi['ThongTinRiengDaDoi']);
+        $this->assertStringNotContainsString('0900000002', $log->toJson());
+    }
+
     public function test_search_matches_displayed_order_labels_and_legacy_order_codes(): void
     {
         DB::table('donhang')->insert(['DonHangID' => 25, 'MaDonHang' => 'DH025']);

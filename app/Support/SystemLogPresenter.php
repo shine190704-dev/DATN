@@ -161,6 +161,15 @@ class SystemLogPresenter
             }
         }
 
+        // Sản phẩm của đơn hàng, kèm ID biến thể để không trùng tên.
+        foreach ((array) ($data['SanPhams'] ?? []) as $line) {
+            if (is_numeric($line['BienTheID'] ?? null) && is_numeric($line['SoLuong'] ?? null)) {
+                $label = sprintf('Số lượng %s (%s / %s) #%d', $line['TenSanPham'] ?? 'sản phẩm',
+                    $line['MauSac'] ?? '—', $line['KichThuoc'] ?? '—', $line['BienTheID']);
+                $fields[$label] = (string) $line['SoLuong'];
+            }
+        }
+
         return $fields;
     }
 

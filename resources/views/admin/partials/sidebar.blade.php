@@ -269,13 +269,21 @@
 
     </a>
 
-    {{-- Ẩn toàn bộ liên kết Đánh giá với Nhân viên. Nhóm route đánh giá được bảo vệ bằng RequireActiveAdmin. --}}
+    {{-- Nhân viên thấy mục Đánh giá ở trạng thái không thể truy cập. --}}
 
     @if (session('AdminVaiTro') === 'Admin')
     <a
         href="{{ route('admin.review.index') }}"
         class="admin-menu-item {{ request()->routeIs('admin.review.*') ? 'active' : '' }}"
     >
+    @else
+    <a
+        href="javascript:void(0)"
+        class="admin-menu-item disabled"
+        aria-disabled="true"
+        title="Chỉ Admin được quản lý đánh giá"
+    >
+    @endif
 
         <span class="admin-menu-icon">
 
@@ -294,7 +302,6 @@
         </span>
 
     </a>
-    @endif
 
 </div>
 

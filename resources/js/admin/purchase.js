@@ -138,7 +138,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const item = getVariant();
 
         $('purchaseStock').value = item?.SoLuong || 0;
-        cost.value = item?.GiaVon ? formatAmount(item.GiaVon) : '';
+        const lastImportPrice = item?.last_import_detail?.GiaNhap;
+        cost.value = lastImportPrice ? formatAmount(lastImportPrice) : '';
 
         calculateAmount();
     });

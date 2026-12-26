@@ -91,6 +91,21 @@
                 </svg>
             </div>
         </div>
+
+        <div class="product-stat-card">
+            <div class="product-stat-info">
+                <span>Tổng biến thể</span>
+                <strong>{{ number_format($statistics['variants']) }}</strong>
+            </div>
+            <div class="product-stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1"/>
+                    <rect x="14" y="14" width="7" height="7" rx="1"/>
+                </svg>
+            </div>
+        </div>
     </div>
 
     <form
@@ -824,7 +839,7 @@
                         <span>Kích thước</span>
                         <span>Màu sắc</span>
                         <span>Giá bán (đ)</span>
-                        <span>Giá nhập (đ)</span>
+                        <span>Giá nhập gần nhất (đ)</span>
                         <span></span>
 
                     </div>
@@ -942,9 +957,9 @@
 
         <input
             type="text"
-            data-field="GiaVon"
+            data-field="GiaNhapGanNhat"
             placeholder="0"
-            aria-label="Giá nhập hiện tại"
+            aria-label="Giá nhập gần nhất"
             readonly
         >
 

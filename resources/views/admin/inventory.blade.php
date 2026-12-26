@@ -17,6 +17,25 @@
 
     <div class="inventory-container">
 
+        <div class="inventory-statistics" aria-label="Thống kê kho hàng">
+            <div class="inventory-stat-card">
+                <div class="inventory-stat-info"><span>Tổng số lượng tồn kho</span><strong>{{ number_format($statistics->total_stock, 0, ',', '.') }}</strong></div>
+                <div class="inventory-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="m3 7.5 9 5 9-5M12 12.5V21"/></svg></div>
+            </div>
+            <div class="inventory-stat-card">
+                <div class="inventory-stat-info"><span>Số lượng tạm giữ</span><strong>{{ number_format($statistics->held_stock, 0, ',', '.') }}</strong></div>
+                <div class="inventory-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+            </div>
+            <div class="inventory-stat-card">
+                <div class="inventory-stat-info"><span>Sắp hết hàng</span><strong>{{ number_format($statistics->low_stock, 0, ',', '.') }}</strong></div>
+                <div class="inventory-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg></div>
+            </div>
+            <div class="inventory-stat-card">
+                <div class="inventory-stat-info"><span>Hết hàng</span><strong>{{ number_format($statistics->out_of_stock, 0, ',', '.') }}</strong></div>
+                <div class="inventory-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 8 8 8m0-8-8 8"/></svg></div>
+            </div>
+        </div>
+
         {{-- =========================================
              TÌM KIẾM VÀ BỘ LỌC
         ========================================= --}}
@@ -130,7 +149,7 @@
                         <th>Tên hàng</th>
                         <th>Danh mục</th>
                         <th>Giá bán</th>
-                        <th>Giá vốn</th>
+                        <th>Giá nhập gần nhất</th>
                         <th>Tồn kho</th>
                         <th>Đặt hàng</th>
                         <th>Đã bán</th>
@@ -178,13 +197,13 @@
 
                             </td>
 
-                            {{-- Giá vốn --}}
+                            {{-- Giá nhập gần nhất --}}
                             <td class="inventory-price">
 
-                                @if ($item->GiaVon !== null)
+                                @if ($item->GiaNhapGanNhat !== null)
 
                                     {{ number_format(
-                                        $item->GiaVon, 0, ',', '.'
+                                        $item->GiaNhapGanNhat, 0, ',', '.'
                                     ) }}đ
 
                                 @else

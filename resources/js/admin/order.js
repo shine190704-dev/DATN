@@ -1,4 +1,4 @@
-
+import './order-edit.js';
 document.addEventListener('DOMContentLoaded', function () {
 
     // ========================================
@@ -248,6 +248,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (isSubmitting) return;
 
+        // Phần sửa đơn có thể chặn việc đóng khi còn thay đổi chưa lưu.
+        if (!document.dispatchEvent(new CustomEvent('admin-order-closing', { cancelable: true }))) return;
+
         if (detailRequest) {
             detailRequest.abort();
             detailRequest = null;
@@ -465,6 +468,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const order = data.order;
         const items = data.items || [];
+        document.dispatchEvent(new CustomEvent('admin-order-detail', { detail: { ...data, imageUrl: getImageUrl } }));
 
         // Tiêu đề
         setText(
@@ -511,6 +515,9 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('orderExchangeRequestRow').hidden = !exchangeRequest;
         setText('orderExchangeRequest', exchangeRequest ? '#YC' + String(exchangeRequest).padStart(3, '0') : '');
 
+        document.getElementById('orderReturnStatusRow').hidden = !order.returnStatuses?.length;
+        renderReturnStatuses(document.getElementById('orderReturnStatuses'), order.returnStatuses);
+
         // Danh sách sản phẩm
         renderProducts(items);
 
@@ -544,6 +551,17 @@ document.addEventListener('DOMContentLoaded', function () {
     // ========================================
     // 3. HIỂN THỊ DANH SÁCH SẢN PHẨM
     // ========================================
+
+    function renderReturnStatuses(container, statuses = []) {
+        container.replaceChildren();
+        statuses.forEach(status => {
+            const badge = document.createElement('span');
+            badge.className = 'order-return-status';
+            badge.dataset.completed = String(status.completed);
+            badge.textContent = status.label;
+            container.appendChild(badge);
+        });
+    }
 
     function renderProducts(items) {
 
@@ -624,6 +642,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 'Đơn giá',
                 formatMoney(item.GiaTaiThoiDiemMua)
             );
+
+            if (item.returnStatuses?.length) {
+                const statuses = document.createElement('div');
+                statuses.className = 'order-return-statuses';
+                renderReturnStatuses(statuses, item.returnStatuses);
+                info.appendChild(statuses);
+            }
 
             // Thành tiền
             const price = document.createElement('div');

@@ -8,7 +8,6 @@ use App\Models\NhaCungCap;
 use App\Models\PhieuNhapHang;
 use App\Models\SanPham;
 use App\Models\ThuongHieu;
-use Brick\Math\BigInteger;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +71,7 @@ class PurchaseService
 
                     if ($item['type'] === 'existing') {
                         $variant = $variants->get((int) $item['BienTheID']);
-                        $this->increaseStock($variant, $quantity, $amount);
+                        $this->increaseStock($variant, $quantity);
                     } else {
                         $productKey = json_encode([
                             mb_strtolower($item['TenSanPham']),
@@ -97,7 +96,6 @@ class PurchaseService
                             'MauSac' => $item['MauSac'],
                             'KichThuoc' => $item['KichThuoc'],
                             'GiaBienThe' => 0,
-                            'GiaVon' => $cost,
                             'SoLuong' => $quantity,
                             'SoLuongTamGiu' => 0,
                         ]);
@@ -171,19 +169,14 @@ class PurchaseService
         return $variants;
     }
 
-    private function increaseStock(BienThe $variant, int $quantity, int $amount): void
+    private function increaseStock(BienThe $variant, int $quantity): void
     {
-        $oldStock = (int) $variant->SoLuong;
-        $stock = $oldStock + $quantity;
-        if ($stock > self::MAX_STOCK) {
+        $newStock = (int) $variant->SoLuong + $quantity;
+        if ($newStock > self::MAX_STOCK) {
             throw ValidationException::withMessages(['items' => 'Số lượng tồn kho vượt giới hạn.']);
         }
 
-        // Tính theo tồn thực tế, làm tròn đến đồng và giữ nguyên số lượng tạm giữ.
-        $averageCost = BigInteger::of($variant->GiaVon)->multipliedBy($oldStock)
-            ->plus($amount)->plus(intdiv($stock, 2))->quotient($stock)->toInt();
-
-        $variant->update(['SoLuong' => $stock, 'GiaVon' => $averageCost]);
+        $variant->update(['SoLuong' => $newStock]);
     }
 
     private function createProduct(array $item, int $supplierId): SanPham

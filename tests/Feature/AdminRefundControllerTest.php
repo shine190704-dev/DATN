@@ -183,7 +183,7 @@ class AdminRefundControllerTest extends TestCase
             ->assertSee('Mã đơn hàng')
             ->assertSee('<td>DH001</td>', false)
             ->assertSee('Tất cả (14)')
-            ->assertSee('Đã chấp thuận (11)')
+            ->assertSee('Đã xác nhận (11)')
             ->assertDontSee('Đã hủy')
             ->assertSee('Chờ xử lý (3)')
             ->assertSee('Đổi hàng')
@@ -203,6 +203,138 @@ class AdminRefundControllerTest extends TestCase
             ->viewData('refunds');
         $this->assertSame(1, $byCode->total());
         $this->assertSame('TraHang', $byCode->items()[0]->LoaiYeuCau);
+    }
+
+    public function test_admin_can_preview_and_edit_cod_preserving_existing_price_and_reserved_stock(): void
+    {
+        $variant = $this->exchangeProduct(9, 10);
+        $newVariant = $this->exchangeProduct(10, 8);
+        DB::table('bienthe')->where('BienTheID', $variant)->update(['SoLuongTamGiu' => 2, 'GiaBienThe' => 99999]);
+        DB::table('donhang')->where('DonHangID', 1)->update(['TrangThai' => 'Chờ xác nhận', 'TrangThaiThanhToan' => 'Chưa thanh toán', 'TongTien' => 120000]);
+        DB::table('chitietdonhang')->insert(['DonHangID' => 1, 'SanPhamID' => 9, 'BienTheID' => $variant,
+            'TenSanPham' => 'Áo Dollie', 'MauSac' => 'Xanh', 'KichThuoc' => 'M', 'HinhAnh' => 'ao.png', 'SoLuong' => 2, 'GiaTaiThoiDiemMua' => 60000]);
+        $payload = ['TenNguoiNhan' => 'Khách mới', 'SoDienThoaiNguoiNhan' => '0912345678', 'DiaChi' => 'Đường A',
+            'ThanhPho' => 'Tỉnh Đồng Nai', 'items' => [['BienTheID' => $variant, 'SoLuong' => 1], ['BienTheID' => $newVariant, 'SoLuong' => 1]],
+            'removePromotion' => false, 'preview' => true];
+        $url = route('admin.order.edit', 1);
+        $token = $this->postJson($url, $payload)->assertOk()->assertJsonPath('data.total', 155000)->json('data.previewToken');
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuongTamGiu' => 2]);
+        $this->postJson($url, array_replace($payload, ['preview' => false, 'previewToken' => $token]))->assertOk();
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 10, 'SoLuongTamGiu' => 1]);
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $newVariant, 'SoLuong' => 8, 'SoLuongTamGiu' => 1]);
+        $this->assertDatabaseHas('chitietdonhang', ['DonHangID' => 1, 'BienTheID' => $variant, 'SoLuong' => 1, 'GiaTaiThoiDiemMua' => 60000]);
+        $this->assertDatabaseHas('donhang', ['DonHangID' => 1, 'TenNguoiNhan' => 'Khách mới', 'TongTien' => 155000]);
+        $this->assertDatabaseHas('nhatkyhethong', ['PhanHe' => 'DonHang', 'HanhDong' => 'CapNhat']);
+        $this->postJson($url, array_replace($payload, ['preview' => false, 'previewToken' => $token]))->assertUnprocessable();
+    }
+
+    public function test_cod_edit_only_returns_promotion_after_explicit_choice_and_successful_save(): void
+    {
+        Schema::create('magiamgia', function (Blueprint $table): void {
+            $table->increments('MaGiamGiaID');
+            $table->integer('GiaTriGiam');
+            $table->integer('GiaTriDonHangToiThieu');
+        });
+        Schema::create('capmagiamgia', function (Blueprint $table): void {
+            $table->increments('CapMaGiamGiaID');
+            $table->unsignedInteger('MaGiamGiaID');
+            $table->unsignedInteger('NguoiDungID');
+            $table->boolean('DaSuDung');
+            $table->dateTime('NgaySuDung')->nullable();
+        });
+        DB::table('magiamgia')->insert(['MaGiamGiaID' => 1, 'GiaTriGiam' => 10, 'GiaTriDonHangToiThieu' => 100000]);
+        DB::table('capmagiamgia')->insert(['MaGiamGiaID' => 1, 'NguoiDungID' => 2, 'DaSuDung' => 1, 'NgaySuDung' => now()]);
+        $variant = $this->exchangeProduct(9, 10);
+        DB::table('bienthe')->where('BienTheID', $variant)->update(['SoLuongTamGiu' => 2]);
+        DB::table('donhang')->where('DonHangID', 1)->update(['TrangThai' => 'Chờ xác nhận', 'TrangThaiThanhToan' => 'Chưa thanh toán',
+            'MaGiamGiaID' => 1, 'SoTienGiam' => 12000, 'TongTien' => 108000]);
+        DB::table('chitietdonhang')->insert(['DonHangID' => 1, 'SanPhamID' => 9, 'BienTheID' => $variant,
+            'TenSanPham' => 'Áo Dollie', 'MauSac' => 'Xanh', 'KichThuoc' => 'M', 'HinhAnh' => 'ao.png', 'SoLuong' => 2, 'GiaTaiThoiDiemMua' => 60000]);
+        $payload = ['TenNguoiNhan' => 'Khách', 'SoDienThoaiNguoiNhan' => '0912345678', 'DiaChi' => 'Đường A',
+            'ThanhPho' => 'Tỉnh Đồng Nai', 'items' => [['BienTheID' => $variant, 'SoLuong' => 1]], 'preview' => true];
+        $url = route('admin.order.edit', 1);
+        $this->postJson($url, $payload)->assertUnprocessable();
+        $this->assertDatabaseHas('capmagiamgia', ['MaGiamGiaID' => 1, 'NguoiDungID' => 2, 'DaSuDung' => 1]);
+        $payload['removePromotion'] = true;
+        $token = $this->postJson($url, $payload)->assertOk()->assertJsonPath('data.total', 95000)->json('data.previewToken');
+        $this->assertDatabaseHas('capmagiamgia', ['MaGiamGiaID' => 1, 'NguoiDungID' => 2, 'DaSuDung' => 1]);
+        $this->postJson($url, array_replace($payload, ['preview' => false, 'previewToken' => $token]))->assertOk();
+        $this->assertDatabaseHas('capmagiamgia', ['MaGiamGiaID' => 1, 'NguoiDungID' => 2, 'DaSuDung' => 0, 'NgaySuDung' => null]);
+        $this->assertDatabaseHas('donhang', ['DonHangID' => 1, 'MaGiamGiaID' => null, 'SoTienGiam' => 0, 'TongTien' => 95000]);
+    }
+
+    public function test_editing_old_confirmed_cod_adjusts_stock_once_and_shipping_does_not_deduct_again(): void
+    {
+        $variant = $this->exchangeProduct(9, 8);
+        DB::table('donhang')->where('DonHangID', 1)->update(['TrangThai' => 'DaXacNhan', 'TrangThaiThanhToan' => 'Chưa thanh toán']);
+        DB::table('lichsudonhang')->insert(['DonHangID' => 1, 'TrangThaiCu' => 'MoiTao', 'TrangThaiMoi' => 'DaXacNhan', 'NgayCapNhat' => now()]);
+        DB::table('chitietdonhang')->insert(['DonHangID' => 1, 'SanPhamID' => 9, 'BienTheID' => $variant,
+            'TenSanPham' => 'Áo Dollie', 'MauSac' => 'Xanh', 'KichThuoc' => 'M', 'HinhAnh' => 'ao.png', 'SoLuong' => 2, 'GiaTaiThoiDiemMua' => 60000]);
+        $payload = ['TenNguoiNhan' => 'Khách', 'SoDienThoaiNguoiNhan' => '0912345678', 'DiaChi' => 'Đường A',
+            'ThanhPho' => 'Tỉnh Đồng Nai', 'items' => [['BienTheID' => $variant, 'SoLuong' => 1]], 'preview' => true];
+        $url = route('admin.order.edit', 1);
+        $token = $this->postJson($url, $payload)->assertOk()->json('data.previewToken');
+        $this->postJson($url, array_replace($payload, ['preview' => false, 'previewToken' => $token]))->assertOk();
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 9, 'SoLuongTamGiu' => 0]);
+        $this->orderStatus(1, 'DangGiao');
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 9, 'SoLuongTamGiu' => 0]);
+    }
+
+    public function test_cod_edit_requires_admin_and_rechecks_shipping_and_preview(): void
+    {
+        $variant = $this->exchangeProduct(9, 10);
+        DB::table('bienthe')->where('BienTheID', $variant)->update(['SoLuongTamGiu' => 1]);
+        DB::table('donhang')->where('DonHangID', 1)->update(['TrangThai' => 'Chờ xác nhận', 'TrangThaiThanhToan' => 'Chưa thanh toán']);
+        DB::table('chitietdonhang')->insert(['DonHangID' => 1, 'SanPhamID' => 9, 'BienTheID' => $variant,
+            'TenSanPham' => 'Áo Dollie', 'MauSac' => 'Xanh', 'KichThuoc' => 'M', 'HinhAnh' => 'ao.png', 'SoLuong' => 1, 'GiaTaiThoiDiemMua' => 60000]);
+        $payload = ['TenNguoiNhan' => 'Khách', 'SoDienThoaiNguoiNhan' => '0912345678', 'DiaChi' => 'Đường A',
+            'ThanhPho' => 'Tỉnh Đồng Nai', 'items' => [['BienTheID' => $variant, 'SoLuong' => 1]], 'preview' => true];
+        $url = route('admin.order.edit', 1);
+        $this->withSession(['AdminNguoiDungID' => self::EMPLOYEE_ID, 'AdminVaiTro' => 'NhanVien'])->postJson($url, $payload)->assertForbidden();
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+        $token = $this->postJson($url, $payload)->assertOk()->json('data.previewToken');
+        DB::table('donhang')->where('DonHangID', 1)->update(['TrangThai' => 'DangGiao']);
+        $this->postJson($url, array_replace($payload, ['preview' => false, 'previewToken' => $token]))->assertUnprocessable();
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 10, 'SoLuongTamGiu' => 1]);
+    }
+
+    public function test_order_statistics_count_all_orders_independently_of_filters(): void
+    {
+        $base = (array) DB::table('donhang')->where('DonHangID', 1)->first();
+        unset($base['DonHangID'], $base['YeuCauDoiTraDangHieuLucID']);
+        foreach ([
+            ['MaDonHang' => 'DH002', 'LoaiDonHang' => 'MuaHang', 'PhuongThucThanhToan' => 'payos', 'TrangThaiThanhToan' => 'Chưa thanh toán'],
+            ['MaDonHang' => 'DH003', 'LoaiDonHang' => 'DoiHang', 'PhuongThucThanhToan' => 'doihang'],
+        ] as $order) {
+            DB::table('donhang')->insert($order + $base);
+        }
+
+        $this->get(route('admin.order.index', ['payment_method' => 'cod', 'status' => 'cancelled']))
+            ->assertOk()
+            ->assertViewHas('statistics', ['total' => 3, 'cod' => 1, 'online' => 1, 'exchange' => 1])
+            ->assertSee('Tổng đơn hàng')
+            ->assertSee('Đơn thanh toán online');
+    }
+
+    public function test_return_statistics_count_all_active_requests_independently_of_filters(): void
+    {
+        $this->createRefund(['TrangThai' => 'DaDuyet']);
+        $this->createRefund(['TrangThai' => 'DaHuy']);
+        $this->createRefund(['LoaiYeuCau' => 'TraHang', 'TrangThai' => 'DaNhanHang', 'SoTienHoan' => 50000]);
+        $this->createRefund(['LoaiYeuCau' => 'TraHang', 'TrangThai' => 'HoanThanh', 'SoTienHoan' => 120000, 'NgayHoanTat' => now()]);
+        $this->createRefund(['LoaiYeuCau' => 'TraHang', 'TrangThai' => 'HoanThanh', 'SoTienHoan' => 30000]);
+
+        $this->get(route('admin.refund.index', ['status' => 'completed', 'search' => 'không tìm thấy']))
+            ->assertOk()
+            ->assertViewHas('statistics', [
+                'total' => 4,
+                'exchange' => 1,
+                'return' => 3,
+                'refunded' => 120000,
+            ])
+            ->assertSee('Tổng yêu cầu')
+            ->assertSee('Tổng tiền đã hoàn')
+            ->assertSee('120.000đ');
     }
 
     public function test_detail_returns_order_customer_evidence_and_canceled_status(): void
@@ -239,13 +371,13 @@ class AdminRefundControllerTest extends TestCase
             $refund = $this->createRefund(['TrangThai' => $pending, 'LoaiYeuCau' => 'TraHang']);
             $this->getJson(route('admin.refund.show', $refund))->assertJsonPath('data.CanProcess', true);
 
-            $this->post(route('admin.refund.approve', $refund), ['GhiChuXuLy' => 'Đã tiếp nhận'])
+            $this->post(route('admin.refund.approve', $refund))
                 ->assertRedirect(route('admin.refund.index'))
-                ->assertSessionHas('success', 'Đã chấp thuận yêu cầu. Hướng dẫn gửi hàng đã hiển thị cho khách hàng.');
+                ->assertSessionHas('success', 'Đã xác nhận yêu cầu. Hướng dẫn gửi hàng đã hiển thị cho khách hàng.');
 
             $refund->refresh();
             $this->assertSame('DaDuyet', $refund->TrangThai);
-            $this->assertSame('Đã tiếp nhận', $refund->GhiChuXuLy);
+            $this->assertNull($refund->GhiChuXuLy);
             $this->assertSame(1, $refund->NguoiXuLyID);
             $this->assertNotNull($refund->NgayXuLy);
         }
@@ -382,7 +514,7 @@ class AdminRefundControllerTest extends TestCase
         $payload = ['ChiTiets' => [$this->receipt($first, 1, 1, true), $this->receipt($second, 0)]];
 
         $this->postJson($url, $payload)->assertUnprocessable();
-        $this->post(route('admin.refund.approve', $refund), ['GhiChuXuLy' => 'Đã kiểm tra minh chứng'])->assertRedirect();
+        $this->post(route('admin.refund.approve', $refund))->assertRedirect();
         $approved = $refund->fresh();
         $this->getJson(route('admin.refund.show', $refund))->assertOk()
             ->assertJsonPath('data.CanReceive', true)
@@ -392,8 +524,7 @@ class AdminRefundControllerTest extends TestCase
             ->assertJsonPath('data.ChiTiets.0.GiaTaiThoiDiemMua', 60000);
 
         $this->withSession(['NguoiDungID' => 2])->get(route('refund.show', $refund))
-            ->assertOk()->assertSee('Đã chấp thuận')->assertSee('hướng dẫn gửi sản phẩm đổi trả về cửa hàng')
-            ->assertSee('Đã kiểm tra minh chứng');
+            ->assertOk()->assertSee('Đã xác nhận')->assertSee('hướng dẫn gửi sản phẩm đổi trả về cửa hàng');
 
         $this->post($url, $payload)->assertRedirect(route('admin.refund.index'));
         $refund->refresh();
@@ -597,7 +728,7 @@ class AdminRefundControllerTest extends TestCase
         $this->createRefund(['TrangThai' => 'Đã nhận hàng']);
         $this->createRefund(['TrangThai' => 'Hoàn thành', 'NgayHoanTat' => now()]);
         $this->get(route('admin.refund.index', ['status' => 'approved']))->assertOk()
-            ->assertSee('Đã chấp thuận (2)')->assertSee('Đã nhận hàng trả về (1)')->assertSee('Hoàn thành (1)')
+            ->assertSee('Đã xác nhận (2)')->assertSee('Đã nhận hàng trả về (1)')->assertSee('Hoàn thành (1)')
             ->assertSee('Chưa có chi tiết')->assertSee('Áo Dollie');
         $this->getJson(route('admin.refund.show', $legacy))->assertOk()
             ->assertJsonPath('data.TrangThaiChuan', 'DaDuyet')->assertJsonPath('data.CanReceive', false)
@@ -619,6 +750,24 @@ class AdminRefundControllerTest extends TestCase
             ->assertOk()
             ->assertSee('Đổi trả chờ xử lý')
             ->assertViewHas('thongKe', fn (array $thongKe) => $thongKe['hoanTienChoXuLy'] === 3);
+    }
+
+    public function test_overview_revenue_excludes_shipping_and_completed_refunds(): void
+    {
+        DB::connection()->getPdo()->sqliteCreateFunction('GREATEST', 'max');
+        $base = (array) DB::table('donhang')->where('DonHangID', 1)->first();
+        unset($base['DonHangID'], $base['YeuCauDoiTraDangHieuLucID']);
+        DB::table('donhang')->delete();
+        $paid = ['TrangThai' => 'HoanThanh', 'TrangThaiThanhToan' => 'DaThanhToan', 'LoaiDonHang' => 'MuaHang', 'NgayTao' => now()];
+        // Tiền hàng 200.000, giảm 20.000, ship 35.000.
+        DB::table('donhang')->insert(['MaDonHang' => 'DH101', 'TongTien' => 215000, 'SoTienGiam' => 20000, 'PhiVanChuyen' => 35000] + $paid + $base);
+        DB::table('donhang')->insert(['MaDonHang' => 'DH102', 'TongTien' => 100000, 'SoTienGiam' => 0, 'PhiVanChuyen' => 0] + $paid + $base);
+        // Đơn chưa hoàn thành không ảnh hưởng doanh thu lẫn phần phí ship được trừ.
+        DB::table('donhang')->insert(['MaDonHang' => 'DH103', 'TongTien' => 335000, 'PhiVanChuyen' => 35000, 'TrangThai' => 'DangGiao'] + $paid + $base);
+        $this->createRefund(['LoaiYeuCau' => 'TraHang', 'TrangThai' => 'HoanThanh', 'SoTienHoan' => 50000, 'NgayHoanTat' => now()]);
+
+        $this->get(route('admin.overview'))->assertOk()
+            ->assertViewHas('thongKe', fn (array $stats) => $stats['doanhThu'] === 230000);
     }
 
     public function test_stock_shortage_converts_and_approves_the_same_request_after_rechecking_stock(): void
@@ -693,7 +842,7 @@ class AdminRefundControllerTest extends TestCase
         $this->assertDatabaseCount('donhang', 1);
     }
 
-    public function test_same_variant_replacement_reserves_once_cancels_and_counts_new_sale_on_receipt(): void
+    public function test_same_variant_replacement_reserves_once_cancels_and_keeps_sales_count_on_receipt(): void
     {
         DB::table('donhang')->where('DonHangID', 1)->update(['TongTien' => 180000]);
         $variant = $this->exchangeProduct(9, 2);
@@ -730,9 +879,9 @@ class AdminRefundControllerTest extends TestCase
         $this->assertSame('HoanThanh', $refund->fresh()->TrangThai);
         $this->postJson(route('admin.refund.convert', $refund))->assertUnprocessable();
         $this->assertNotNull($refund->fresh()->NgayHoanTat);
-        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 4]);
+        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 3]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 2, 'SoLuongTamGiu' => 0]);
-        $this->assertSame(4, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
+        $this->assertSame(3, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
         $this->get(route('admin.overview'))->assertOk()->assertViewHas('thongKe', fn ($stats) => $stats['doanhThu'] === 180000);
     }
 
@@ -753,6 +902,8 @@ class AdminRefundControllerTest extends TestCase
             'YeuCauDoiTraID' => null, 'PhuongThucThanhToan' => 'cod', 'TongTien' => 95000, 'PhiVanChuyen' => 35000]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 4, 'SoLuongTamGiu' => 1]);
         $this->orderStatus($id, 'DaXacNhan');
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 4, 'SoLuongTamGiu' => 1]);
+        $this->orderStatus($id, 'DangGiao');
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 3, 'SoLuongTamGiu' => 0]);
     }
 
@@ -790,7 +941,7 @@ class AdminRefundControllerTest extends TestCase
         $this->assertSame(1, $service->autoCompleteDeliveredOrders());
         $this->assertSame(0, $service->autoCompleteDeliveredOrders());
         $this->assertSame('HoanThanh', $refund->fresh()->TrangThai);
-        $this->assertSame([4, 4, 0], DB::table('sanpham')->orderBy('SanPhamID')->pluck('DaBan')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame([3, 3, 0], DB::table('sanpham')->orderBy('SanPhamID')->pluck('DaBan')->map(fn ($v) => (int) $v)->all());
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $alternate, 'SoLuong' => 5, 'SoLuongTamGiu' => 0]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $original, 'SoLuong' => 1, 'SoLuongTamGiu' => 0]);
     }
@@ -818,22 +969,22 @@ class AdminRefundControllerTest extends TestCase
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 1, 'SoLuongTamGiu' => 1]);
         $this->getJson(route('admin.refund.show', $refund))->assertOk()->assertJsonPath('data.RefundQuote', 54900);
         $url = route('admin.refund.completeReturn', $refund);
-        $this->postJson($url, ['SoTienHoan' => 54900])->assertUnprocessable();
+        $this->postJson($url, [])->assertUnprocessable();
         $this->postJson($url, ['DaHoanTien' => 1, 'SoTienHoan' => 55000])->assertUnprocessable();
-        $this->post($url, ['DaHoanTien' => 1, 'SoTienHoan' => 54900])->assertRedirect(route('admin.refund.index'));
+        $this->post($url, ['SoTienHoan' => 54900])->assertRedirect(route('admin.refund.index'));
         $this->postJson($url, ['DaHoanTien' => 1, 'SoTienHoan' => 54900])->assertUnprocessable();
         $this->assertDatabaseHas('yeucaudoitra', ['YeuCauDoiTraID' => $refund->getKey(), 'TrangThai' => 'HoanThanh', 'SoTienHoan' => 54900]);
         $this->assertDatabaseHas('chitietyeucaudoitra', ['ChiTietYeuCauDoiTraID' => $first, 'SoTienHoan' => 54900]);
-        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 3]);
+        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 2]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 1, 'SoLuongTamGiu' => 1]);
         $this->assertDatabaseCount('donhang', 2);
-        $this->assertSame(2, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
+        $this->assertSame(1, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
         $this->get(route('admin.overview'))->assertOk()->assertViewHas('thongKe', fn ($stats) => $stats['doanhThu'] === 128100);
     }
 
-    public function test_legacy_restock_without_audit_is_blocked_and_refund_does_not_change_sales_count(): void
+    public function test_legacy_restock_without_audit_is_blocked_and_refund_reduces_sales_count(): void
     {
-        $variant = $this->exchangeProduct(9, 2, 0);
+        $variant = $this->exchangeProduct(9, 2);
         $refund = $this->createRefund(['TrangThai' => 'DaNhanHang']);
         $line = $this->createLine($refund, ['BienTheID' => $variant, 'SanPhamID' => 9]);
         DB::table('chitietyeucaudoitra')->where('ChiTietYeuCauDoiTraID', $line)
@@ -852,9 +1003,111 @@ class AdminRefundControllerTest extends TestCase
             'MoTa' => 'Nhật ký kiểm thử', 'NgayTao' => now(), 'NguoiThaoTacID' => 1]);
         $this->post($url, ['DaHoanTien' => 1, 'SoTienHoan' => 60000])->assertRedirect(route('admin.refund.index'));
         $this->assertSame('HoanThanh', $refund->fresh()->TrangThai);
-        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 0]);
+        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 2]);
         $this->assertSame(60000, (int) $refund->fresh()->SoTienHoan);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 2]);
+    }
+
+    public function test_order_return_badges_follow_exchange_progress_without_changing_the_original_order(): void
+    {
+        $variant = $this->exchangeProduct(9, 3);
+        $refund = $this->createRefund();
+        $line = $this->createLine($refund, ['BienTheID' => $variant, 'SanPhamID' => 9, 'SoLuong' => 1]);
+        DB::table('chitietyeucaudoitra')->where('ChiTietYeuCauDoiTraID', $line)->update(['SoLuongDoiTra' => 1]);
+        $unaffected = (array) DB::table('chitietdonhang')->first();
+        unset($unaffected['ChiTietDonHangID']);
+        DB::table('chitietdonhang')->insert($unaffected);
+        $original = (array) DB::table('donhang')->where('DonHangID', 1)->first();
+
+        $details = route('admin.order.show', 1);
+        $this->getJson($details)->assertOk()->assertJsonPath('data.order.returnStatuses', []);
+        $this->post(route('admin.refund.approve', $refund))->assertRedirect();
+        $this->getJson($details)->assertOk()
+            ->assertJsonPath('data.order.returnStatuses.0.label', 'Đang đổi hàng một phần')
+            ->assertJsonPath('data.items.0.returnStatuses.0.label', 'Đang đổi hàng')
+            ->assertJsonPath('data.items.0.returnStatuses.0.quantity', 1)
+            ->assertJsonPath('data.items.1.returnStatuses', []);
+        $this->get(route('admin.order.index'))->assertOk()->assertDontSee('Đang đổi hàng một phần');
+
+        $this->post(route('admin.refund.receive', $refund), ['ChiTiets' => [$this->receipt($line, 1)]])->assertRedirect();
+        $replacement = $this->storeReplacement($refund, $variant)->assertCreated()->json('data.DonHangID');
+        foreach (['DaXacNhan', 'DangGiao', 'DaGiao'] as $status) {
+            $this->orderStatus($replacement, $status);
+        }
+        $this->getJson($details)->assertJsonPath('data.order.returnStatuses.0.completed', false);
+        $this->withSession(['NguoiDungID' => 2])->post(route('order.receive', $replacement))->assertRedirect();
+        $this->getJson($details)->assertOk()
+            ->assertJsonPath('data.order.returnStatuses.0.label', 'Đã đổi hàng một phần')
+            ->assertJsonPath('data.items.0.returnStatuses.0.label', 'Đã đổi hàng')
+            ->assertJsonPath('data.items.0.returnStatuses.0.completed', true)
+            ->assertJsonPath('data.items.1.returnStatuses', []);
+        $this->getJson(route('admin.order.show', $replacement))->assertJsonPath('data.order.returnStatuses', []);
+        $this->assertSame($original, (array) DB::table('donhang')->where('DonHangID', 1)->first());
+
+        Schema::create('danhgia', function (Blueprint $table): void {
+            $table->increments('DanhGiaID');
+            $table->unsignedInteger('NguoiDungID');
+            $table->unsignedInteger('SanPhamID');
+            $table->unsignedInteger('DonHangID');
+        });
+        $this->get(route('order.index'))->assertOk()->assertSee('Đã đổi hàng một phần')
+            ->assertViewHas('orders', function ($orders) {
+                $order = $orders->firstWhere('DonHangID', 1);
+                return $order->TrangThai === 'HoanThanh'
+                    && $order->items[0]->returnStatuses[0]['quantity'] === 1
+                    && $order->items[1]->returnStatuses === [];
+            });
+    }
+
+    public function test_order_refund_badges_only_finish_after_actual_refund_and_use_received_quantity(): void
+    {
+        DB::table('donhang')->where('DonHangID', 1)->update(['TongTien' => 180000]);
+        $variant = $this->exchangeProduct(9, 0);
+        $refund = $this->createRefund(['LoaiYeuCau' => 'TraHang']);
+        $line = $this->createLine($refund, ['BienTheID' => $variant, 'SanPhamID' => 9]);
+        $this->post(route('admin.refund.approve', $refund))->assertRedirect();
+        $details = route('admin.order.show', 1);
+        $this->getJson($details)->assertOk()
+            ->assertJsonPath('data.order.returnStatuses.0.label', 'Đang hoàn tiền một phần')
+            ->assertJsonPath('data.items.0.returnStatuses.0.quantity', 2);
+        $this->post(route('admin.refund.receive', $refund), ['ChiTiets' => [$this->receipt($line, 1)]])->assertRedirect();
+        $this->getJson($details)->assertOk()
+            ->assertJsonPath('data.items.0.returnStatuses.0.quantity', 1)
+            ->assertJsonPath('data.items.0.returnStatuses.0.completed', false);
+        $this->post(route('admin.refund.completeReturn', $refund), ['DaHoanTien' => 1, 'SoTienHoan' => 60000])->assertRedirect();
+        $this->getJson($details)->assertOk()
+            ->assertJsonPath('data.order.TrangThai', 'HoanThanh')
+            ->assertJsonPath('data.order.returnStatuses.0.label', 'Đã hoàn tiền một phần')
+            ->assertJsonPath('data.items.0.returnStatuses.0.quantity', 1)
+            ->assertJsonPath('data.items.0.returnStatuses.0.completed', true);
+    }
+
+    public function test_completed_return_badge_covers_the_whole_order_and_recognizes_legacy_statuses(): void
+    {
+        $refund = $this->createRefund(['TrangThai' => 'Đã hoàn thành']);
+        $line = $this->createLine($refund);
+        DB::table('chitietyeucaudoitra')->where('ChiTietYeuCauDoiTraID', $line)
+            ->update(['SoLuongDoiTra' => 3, 'SoLuongDaNhan' => 3]);
+
+        $this->getJson(route('admin.order.show', 1))->assertOk()
+            ->assertJsonPath('data.order.returnStatuses.0.label', 'Đã đổi hàng')
+            ->assertJsonPath('data.order.returnStatuses.0.quantity', 3)
+            ->assertJsonPath('data.items.0.returnStatuses.0.completed', true);
+        $this->get(route('admin.order.index'))->assertOk()->assertDontSee('Đã đổi hàng');
+    }
+
+    public function test_return_badges_ignore_rejected_canceled_and_cross_order_lines(): void
+    {
+        foreach (['ChoXuLy', 'TuChoi', 'DaHuy'] as $status) {
+            $this->createLine($this->createRefund(['TrangThai' => $status]));
+        }
+        $foreign = $this->createRefund(['DonHangID' => 999, 'TrangThai' => 'HoanThanh']);
+        $line = $this->createLine($foreign);
+        DB::table('chitietyeucaudoitra')->where('ChiTietYeuCauDoiTraID', $line)->update(['SoLuongDaNhan' => 2]);
+
+        $this->getJson(route('admin.order.show', 1))->assertOk()->assertJsonPath('data.order.returnStatuses', [])
+            ->assertJsonPath('data.items.0.returnStatuses', [])
+            ->assertJsonPath('data.items.3.returnStatuses', []);
     }
 
     private function exchangeProduct(int $productId, int $stock, int $sold = 3): int

@@ -56,6 +56,68 @@
     color: var(--refund-pink-text);
 }
 
+/* ---------- THỐNG KÊ ---------- */
+.refund-statistics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin: 18px 5px 24px;
+}
+
+.refund-stat-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 80px;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: var(--refund-green);
+    color: #fff;
+}
+
+.refund-stat-info {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    font-size: 13px;
+}
+
+.refund-stat-info strong {
+    font-size: 22px;
+    overflow-wrap: anywhere;
+}
+
+.refund-stat-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 19px;
+}
+
+.refund-stat-icon svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 900px) {
+    .refund-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+    .refund-statistics { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---------- TAB LỌC ---------- */
 .refund-tabs {
     display: flex;
@@ -736,17 +798,15 @@
     color: var(--refund-green-dark);
 }
 
-.refund-complete-inline label {
-    display: flex;
-    flex: 1 1 280px;
-    align-items: flex-start;
-    gap: 7px;
+.refund-complete-inline .refund-complete-note {
+    flex: 1 1 100%;
     margin: 0;
     font-size: 13px;
     line-height: 1.45;
 }
 
 .refund-complete-inline button {
+    margin: 0 auto;
     min-height: 34px;
     padding: 7px 16px;
     border: 0;
@@ -989,6 +1049,15 @@
 
 .refund-page .refund-header h2 {
     font-size: 20px;
+}
+
+.refund-page .refund-stat-info span {
+    font-size: 13px;
+}
+
+.refund-page .refund-stat-info strong {
+    font-size: 22px;
+    font-weight: 700;
 }
 
 .refund-page .refund-table .refund-status {

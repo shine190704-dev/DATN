@@ -79,6 +79,17 @@ class RefundController extends Controller
 
         $query = $this->refundQuery()
             ->whereNotIn('yc.TrangThai', YeuCauDoiTra::STATUS_VALUES[YeuCauDoiTra::STATUS_CANCELED]);
+        // Thống kê cùng phạm vi với tab Tất cả, không phụ thuộc bộ lọc danh sách.
+        $statisticsByType = (clone $query)->select('yc.LoaiYeuCau')
+            ->selectRaw('COUNT(*) as total')->groupBy('yc.LoaiYeuCau')->pluck('total', 'LoaiYeuCau');
+        $statistics = [
+            'total' => $statisticsByType->sum(),
+            'exchange' => $statisticsByType->get('DoiHang', 0),
+            'return' => $statisticsByType->get('TraHang', 0),
+            'refunded' => (int) (clone $query)->where('yc.LoaiYeuCau', 'TraHang')
+                ->where('yc.TrangThai', YeuCauDoiTra::STATUS_COMPLETED)
+                ->whereNotNull('yc.NgayHoanTat')->sum('yc.SoTienHoan'),
+        ];
         $statusLabels = ['all' => 'Tất cả'] + array_map(
             fn (string $code) => YeuCauDoiTra::STATUS_LABELS[$code],
             self::STATUS_TABS
@@ -145,6 +156,7 @@ class RefundController extends Controller
         return view('admin.refund', compact(
             'refunds',
             'counts',
+            'statistics',
             'status',
             'type',
             'keyword',
@@ -460,7 +472,7 @@ class RefundController extends Controller
     {
         $adminId = $this->authorizeRefundManager();
         $hasReplacementLink = DonHang::hasReplacementLink();
-        $data = $request->validate(['DaHoanTien' => 'accepted', 'SoTienHoan' => 'required|integer|min:0']);
+        $data = $request->validate(['SoTienHoan' => 'required|integer|min:0']);
         $originalId = $workflow->originalId((int) $id);
 
         DB::transaction(function () use ($id, $data, $workflow, $adminId, $originalId, $hasReplacementLink) {

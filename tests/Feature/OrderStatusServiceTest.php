@@ -31,7 +31,7 @@ class OrderStatusServiceTest extends TestCase
         $this->createUser(10, 'KhachHang');
     }
 
-    public function test_admin_and_employee_confirmation_decrease_stock_and_holds_once(): void
+    public function test_cod_confirmation_keeps_stock_reserved_until_shipping(): void
     {
         $adminOrderId = $this->createOrder('MoiTao');
         $adminVariantId = $this->createProductAndVariant(10, 2);
@@ -47,15 +47,19 @@ class OrderStatusServiceTest extends TestCase
 
         $this->assertTrue($adminChanged);
         $this->assertTrue($employeeChanged);
-        $this->assertSame(8, (int) DB::table('bienthe')->where('BienTheID', $adminVariantId)->value('SoLuong'));
-        $this->assertSame(0, (int) DB::table('bienthe')->where('BienTheID', $adminVariantId)->value('SoLuongTamGiu'));
-        $this->assertSame(7, (int) DB::table('bienthe')->where('BienTheID', $employeeVariantId)->value('SoLuong'));
-        $this->assertSame(0, (int) DB::table('bienthe')->where('BienTheID', $employeeVariantId)->value('SoLuongTamGiu'));
-        $this->assertSame(2, DB::table('lichsudonhang')->count());
+        $this->assertSame(10, (int) DB::table('bienthe')->where('BienTheID', $adminVariantId)->value('SoLuong'));
+        $this->assertSame(2, (int) DB::table('bienthe')->where('BienTheID', $adminVariantId)->value('SoLuongTamGiu'));
+        $this->assertSame(8, (int) DB::table('bienthe')->where('BienTheID', $employeeVariantId)->value('SoLuong'));
+        $this->assertSame(1, (int) DB::table('bienthe')->where('BienTheID', $employeeVariantId)->value('SoLuongTamGiu'));
+        $this->assertSame(4, DB::table('lichsudonhang')->count());
         $this->assertSame(2, DB::table('nhatkyhethong')->count());
 
         $this->assertFalse($service->change($adminOrderId, 'DaXacNhan', 'Admin', null, 8));
-        $this->assertSame(2, DB::table('lichsudonhang')->count());
+        $this->assertSame(4, DB::table('lichsudonhang')->count());
+        $this->assertTrue($service->change($adminOrderId, 'DangGiao', 'Admin', null, 8));
+        $this->assertFalse($service->change($adminOrderId, 'DangGiao', 'Admin', null, 8));
+        $this->assertSame(8, (int) DB::table('bienthe')->where('BienTheID', $adminVariantId)->value('SoLuong'));
+        $this->assertSame(0, (int) DB::table('bienthe')->where('BienTheID', $adminVariantId)->value('SoLuongTamGiu'));
     }
 
     public function test_customer_cannot_confirm_and_online_orders_require_payment(): void
@@ -357,7 +361,7 @@ class OrderStatusServiceTest extends TestCase
         $this->assertSame([10, 2], [(int) $stock->SoLuong, (int) $stock->SoLuongTamGiu]);
     }
 
-    public function test_staff_restore_confirmed_cod_stock_once_and_cannot_cancel_shipped_stock(): void
+    public function test_customer_can_cancel_confirmed_cod_and_shipped_order_cannot_be_canceled(): void
     {
         $orderID = $this->createOrder('MoiTao');
         $variantID = $this->createProductAndVariant(10, 4);
@@ -367,8 +371,8 @@ class OrderStatusServiceTest extends TestCase
         $service = app(OrderStatusService::class);
 
         $this->assertTrue($service->change($orderID, 'DaXacNhan', 'admin', null, 8));
-        $this->assertFalse($service->change($orderID, 'DaHuy', 'khach_hang', null, 7));
-        $this->assertTrue($service->change($orderID, 'DaHuy', 'nhan_vien', null, 9));
+        $this->assertTrue($service->change($orderID, 'DaHuy', 'khach_hang', null, 7));
+        $this->assertFalse($service->change($orderID, 'DaHuy', 'nhan_vien', null, 9));
         $this->assertFalse($service->change($orderID, 'DaHuy', 'admin', null, 8));
         $stock = DB::table('bienthe')->where('BienTheID', $variantID)->first();
         $this->assertSame([10, 2], [(int) $stock->SoLuong, (int) $stock->SoLuongTamGiu]);
@@ -378,6 +382,59 @@ class OrderStatusServiceTest extends TestCase
         $this->assertFalse($service->change($shippedID, 'DaHuy', 'admin', null, 8));
         $stock = DB::table('bienthe')->where('BienTheID', $variantID)->first();
         $this->assertSame([8, 0], [(int) $stock->SoLuong, (int) $stock->SoLuongTamGiu]);
+    }
+
+    public function test_legacy_confirmed_cod_stock_is_not_deducted_twice_on_shipping_or_cancellation(): void
+    {
+        $service = app(OrderStatusService::class);
+        $shippingOrder = $this->createOrder('DaXacNhan');
+        $shippingVariant = $this->createProductAndVariant(8, 0);
+        $this->createItem($shippingOrder, $shippingVariant, 1, 2);
+        DB::table('lichsudonhang')->insert(['DonHangID' => $shippingOrder, 'TrangThaiCu' => 'MoiTao',
+            'TrangThaiMoi' => 'DaXacNhan', 'NgayCapNhat' => now(), 'NguoiThayDoiID' => 8]);
+        $this->assertTrue($service->change($shippingOrder, 'DangGiao', 'admin', null, 8));
+        $stock = DB::table('bienthe')->where('BienTheID', $shippingVariant)->first();
+        $this->assertSame([8, 0], [(int) $stock->SoLuong, (int) $stock->SoLuongTamGiu]);
+
+        $cancelOrder = $this->createOrder('DaXacNhan');
+        $cancelVariant = $this->createProductAndVariant(8, 0);
+        $this->createItem($cancelOrder, $cancelVariant, 2, 2);
+        DB::table('lichsudonhang')->insert(['DonHangID' => $cancelOrder, 'TrangThaiCu' => 'MoiTao',
+            'TrangThaiMoi' => 'DaXacNhan', 'NgayCapNhat' => now(), 'NguoiThayDoiID' => 8]);
+        $this->assertTrue($service->change($cancelOrder, 'DaHuy', 'khach_hang', null, 7));
+        $stock = DB::table('bienthe')->where('BienTheID', $cancelVariant)->first();
+        $this->assertSame([10, 0], [(int) $stock->SoLuong, (int) $stock->SoLuongTamGiu]);
+    }
+
+    public function test_admin_can_cancel_confirmed_cod_and_only_release_its_reservation(): void
+    {
+        $orderId = $this->createOrder('MoiTao');
+        $variantId = $this->createProductAndVariant(10, 3);
+        $this->createItem($orderId, $variantId, 1, 2);
+        $service = app(OrderStatusService::class);
+
+        $this->assertTrue($service->change($orderId, 'DaXacNhan', 'admin', null, 8));
+        $this->assertTrue($service->change($orderId, 'DaHuy', 'admin', null, 8));
+        $this->assertFalse($service->change($orderId, 'DangGiao', 'admin', null, 8));
+        $stock = DB::table('bienthe')->where('BienTheID', $variantId)->first();
+        $this->assertSame([10, 1], [(int) $stock->SoLuong, (int) $stock->SoLuongTamGiu]);
+    }
+
+    public function test_cod_shipping_fails_without_changing_stock_when_reservation_is_inconsistent(): void
+    {
+        $orderId = $this->createOrder('MoiTao');
+        $firstVariant = $this->createProductAndVariant(10, 2);
+        $secondVariant = $this->createProductAndVariant(10, 1);
+        $this->createItem($orderId, $firstVariant, 1, 2);
+        $this->createItem($orderId, $secondVariant, 2, 1);
+        $service = app(OrderStatusService::class);
+
+        $this->assertTrue($service->change($orderId, 'DaXacNhan', 'admin', null, 8));
+        DB::table('bienthe')->where('BienTheID', $secondVariant)->update(['SoLuongTamGiu' => 0]);
+        $this->assertFalse($service->change($orderId, 'DangGiao', 'admin', null, 8));
+        $first = DB::table('bienthe')->where('BienTheID', $firstVariant)->first();
+        $this->assertSame([10, 2], [(int) $first->SoLuong, (int) $first->SoLuongTamGiu]);
+        $this->assertSame('DaXacNhan', DB::table('donhang')->where('DonHangID', $orderId)->value('TrangThai'));
     }
 
     public function test_customer_can_resume_existing_payos_link_before_deadline(): void
@@ -555,6 +612,7 @@ class OrderStatusServiceTest extends TestCase
                 'orders' => collect([$order]),
                 'danhMucs' => collect(),
                 'orderCounts' => [],
+                'search' => '',
                 'user' => null,
             ])->render();
         };
@@ -870,7 +928,9 @@ class OrderStatusServiceTest extends TestCase
         $this->assertNotNull($order->ThoiGianThanhToan);
         $this->assertSame(7, (int) DB::table('sanpham')->where('SanPhamID', 1)->value('DaBan'));
         $this->assertSame(1, DB::table('lichsudonhang')->count());
-        $this->assertSame(1, DB::table('nhatkyhethong')->count());
+        // Nhật ký hệ thống chỉ dành cho Admin và Nhân viên, thao tác của khách nằm trong lịch sử đơn.
+        $this->assertSame(0, DB::table('nhatkyhethong')->count());
+        $this->assertSame(7, (int) DB::table('lichsudonhang')->value('NguoiThayDoiID'));
         $this->assertSame('Đã giao', DB::table('lichsudonhang')->value('TrangThaiCu'));
     }
 
@@ -973,7 +1033,6 @@ class OrderStatusServiceTest extends TestCase
             ->where('DonHangID', $orderId)
             ->orderByDesc('LichSuDonHangID')
             ->first();
-        $systemLog = DB::table('nhatkyhethong')->first();
 
         $this->assertNotNull($systemUser);
         $this->assertSame('HeThong', $systemUser->VaiTro);
@@ -983,7 +1042,7 @@ class OrderStatusServiceTest extends TestCase
         $this->assertSame(10, (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SoLuong'));
         $this->assertSame(2, DB::table('lichsudonhang')->count());
         $this->assertSame((int) $systemUser->NguoiDungID, (int) $latestHistory->NguoiThayDoiID);
-        $this->assertSame((int) $systemUser->NguoiDungID, (int) $systemLog->NguoiThaoTacID);
+        $this->assertSame(0, DB::table('nhatkyhethong')->count());
 
         $this->assertSame(0, $service->autoCompleteDeliveredOrders());
         $this->assertFalse($service->change(

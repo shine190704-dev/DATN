@@ -140,9 +140,9 @@ class PurchaseController extends Controller
                     'MaSKU',
                     'MauSac',
                     'KichThuoc',
-                    'SoLuong',
-                    'GiaVon'
-                )->orderBy('BienTheID');
+                    'SoLuong'
+                )->with('lastImportDetail')
+                    ->orderBy('BienTheID');
             }])
             ->orderBy('TenSanPham')
             ->get();

@@ -311,10 +311,10 @@ document.addEventListener('DOMContentLoaded', function () {
         row.querySelector('[data-field="GiaBienThe"]').value =
             formatPrice(variant.GiaBienThe);
 
-        const giaVon = Number(variant.GiaVon ?? 0);
-        row.querySelector('[data-field="GiaVon"]').value = Number.isFinite(giaVon)
-            ? giaVon.toLocaleString('vi-VN')
-            : '0';
+        const latestImportPrice = variant.last_import_detail?.GiaNhap;
+        row.querySelector('[data-field="GiaNhapGanNhat"]').value = latestImportPrice == null
+            ? ''
+            : Number(latestImportPrice).toLocaleString('vi-VN');
 
         productVariantList.appendChild(fragment);
 
@@ -1140,7 +1140,7 @@ document.addEventListener('DOMContentLoaded', function () {
             productVariantList.querySelectorAll('.product-variant-form-row').forEach(row => {
                 const priceInput = row.querySelector('[data-field="GiaBienThe"]');
                 formData.set(priceInput.name, priceInput.value.replace(/\D/g, ''));
-                formData.delete(row.querySelector('[data-field="GiaVon"]').name);
+                formData.delete(row.querySelector('[data-field="GiaNhapGanNhat"]').name);
             });
 
             const id = editingProductId.value;

@@ -16,6 +16,21 @@
         QUẢN LÝ KHÁCH HÀNG
     </h1>
 
+    <div class="customer-statistics" aria-label="Thống kê khách hàng">
+        <div class="customer-stat-card">
+            <div class="customer-stat-info"><span>Tổng khách hàng</span><strong>{{ number_format($statistics['total'], 0, ',', '.') }}</strong></div>
+            <div class="customer-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M17 14a5 5 0 0 1 4 5v1"/></svg></div>
+        </div>
+        <div class="customer-stat-card">
+            <div class="customer-stat-info"><span>Đang hoạt động</span><strong>{{ number_format($statistics['active'], 0, ',', '.') }}</strong></div>
+            <div class="customer-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></div>
+        </div>
+        <div class="customer-stat-card">
+            <div class="customer-stat-info"><span>Đã khóa</span><strong>{{ number_format($statistics['locked'], 0, ',', '.') }}</strong></div>
+            <div class="customer-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div>
+        </div>
+    </div>
+
     {{-- ========================================
          1. TÌM KIẾM VÀ LỌC KHÁCH HÀNG
     ======================================== --}}

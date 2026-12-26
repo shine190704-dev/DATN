@@ -67,6 +67,7 @@ class ProductController extends Controller
             'total' => SanPham::count(),
             'active' => SanPham::where('TrangThai', 'HoatDong')->count(),
             'stopped' => SanPham::where('TrangThai', 'NgungHoatDong')->count(),
+            'variants' => BienThe::count(),
         ];
 
         $products = SanPham::query()
@@ -582,6 +583,7 @@ class ProductController extends Controller
 
         $variants = BienThe::query()
             ->where('SanPhamID', $id)
+            ->with('lastImportDetail')
             ->orderBy('BienTheID')
             ->get();
 

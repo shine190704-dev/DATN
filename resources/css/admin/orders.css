@@ -76,6 +76,55 @@
     color: var(--order-pink-text);
 }
 
+/* ---------- THỐNG KÊ ---------- */
+.order-statistics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0 5px 24px;
+}
+
+.order-stat-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 80px;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: var(--order-green);
+    color: #fff;
+}
+
+.order-stat-info { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.order-stat-info span { font-size: 13px; }
+.order-stat-info strong { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.order-stat-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+}
+.order-stat-icon svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 900px) {
+    .order-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+    .order-statistics { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---------- TAB LỌC TRẠNG THÁI ---------- */
 
 .order-tabs {
@@ -611,6 +660,32 @@
     overflow-wrap: anywhere;
 }
 
+.order-return-statuses {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: inherit;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.order-return-statuses .order-return-status {
+    display: inline-flex;
+    margin: 0;
+    padding: 3px 8px;
+    border-radius: 12px;
+    background: #FFF1B0;
+    color: #735300;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.5;
+    opacity: 1;
+}
+
+.order-return-statuses .order-return-status[data-completed="true"] {
+    background: #E3F3EC;
+    color: #286C55;
+}
+
 .order-product-meta {
     margin: 3px 0;
     color: #fff;
@@ -692,6 +767,110 @@
 .order-modal-actions .order-btn {
     min-width: 140px;
     min-height: 34px;
+}
+
+.order-status-actions { display: contents; }
+
+/* ---------- SỬA ĐƠN COD TRONG KHUNG CHI TIẾT ---------- */
+
+.order-btn-edit {
+    border: 1px solid #fff;
+    background: transparent;
+    color: #fff;
+}
+
+.order-modal .order-edit-input {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--order-text);
+    font-family: var(--order-font);
+    font-size: 13px;
+}
+
+.order-modal .order-edit-input:focus-visible,
+.order-edit-quantity input:focus-visible {
+    outline: 2px solid var(--order-yellow);
+    outline-offset: 1px;
+}
+
+.order-edit-address { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; }
+.order-edit-search { margin-top: 12px; }
+
+.order-edit-quantity {
+    display: inline-flex;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.order-edit-quantity button,
+.order-edit-quantity input {
+    height: 30px;
+    border: 0;
+    background: transparent;
+    color: var(--order-text);
+    font-size: 13px;
+    text-align: center;
+}
+
+.order-edit-quantity button { width: 32px; font-size: 16px; cursor: pointer; }
+.order-edit-quantity button:hover { background: var(--order-green-soft); }
+.order-edit-quantity input { width: 48px; appearance: textfield; -moz-appearance: textfield; }
+.order-edit-quantity input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+
+.order-edit-side { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+
+.order-edit-remove {
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.order-edit-results { max-height: 220px; margin-top: 8px; overflow-y: auto; border-radius: 8px; }
+
+.order-edit-result {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--order-border);
+    background: #fff;
+    color: var(--order-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.order-edit-result:last-child { border-bottom: 0; }
+.order-edit-result:hover,
+.order-edit-result:focus-visible { background: var(--order-green-soft); }
+.order-edit-result .order-product-image { width: 40px; height: 40px; }
+.order-edit-result strong,
+.order-edit-result small { display: block; font-size: 12px; line-height: 1.6; }
+.order-edit-add { flex-shrink: 0; color: var(--order-green-dark); font-size: 12px; font-weight: 700; }
+
+.order-edit-promotion { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+
+.order-edit-message { margin: 0 0 12px; font-size: 13px; line-height: 1.6; text-align: center; }
+.order-edit-message.is-error {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #FDECEC;
+    color: var(--order-pink-text);
+}
+
+@media (max-width: 640px) {
+    .order-edit-address { grid-template-columns: 1fr; }
 }
 
 /* ==========================================================

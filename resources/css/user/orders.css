@@ -222,6 +222,29 @@
     line-height: 1.5;
 }
 
+.order-return-statuses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0;
+}
+
+.order-return-statuses .order-return-status {
+    display: inline-flex;
+    padding: 3px 8px;
+    border-radius: 12px;
+    background: #FFF1B0;
+    color: #735300;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.order-return-statuses .order-return-status[data-completed="true"] {
+    background: #E3F3EC;
+    color: #286C55;
+}
+
 .order-product-price {
     font-size: 14px;
     font-weight: 700;
@@ -486,11 +509,16 @@
 .order-detail-popup {
     max-height: 85vh;
     overflow-y: auto;
+    scrollbar-width: none;
     padding: 28px 38px 30px;      /* lề trên = lề dưới, trái = phải */
     box-sizing: border-box;
     background: #59A78E;
     color: #FFFFFF;
     font-family: 'Merriweather', serif;
+}
+
+.order-detail-popup::-webkit-scrollbar {
+    display: none;
 }
 
 

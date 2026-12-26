@@ -26,6 +26,8 @@ class OrderCustomerSearchTest extends TestCase
             $table->string('SoDienThoai');
             $table->string('VaiTro');
             $table->string('TrangThai');
+            $table->date('NgaySinh')->nullable();
+            $table->dateTime('NgayTao')->nullable();
         });
 
         DB::table('nguoidung')->insert([
@@ -57,6 +59,20 @@ class OrderCustomerSearchTest extends TestCase
                 'TrangThai' => 'DaKhoa',
             ],
         ]);
+    }
+
+    public function test_customer_statistics_only_count_customers_and_ignore_list_filter(): void
+    {
+        $this->withoutVite();
+        $this->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+
+        $response = $this->get(route('admin.customer.index', ['status' => 'DaKhoa']))
+            ->assertOk()
+            ->assertViewHas('statistics', ['total' => 2, 'active' => 1, 'locked' => 1])
+            ->assertSee('Tổng khách hàng')
+            ->assertSee('Đang hoạt động');
+
+        $this->assertSame(1, $response->viewData('customers')->total());
     }
 
     public function test_order_customer_search_finds_active_customers_by_name(): void

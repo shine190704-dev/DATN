@@ -99,11 +99,11 @@ class EloquentModelConversionTest extends TestCase
         $this->assertInstanceOf(Carbon::class, $user->NgayXacThucEmail);
     }
 
-    public function test_bien_the_contains_gia_von(): void
+    public function test_bien_the_does_not_manage_gia_von(): void
     {
         $variant = new BienThe;
 
-        $this->assertContains('GiaVon', $variant->getFillable());
+        $this->assertNotContains('GiaVon', $variant->getFillable());
     }
 
     public function test_category_admin_page_renders_through_the_admin_layout(): void

@@ -78,6 +78,25 @@
     {{-- Thông báo từ JavaScript --}}
     <div id="orderAlert" class="order-alert" hidden></div>
 
+    <div class="order-statistics" aria-label="Thống kê đơn hàng">
+        <div class="order-stat-card">
+            <div class="order-stat-info"><span>Tổng đơn hàng</span><strong>{{ number_format($statistics['total'], 0, ',', '.') }}</strong></div>
+            <div class="order-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg></div>
+        </div>
+        <div class="order-stat-card">
+            <div class="order-stat-info"><span>Đơn hàng COD</span><strong>{{ number_format($statistics['cod'], 0, ',', '.') }}</strong></div>
+            <div class="order-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M3 9h2M19 15h2"/></svg></div>
+        </div>
+        <div class="order-stat-card">
+            <div class="order-stat-info"><span>Đơn thanh toán online</span><strong>{{ number_format($statistics['online'], 0, ',', '.') }}</strong></div>
+            <div class="order-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M7 15h4"/></svg></div>
+        </div>
+        <div class="order-stat-card">
+            <div class="order-stat-info"><span>Đơn đổi hàng</span><strong>{{ number_format($statistics['exchange'], 0, ',', '.') }}</strong></div>
+            <div class="order-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h15m-3-3 3 3-3 3M20 16H5m3-3-3 3 3 3"/></svg></div>
+        </div>
+    </div>
+
     {{-- ========================================
          TAB TRẠNG THÁI
     ======================================== --}}
@@ -262,6 +281,7 @@
                                     ?? $order->TrangThai }}
 
                             </span>
+
                         </td>
 
                         {{-- Nút xem chi tiết --}}
@@ -430,7 +450,7 @@
                  THÔNG TIN NGƯỜI NHẬN
             ======================================== --}}
 
-            <div class="order-recipient">
+            <div class="order-recipient" id="orderRecipientSection">
 
                 <h4>THÔNG TIN NGƯỜI NHẬN</h4>
 
@@ -438,17 +458,34 @@
 
                     <div class="order-info-item">
                         <span>Họ và tên:</span>
-                        <strong id="orderRecipientName"></strong>
+                        <strong id="orderRecipientName" data-order-view></strong>
+                        @if(session('AdminVaiTro') === 'Admin')
+                            <input form="editCodForm" name="TenNguoiNhan" class="order-edit-input" maxlength="150" aria-label="Họ và tên" data-order-edit hidden>
+                        @endif
                     </div>
 
                     <div class="order-info-item">
                         <span>Số điện thoại:</span>
-                        <strong id="orderRecipientPhone"></strong>
+                        <strong id="orderRecipientPhone" data-order-view></strong>
+                        @if(session('AdminVaiTro') === 'Admin')
+                            <input form="editCodForm" name="SoDienThoaiNguoiNhan" class="order-edit-input" type="tel" inputmode="numeric" maxlength="10" aria-label="Số điện thoại" data-order-edit hidden>
+                        @endif
                     </div>
 
                     <div class="order-info-item order-info-full">
                         <span>Địa chỉ:</span>
-                        <strong id="orderRecipientAddress"></strong>
+                        <strong id="orderRecipientAddress" data-order-view></strong>
+                        @if(session('AdminVaiTro') === 'Admin')
+                            <div class="order-edit-address" data-order-edit hidden>
+                                <input form="editCodForm" name="DiaChi" class="order-edit-input" maxlength="225" aria-label="Địa chỉ cụ thể">
+                                <select form="editCodForm" name="ThanhPho" class="order-edit-input" aria-label="Tỉnh / thành phố">
+                                    <option value="">Chọn tỉnh / thành phố</option>
+                                    @foreach($provinces as $province)
+                                        <option value="{{ $province }}">{{ $province }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
                     </div>
 
                     <div class="order-info-item">
@@ -471,6 +508,11 @@
                         <strong id="orderExchangeRequest"></strong>
                     </div>
 
+                    <div class="order-info-item order-info-full" id="orderReturnStatusRow" hidden>
+                        <span>Tình trạng đổi trả:</span>
+                        <div id="orderReturnStatuses" class="order-return-statuses"></div>
+                    </div>
+
                 </div>
 
             </div>
@@ -487,7 +529,16 @@
                 <div
                     id="orderProductList"
                     class="order-product-list"
+                    data-order-view
                 ></div>
+
+                @if(session('AdminVaiTro') === 'Admin')
+                    <div data-order-edit hidden>
+                        <div id="editCodItems" class="order-product-list"></div>
+                        <input id="editCodSearch" class="order-edit-input order-edit-search" type="search" autocomplete="off" placeholder="+ Thêm sản phẩm: nhập tên hoặc SKU" aria-label="Tìm sản phẩm để thêm vào đơn">
+                        <div id="editCodResults" class="order-edit-results" aria-live="polite"></div>
+                    </div>
+                @endif
 
             </div>
 
@@ -512,6 +563,13 @@
                     <strong id="orderDiscount"></strong>
                 </div>
 
+                @if(session('AdminVaiTro') === 'Admin')
+                    <label id="editCodPromotion" class="order-edit-promotion" hidden>
+                        <input form="editCodForm" type="checkbox" name="removePromotion">
+                        Khách đồng ý bỏ mã giảm giá và trả mã về tài khoản
+                    </label>
+                @endif
+
                 <div class="order-summary-divider"></div>
 
                 <div class="order-summary-row order-summary-total">
@@ -532,11 +590,24 @@
                     class="order-status-message"
                 ></p>
 
-                {{-- JavaScript hiển thị nút theo trạng thái --}}
-                <div
-                    id="orderModalActions"
-                    class="order-modal-actions"
-                ></div>
+                <div class="order-modal-actions" data-order-view>
+                    {{-- JavaScript hiển thị nút theo trạng thái --}}
+                    <div id="orderModalActions" class="order-status-actions"></div>
+
+                    @if(session('AdminVaiTro') === 'Admin')
+                        <button type="button" id="editCodOrderOpen" class="order-btn order-btn-edit" hidden>Chỉnh sửa đơn</button>
+                    @endif
+                </div>
+
+                @if(session('AdminVaiTro') === 'Admin')
+                    <form id="editCodForm" data-order-edit hidden novalidate>
+                        <p id="editCodMessage" class="order-edit-message" role="status" hidden></p>
+                        <div class="order-modal-actions">
+                            <button type="button" id="editCodCancel" class="order-btn order-btn-edit">Hủy sửa</button>
+                            <button type="submit" id="editCodSave" class="order-btn order-btn-confirm" disabled>Lưu thay đổi</button>
+                        </div>
+                    </form>
+                @endif
 
             </div>
 
@@ -545,6 +616,7 @@
     </div>
 
 </div>
+
 
 {{-- ========================================
      POPUP XÁC NHẬN CẬP NHẬT TRẠNG THÁI
@@ -1158,6 +1230,7 @@
             'admin.order.updateStatus',
             ['id' => '__ID__']
         ),
+        'editUrl' => route('admin.order.edit', ['id' => '__ID__']),
 
         // Route tìm kiếm khách hàng
         'searchCustomersUrl' => route(

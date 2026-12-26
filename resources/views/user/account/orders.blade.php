@@ -133,18 +133,20 @@
         @forelse($orders as $order)
 
             @php
-                // Chỉ đơn mới được hủy
+                // Đơn COD được hủy đến trước khi bàn giao vận chuyển.
                 $isPayOS = strtolower(trim((string) $order->PhuongThucThanhToan)) === 'payos';
+                $isCOD = strtolower(trim((string) $order->PhuongThucThanhToan)) === 'cod';
                 $isNewOrder = in_array($order->TrangThai, [
                     'MoiTao',
                     'ChoXacNhan',
                     'Chờ xác nhận',
                 ], true);
-                $canCancel = $isNewOrder && (!$isPayOS || in_array(
+                $canCancel = ($isNewOrder && (!$isPayOS || in_array(
                     $order->TrangThaiThanhToan,
                     \App\Models\DonHang::UNPAID_STATUSES,
                     true
-                ));
+                ))) || ($isCOD && in_array($order->TrangThai, ['DaXacNhan', 'Đã xác nhận'], true)
+                    && !in_array($order->TrangThaiThanhToan, \App\Models\DonHang::PAID_STATUSES, true));
                 $payOSDeadline = $isPayOS ? $order->payOSPaymentDeadline() : null;
                 $canContinuePayOS = $isPayOS
                     && $isNewOrder
@@ -325,9 +327,7 @@
                         @endif
 
 
-                        {{-- HỦY ĐƠN
-                             CHỈ HIỆN KHI TRẠNG THÁI = MoiTao
-                        --}}
+                        {{-- Hủy đơn khi còn đủ điều kiện. --}}
                         @if($canCancel)
 
                             <button
@@ -468,6 +468,8 @@
 
             </div>
 
+            @include('partials.order-return-status', ['returnStatuses' => $order->returnStatuses])
+
             {{-- SẢN PHẨM --}}
             <div class="order-detail-products">
 
@@ -516,6 +518,8 @@
                                 </span>
 
                             @endif
+
+                            @include('partials.order-return-status', ['returnStatuses' => $item->returnStatuses])
 
                         </div>
 
@@ -790,7 +794,7 @@
 
 
 @if($promptPayOSOrder)
-    <dialog class="order-confirm" id="payOSPaymentDialog" aria-labelledby="payOSPaymentPrompt">
+    <dialog class="order-confirm" id="payOSPaymentDialog" aria-labelledby="payOSPaymentPrompt" tabindex="-1" autofocus>
         <form method="POST" action="{{ route('order.cancel', $promptPayOSOrder->DonHangID) }}">
             @csrf
 

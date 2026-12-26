@@ -3,16 +3,9 @@
 namespace App\Observers;
 
 use App\Models\BienThe;
-use App\Models\ChiTietPhieuNhapHang;
-use App\Models\DanhGia;
-use App\Models\DanhMuc;
 use App\Models\HinhAnhSanPham;
-use App\Models\MaGiamGia;
 use App\Models\NguoiDung;
-use App\Models\NhaCungCap;
-use App\Models\PhieuNhapHang;
 use App\Models\SanPham;
-use App\Models\ThuongHieu;
 use App\Services\SystemLogService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -20,16 +13,18 @@ use RuntimeException;
 
 class AdminAuditObserver
 {
+    // Phân hệ có danh sách rỗng đã tự ghi nhật ký trong Controller hoặc Service.
+    // Vẫn khai báo ở đây để middleware kiểm tra quyền và mở giao dịch, nhưng không ghi lần hai.
     private const SECTIONS = [
-        'category' => ['DanhMuc', [DanhMuc::class]],
-        'brand' => ['ThuongHieu', [ThuongHieu::class]],
-        'supplier' => ['NhaCungCap', [NhaCungCap::class]],
-        'promotion' => ['KhuyenMai', [MaGiamGia::class]],
+        'category' => ['DanhMuc', []],
+        'brand' => ['ThuongHieu', []],
+        'supplier' => ['NhaCungCap', []],
+        'promotion' => ['KhuyenMai', []],
         'product' => ['SanPham', [SanPham::class, BienThe::class, HinhAnhSanPham::class]],
-        'purchase' => ['NhapHang', [PhieuNhapHang::class, ChiTietPhieuNhapHang::class, SanPham::class, BienThe::class]],
-        'review' => ['DanhGia', [DanhGia::class]],
-        'customer' => ['KhachHang', [NguoiDung::class]],
-        'employee' => ['NhanVien', [NguoiDung::class]],
+        'purchase' => ['NhapHang', []],
+        'review' => ['DanhGia', []],
+        'customer' => ['KhachHang', []],
+        'employee' => ['NhanVien', []],
         'account' => ['TaiKhoan', [NguoiDung::class]],
     ];
 

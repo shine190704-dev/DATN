@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 class SystemLogService
 {
     private const AUDIT_FIELDS = [
-        'donhang' => ['TrangThai', 'TrangThaiThanhToan', 'LoaiDonHang', 'YeuCauDoiTraID', 'TongTien', 'PhiVanChuyen', 'SoTienGiam'],
+        'donhang' => ['TrangThai', 'TrangThaiThanhToan', 'LoaiDonHang', 'YeuCauDoiTraID', 'TongTien', 'PhiVanChuyen', 'SoTienGiam', 'SanPhams'],
         'yeucaudoitra' => ['TrangThai', 'LoaiYeuCau', 'DonHangID', 'SoTienHoan', 'NguoiXuLyID', 'NgayXuLy', 'NgayHoanTat', 'ChiTiets'],
         'danhmuc' => ['TenDanhMuc', 'TrangThai'],
         'thuonghieu' => ['TenThuongHieu', 'MaThuongHieu', 'TrangThai'],
@@ -22,6 +22,12 @@ class SystemLogService
         'chitietphieunhaphang' => ['PhieuNhapHangID', 'BienTheID', 'SoLuongNhap', 'GiaNhap', 'ThanhTien'],
         'danhgia' => ['TrangThai', 'SanPhamID', 'DiemDanhGia'],
         'nguoidung' => ['Ho', 'Ten', 'VaiTro', 'TrangThai', 'DaDoiMatKhau', 'TrangThaiPhien'],
+    ];
+
+    // Thông tin liên hệ chỉ được báo là có thay đổi, không lưu nội dung vào nhật ký.
+    private const PRIVATE_FIELDS = [
+        'nhacungcap' => ['SoDienThoai', 'Email', 'DiaChi'],
+        'nguoidung' => ['SoDienThoai', 'Email', 'NgaySinh'],
     ];
 
     public static function supportsDetails(): bool
@@ -50,6 +56,10 @@ class SystemLogService
         $snapshot = array_intersect_key($attributes, array_flip(self::AUDIT_FIELDS[$table] ?? []));
         if (($attributes['ThongTinRiengDaDoi'] ?? false) === true) {
             $snapshot['ThongTinRiengDaDoi'] = true;
+        }
+        if (isset($snapshot['SanPhams'])) {
+            $fields = array_flip(['BienTheID', 'TenSanPham', 'MauSac', 'KichThuoc', 'SoLuong']);
+            $snapshot['SanPhams'] = array_map(fn (array $line) => array_intersect_key($line, $fields), $snapshot['SanPhams']);
         }
         if (isset($snapshot['ChiTiets'])) {
             $fields = array_flip(['ChiTietYeuCauDoiTraID', 'SoLuongDaNhan', 'SoLuongNhapLai', 'SoTienHoan']);
@@ -93,6 +103,13 @@ class SystemLogService
             'NguoiThaoTacID' => $nguoiThaoTacID,
         ];
         if ($bang !== null && self::supportsDetails()) {
+            if ($duLieuCu !== null && $duLieuMoi !== null) {
+                foreach (self::PRIVATE_FIELDS[$bang] ?? [] as $field) {
+                    if (($duLieuCu[$field] ?? null) != ($duLieuMoi[$field] ?? null)) {
+                        $duLieuMoi['ThongTinRiengDaDoi'] = true;
+                    }
+                }
+            }
             $log += [
                 'DoiTuongID' => $doiTuongID,
                 'DuLieuCu' => self::snapshot($bang, $duLieuCu),

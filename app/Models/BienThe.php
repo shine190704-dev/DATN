@@ -13,7 +13,6 @@ class BienThe extends LegacyModel
         'MauSac',
         'KichThuoc',
         'GiaBienThe',
-        'GiaVon',
         'SoLuong',
         'SoLuongTamGiu',
         'LuongTonKhoThap',
@@ -32,5 +31,12 @@ class BienThe extends LegacyModel
         return $this->hasMany(
             ChiTietPhieuNhapHang::class, 'BienTheID'
         );
+    }
+
+    public function lastImportDetail()
+    {
+        return $this->hasOne(
+            ChiTietPhieuNhapHang::class, 'BienTheID'
+        )->latestOfMany('ChiTietPhieuNhapHangID');
     }
 }

@@ -92,6 +92,7 @@ class AdminRoleAccessTest extends TestCase
             $html
         );
         $this->assertStringContainsString('href="' . route('admin.refund.index') . '"', $html);
+        $this->assertStringContainsString('title="Chỉ Admin được quản lý đánh giá"', $html);
         $this->assertStringNotContainsString('href="' . route('admin.review.index') . '"', $html);
     }
 }

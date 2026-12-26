@@ -82,7 +82,7 @@
 
 .product-statistics {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
     margin-bottom: 24px;
 }
@@ -948,7 +948,7 @@
     outline: none;
 }
 
-.product-variant-form-row input[data-field="GiaVon"] {
+.product-variant-form-row input[data-field="GiaNhapGanNhat"] {
     background: var(--product-light-green);
     color: var(--product-dark-green);
     cursor: default;

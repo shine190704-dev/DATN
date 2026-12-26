@@ -176,9 +176,11 @@ class AdminOverviewController extends Controller
             ->where('NgayHoanTat', '>=', $tuThoiDiem)->where('NgayHoanTat', '<', $denThoiDiemLoaiTru)
             ->sum('SoTienHoan');
         $thongKe = [
+            // Doanh thu là tiền hàng sau giảm giá, không gồm phí vận chuyển.
             // Hoàn tiền được trừ ở kỳ xác nhận hoàn tiền thực tế.
-            'doanhThu' => (int) $completedOrders()
-                ->sum('TongTien') - (int) $refundsInPeriod,
+            'doanhThu' => (int) $completedOrders()->sum('TongTien')
+                - (int) $completedOrders()->sum('PhiVanChuyen')
+                - (int) $refundsInPeriod,
 
             // Đồng bộ với tab Tất cả của quản lý đơn hàng
             'tongDonHang' => $ordersInPeriod()->count(),

@@ -29,7 +29,7 @@
         </div>
     @endif
 
-    @foreach(['GhiChuXuLy', 'DoiTra', 'DaHoanTien', 'SoTienHoan'] as $field)
+    @foreach(['GhiChuXuLy', 'DoiTra', 'SoTienHoan'] as $field)
         @error($field)
             <div class="refund-alert error" role="alert">{{ $message }}</div>
         @enderror
@@ -38,6 +38,26 @@
     @if($receiptError = $errors->first('ChiTiets') ?: $errors->first('ChiTiets.*'))
         <div class="refund-alert error" role="alert">{{ $receiptError }}</div>
     @endif
+
+    {{-- Tổng quan theo toàn bộ yêu cầu, không phụ thuộc bộ lọc bên dưới. --}}
+    <div class="refund-statistics" aria-label="Thống kê yêu cầu đổi trả">
+        <div class="refund-stat-card">
+            <div class="refund-stat-info"><span>Tổng yêu cầu</span><strong>{{ number_format($statistics['total']) }}</strong></div>
+            <div class="refund-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg></div>
+        </div>
+        <div class="refund-stat-card">
+            <div class="refund-stat-info"><span>Yêu cầu đổi hàng</span><strong>{{ number_format($statistics['exchange'], 0, ',', '.') }}</strong></div>
+            <div class="refund-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h15m-3-3 3 3-3 3M20 16H5m3-3-3 3 3 3"/></svg></div>
+        </div>
+        <div class="refund-stat-card">
+            <div class="refund-stat-info"><span>Yêu cầu trả hàng hoàn tiền</span><strong>{{ number_format($statistics['return'], 0, ',', '.') }}</strong></div>
+            <div class="refund-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 8v5h-5M20 13a8 8 0 1 0-2.2 5.5"/><path d="M12 7v10m3-8.5h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9"/></svg></div>
+        </div>
+        <div class="refund-stat-card">
+            <div class="refund-stat-info"><span>Tổng tiền đã hoàn</span><strong>{{ number_format($statistics['refunded'], 0, ',', '.') }}đ</strong></div>
+            <div class="refund-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M16 12h5M16 9h5v6h-5a3 3 0 0 1 0-6Z"/><circle cx="16" cy="12" r=".5"/></svg></div>
+        </div>
+    </div>
 
     {{-- LỌC TRẠNG THÁI --}}
     <div class="refund-tabs">
@@ -334,7 +354,7 @@
                 @csrf
                 <input type="hidden" name="SoTienHoan">
                 <p>Số tiền hoàn theo hàng thực nhận <strong id="refundQuoteAmount"></strong></p>
-                <label><input type="checkbox" name="DaHoanTien" value="1" required> Tôi đã hoàn khoản tiền này cho khách hàng ngoài hệ thống.</label>
+                <span class="refund-complete-note">Chỉ xác nhận sau khi đã hoàn tiền cho khách hàng ngoài hệ thống.</span>
                 <button type="submit" class="refund-approve-btn">Xác nhận hoàn tiền và hoàn thành</button>
             </form>
         </footer>

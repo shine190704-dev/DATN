@@ -7,6 +7,7 @@ use App\Models\DonHang;
 use App\Models\NguoiDung;
 use App\Models\YeuCauDoiTra;
 use App\Services\ReturnWorkflow;
+use App\Services\OrderReturnStatusService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -55,12 +56,26 @@ class OrderQueries
         'awaiting_confirmation' => self::AWAITING_CONFIRMATION_STATUSES,
     ];
 
-    public function __construct(private readonly ReturnWorkflow $workflow)
+    public function __construct(
+        private readonly ReturnWorkflow $workflow,
+        private readonly OrderReturnStatusService $returnStatuses
+    )
     {
     }
 
     public function list(mixed $paymentMethod, mixed $status, mixed $search): array
     {
+        // Tổng quan tính trên tất cả đơn hàng, kể cả đơn online chưa thanh toán.
+        $statisticsQuery = DonHang::query();
+        $statistics = [
+            'total' => (clone $statisticsQuery)->count(),
+            'cod' => (clone $statisticsQuery)->whereRaw("LOWER(TRIM(COALESCE(PhuongThucThanhToan, ''))) = ?", ['cod'])
+                ->where(fn ($query) => $query->whereNull('LoaiDonHang')->orWhere('LoaiDonHang', DonHang::TYPE_PURCHASE))->count(),
+            'online' => (clone $statisticsQuery)->whereRaw("LOWER(TRIM(COALESCE(PhuongThucThanhToan, ''))) = ?", ['payos'])
+                ->where(fn ($query) => $query->whereNull('LoaiDonHang')->orWhere('LoaiDonHang', DonHang::TYPE_PURCHASE))->count(),
+            'exchange' => (clone $statisticsQuery)->where('LoaiDonHang', DonHang::TYPE_EXCHANGE)->count(),
+        ];
+
         $paymentMethod = in_array($paymentMethod, ['cod', 'online', 'doihang'], true) ? $paymentMethod : '';
 
         $query = DonHang::query()->from('donhang as dh');
@@ -144,7 +159,7 @@ class OrderQueries
                 ->count();
         }
 
-        return compact('orders', 'counts', 'status', 'activeTab', 'keyword', 'filters', 'paymentMethod');
+        return compact('orders', 'counts', 'statistics', 'status', 'activeTab', 'keyword', 'filters', 'paymentMethod');
     }
 
     public function details(int|string $id): ?array
@@ -206,6 +221,8 @@ class OrderQueries
 
                 return $item;
             });
+
+        $this->returnStatuses->attach(collect([$order]), $items);
 
         // Tổng tiền sản phẩm
         $subtotal = $items->sum('ThanhTien');

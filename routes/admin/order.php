@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Middleware\RequireActiveAdmin;
 
 Route::prefix('admin/orders')
     ->name('admin.order.')
@@ -40,4 +41,7 @@ Route::prefix('admin/orders')
         Route::patch('/{id}/status', [OrderController::class, 'updateStatus'])
             ->whereNumber('id')
             ->name('updateStatus');
+
+        Route::post('/{id}/edit', [OrderController::class, 'editCod'])
+            ->middleware(RequireActiveAdmin::class)->whereNumber('id')->name('edit');
     });

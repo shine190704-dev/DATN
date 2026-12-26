@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BienThe;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -58,7 +59,7 @@ class PurchaseControllerTest extends TestCase
             $table->string('MauSac');
             $table->string('KichThuoc');
             $table->decimal('GiaBienThe', 12, 0);
-            $table->decimal('GiaVon', 12, 0);
+            $table->decimal('GiaVon', 12, 0)->default(0);
             $table->unsignedInteger('SoLuong');
             $table->unsignedInteger('SoLuongTamGiu')->default(0);
             $table->foreignId('SanPhamID')->constrained('sanpham', 'SanPhamID');
@@ -108,7 +109,7 @@ class PurchaseControllerTest extends TestCase
         ]);
     }
 
-    public function test_existing_products_are_received_at_weighted_cost_and_appear_in_receipt_detail(): void
+    public function test_existing_products_are_received_and_appear_in_receipt_detail(): void
     {
         $this->freezeSecond();
         $this->withoutVite();
@@ -131,9 +132,9 @@ class PurchaseControllerTest extends TestCase
             'GiaNhap' => 120000, 'ThanhTien' => 360000,
         ]);
         $this->assertDatabaseHas('bienthe', [
-            'BienTheID' => 1, 'SoLuong' => 21, 'SoLuongTamGiu' => 2, 'GiaVon' => 102857, 'GiaBienThe' => 200000,
+            'BienTheID' => 1, 'SoLuong' => 21, 'SoLuongTamGiu' => 2, 'GiaBienThe' => 200000,
         ]);
-        $this->assertDatabaseHas('bienthe', ['BienTheID' => 2, 'SoLuong' => 3, 'GiaVon' => 120000]);
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => 2, 'SoLuong' => 3, 'GiaBienThe' => 200000]);
         $this->assertDatabaseHas('sanpham', ['SanPhamID' => 1, 'DaBan' => 4]);
         $this->getJson(route('admin.purchase.show', $receiptId))->assertOk()
             ->assertJsonPath('phieuNhap.chiTiets.0.TenSanPham', 'Thỏ bông');
@@ -167,7 +168,7 @@ class PurchaseControllerTest extends TestCase
         ]);
         foreach (['DOL-SP002-H30', 'DOL-SP002-H50'] as $sku) {
             $this->assertDatabaseHas('bienthe', [
-                'MaSKU' => $sku, 'SanPhamID' => 2, 'GiaVon' => 50000, 'GiaBienThe' => 0,
+                'MaSKU' => $sku, 'SanPhamID' => 2, 'GiaBienThe' => 0,
                 'SoLuong' => 5, 'SoLuongTamGiu' => 0,
             ]);
         }
@@ -210,7 +211,7 @@ class PurchaseControllerTest extends TestCase
         $this->assertDatabaseCount('chitietphieunhaphang', 0);
         $this->assertDatabaseCount('sanpham', 1);
         $this->assertDatabaseCount('bienthe', 2);
-        $this->assertDatabaseHas('bienthe', ['BienTheID' => 1, 'SoLuong' => 18, 'GiaVon' => 100000]);
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => 1, 'SoLuong' => 18]);
     }
 
     public function test_invalid_lines_and_supplier_are_rejected(): void
@@ -240,17 +241,49 @@ class PurchaseControllerTest extends TestCase
 
     public function test_large_stock_updates_without_overflow_or_loss_of_precision(): void
     {
-        DB::table('bienthe')->where('BienTheID', 1)->update([
-            'SoLuong' => 4_000_000_000, 'GiaVon' => 900_000_000_000,
-        ]);
+        DB::table('bienthe')->where('BienTheID', 1)->update(['SoLuong' => 4_000_000_000]);
         $payload = $this->payload([array_replace($this->existingLine(), [
             'SoLuongNhap' => 1, 'GiaNhap' => 999_999_999_999,
         ])]);
 
         $this->withSession($this->adminSession())->postJson(route('admin.purchase.store'), $payload)->assertCreated();
-        $this->assertDatabaseHas('bienthe', [
-            'BienTheID' => 1, 'SoLuong' => 4_000_000_001, 'GiaVon' => 900_000_000_025,
-        ]);
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => 1, 'SoLuong' => 4_000_000_001]);
+        $this->assertDatabaseHas('chitietphieunhaphang', ['BienTheID' => 1, 'GiaNhap' => 999_999_999_999]);
+    }
+
+    public function test_latest_receipt_supplies_import_price_and_keeps_older_receipts(): void
+    {
+        $this->withSession($this->adminSession());
+        $this->assertNull(BienThe::findOrFail(1)->lastImportDetail);
+
+        foreach ([120000, 90000] as $price) {
+            $this->postJson(route('admin.purchase.store'), $this->payload([
+                array_replace($this->existingLine(), ['GiaNhap' => $price]),
+            ]))->assertCreated();
+        }
+
+        $this->assertSame(90000, (int) BienThe::findOrFail(1)->lastImportDetail->GiaNhap);
+        $this->assertSame([120000, 90000], DB::table('chitietphieunhaphang')->orderBy('ChiTietPhieuNhapHangID')
+            ->pluck('GiaNhap')->map(fn ($price) => (int) $price)->all());
+    }
+
+    public function test_receipt_with_many_lines_creates_a_single_system_log(): void
+    {
+        Schema::create('nhatkyhethong', function (Blueprint $table): void {
+            $table->increments('NhatKyHeThongID');
+            foreach (['PhanHe', 'HanhDong', 'DoiTuong', 'MoTa', 'DuLieuCu', 'DuLieuMoi'] as $column) {
+                $table->text($column)->nullable();
+            }
+            $table->unsignedInteger('DoiTuongID')->nullable();
+            $table->dateTime('NgayTao');
+            $table->unsignedInteger('NguoiThaoTacID');
+        });
+
+        $payload = $this->payload([$this->existingLine(), $this->newLine(), $this->newLine('50cm')]);
+        $this->withSession($this->adminSession())->postJson(route('admin.purchase.store'), $payload)->assertCreated();
+
+        $this->assertDatabaseCount('nhatkyhethong', 1);
+        $this->assertDatabaseHas('nhatkyhethong', ['PhanHe' => 'NhapHang', 'HanhDong' => 'Them', 'DoiTuongID' => 1]);
     }
 
     public function test_unauthenticated_request_cannot_receive_stock(): void
