@@ -5,6 +5,9 @@
 
 @section('content')
 @vite(['resources/css/user/my-promotions.css'])
+@php
+    $searchParams = $search !== '' ? ['search' => $search] : [];
+@endphp
 
 <main class="account-page">
     @include('partials.account-sidebar')
@@ -35,26 +38,41 @@
 
     {{-- Bộ lọc --}}
     <nav class="my-promotions-filters" aria-label="Lọc mã khuyến mãi">
-        <a href="{{ route('user.account.promotions', ['filter' => 'all']) }}"
+        <a href="{{ route('user.account.promotions', ['filter' => 'all', ...$searchParams]) }}"
            class="{{ $filter === 'all' ? 'active' : '' }}">
             Tất cả ({{ $promotionCounts['all'] }})
         </a>
 
-        <a href="{{ route('user.account.promotions', ['filter' => 'unused']) }}"
+        <a href="{{ route('user.account.promotions', ['filter' => 'unused', ...$searchParams]) }}"
            class="{{ $filter === 'unused' ? 'active' : '' }}">
             Chưa dùng ({{ $promotionCounts['unused'] }})
         </a>
 
-        <a href="{{ route('user.account.promotions', ['filter' => 'used']) }}"
+        <a href="{{ route('user.account.promotions', ['filter' => 'used', ...$searchParams]) }}"
            class="{{ $filter === 'used' ? 'active' : '' }}">
             Đã dùng ({{ $promotionCounts['used'] }})
         </a>
 
-        <a href="{{ route('user.account.promotions', ['filter' => 'expired']) }}"
+        <a href="{{ route('user.account.promotions', ['filter' => 'expired', ...$searchParams]) }}"
            class="{{ $filter === 'expired' ? 'active' : '' }}">
             Hết hạn ({{ $promotionCounts['expired'] }})
         </a>
     </nav>
+
+    {{-- Tìm mã trong danh sách đã nhận --}}
+    <form action="{{ route('user.account.promotions') }}" method="GET" class="my-promotion-search">
+        <input type="hidden" name="filter" value="{{ $filter }}">
+        <input
+            type="text"
+            name="search"
+            value="{{ $search }}"
+            placeholder="Tìm mã khuyến mãi..."
+            aria-label="Tìm mã khuyến mãi"
+        >
+        <button type="submit" aria-label="Tìm kiếm">
+            <span class="my-promotion-search-icon"></span>
+        </button>
+    </form>
 
     {{-- Danh sách mã đã nhận --}}
     <section class="my-promotions-list">

@@ -22,7 +22,6 @@
             <h1>Đánh giá của tôi</h1>
         </div>
 
-
         {{-- =================================================
              THÔNG BÁO
         ================================================== --}}
@@ -40,7 +39,7 @@
 
             <button
                 type="button"
-                class="reviews-tab active"
+                class="reviews-tab {{ $activeReviewTab === 'pending' ? 'active' : '' }}"
                 data-review-tab="pending"
             >
                 Chưa đánh giá ({{ $pendingCount }})
@@ -49,7 +48,7 @@
 
             <button
                 type="button"
-                class="reviews-tab"
+                class="reviews-tab {{ $activeReviewTab === 'reviewed' ? 'active' : '' }}"
                 data-review-tab="reviewed"
             >
              Đã đánh giá ({{ $reviewedCount }})
@@ -57,12 +56,26 @@
 
         </div>
 
+        <form action="{{ route('reviews.index') }}" method="GET" class="account-search">
+            <input type="hidden" name="tab" value="{{ $activeReviewTab }}" id="reviewSearchTab">
+            <input
+                type="search"
+                name="search"
+                value="{{ $search }}"
+                placeholder="Tìm tên sản phẩm, mã đơn..."
+                aria-label="Tìm sản phẩm hoặc mã đơn trong đánh giá"
+            >
+            <button type="submit" aria-label="Tìm kiếm">
+                <span class="account-search-icon"></span>
+            </button>
+        </form>
+
 
         {{-- =================================================
              TAB: CHƯA ĐÁNH GIÁ
         ================================================== --}}
         <div
-            class="reviews-tab-content active"
+            class="reviews-tab-content {{ $activeReviewTab === 'pending' ? 'active' : '' }}"
             data-review-content="pending"
         >
 
@@ -157,7 +170,7 @@
             @empty
 
                 <div class="review-empty">
-                    Bạn chưa có sản phẩm nào cần đánh giá.
+                    {{ $search !== '' ? 'Không tìm thấy sản phẩm phù hợp.' : 'Bạn chưa có sản phẩm nào cần đánh giá.' }}
                 </div>
 
             @endforelse
@@ -169,7 +182,7 @@
              TAB: ĐÃ ĐÁNH GIÁ
         ================================================== --}}
         <div
-            class="reviews-tab-content"
+            class="reviews-tab-content {{ $activeReviewTab === 'reviewed' ? 'active' : '' }}"
             data-review-content="reviewed"
         >
 
@@ -281,7 +294,7 @@
             @empty
 
                 <div class="review-empty">
-                    Bạn chưa có đánh giá nào.
+                    {{ $search !== '' ? 'Không tìm thấy đánh giá phù hợp.' : 'Bạn chưa có đánh giá nào.' }}
                 </div>
 
             @endforelse

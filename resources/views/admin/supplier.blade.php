@@ -240,11 +240,11 @@
                         name="SoDienThoai"
                         inputmode="numeric"
                         autocomplete="tel"
-                        minlength="10"
-                        maxlength="10"
-                        pattern="[0-9]{10}"
-                        title="Số điện thoại phải gồm đúng 10 chữ số."
-                        placeholder="Nhập 10 chữ số..."
+                        minlength="7"
+                        maxlength="15"
+                        pattern="[0-9]{7,15}"
+                        title="Số điện thoại gồm từ 7 đến 15 chữ số."
+                        placeholder="Nhập số điện thoại..."
                         required
                     >
 

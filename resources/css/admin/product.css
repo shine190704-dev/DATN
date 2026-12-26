@@ -80,6 +80,62 @@
     transform: translateY(-1px);
 }
 
+.product-statistics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.product-stat-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 80px;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: var(--product-green);
+    color: var(--product-white);
+}
+
+.product-stat-info {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.product-stat-info span {
+    font-size: 13px;
+}
+
+.product-stat-info strong {
+    font-size: 22px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.product-stat-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.product-stat-icon svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 
 /* =========================================
    TÌM KIẾM VÀ BỘ LỌC
@@ -91,6 +147,7 @@
     flex-wrap: wrap;
     gap: 12px;
     margin-bottom: 25px;
+    font-size: 13px;
 }
 
 .product-search-box {
@@ -120,7 +177,7 @@
 
 .product-search-box input::placeholder {
     color: #A0A0A0;
-    font-size: 12px;
+    font-size: 13px;
 }
 
 .product-search-box button {
@@ -156,42 +213,16 @@
     border-radius: 20px;
     background: #FFFFFF;
     color: var(--product-dark-green);
+    font-size: 13px;
     outline: none;
     cursor: pointer;
 }
 
-.product-filter-btn {
-    height: 38px;
-    padding: 0 24px;
-    background: var(--product-yellow);
-    color: var(--product-dark-green);
-    border: none;
-    border-radius: 20px;
-    font-weight: 700;
-}
-
-.product-reset-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 38px;
-    padding: 0 18px;
-    border: 1px solid var(--product-green);
-    border-radius: 20px;
-    color: var(--product-dark-green);
-    font-size: 12px;
-    text-decoration: none;
-}
-
-.product-filter-btn:hover {
-    background: #F2C440;
-}
-
-.product-reset-btn:hover {
-    background: var(--product-light-green);
-}
-
 @media (max-width: 900px) {
+    .product-statistics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .product-search-box {
         flex-basis: 100%;
         max-width: none;
@@ -199,6 +230,12 @@
 
     .product-filter-group {
         width: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    .product-statistics {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -713,7 +750,7 @@
 .product-form-group input::placeholder,
 .product-form-group textarea::placeholder {
     color: #A3A3A3;
-    font-size: 12px;
+    font-size: 13px;
 }
 
 .product-form-group input:focus,
@@ -878,6 +915,7 @@
         minmax(0, 1fr)
         minmax(0, 1fr)
         minmax(0, 1.2fr)
+        minmax(0, 1fr)
         32px;
 
     align-items: center;
@@ -887,7 +925,7 @@
 .product-variant-form-heading {
     margin-bottom: 9px;
     padding: 0 3px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -906,7 +944,14 @@
     border-radius: 8px;
 
     color: var(--product-dark-green);
+    font-size: 13px;
     outline: none;
+}
+
+.product-variant-form-row input[data-field="GiaVon"] {
+    background: var(--product-light-green);
+    color: var(--product-dark-green);
+    cursor: default;
 }
 
 .product-variant-form-row input:-webkit-autofill,
@@ -927,7 +972,7 @@
 
 .product-variant-form-row input::placeholder {
     color: #A0A0A0;
-    font-size: 11px;
+    font-size: 13px;
 }
 
 .product-variant-form-row input[type="number"] {

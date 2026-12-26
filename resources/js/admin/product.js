@@ -9,6 +9,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (!configElement) return;
 
+    const productFilterForm = document.querySelector('.product-filter-form');
+    productFilterForm?.querySelectorAll('select').forEach(function (select) {
+        select.addEventListener('change', function () {
+            productFilterForm.requestSubmit();
+        });
+    });
+
     const config = JSON.parse(configElement.dataset.config);
 
     const get = (id) => document.getElementById(id);
@@ -279,6 +286,11 @@ document.addEventListener('DOMContentLoaded', function () {
     // THÊM DÒNG BIẾN THỂ
     // =========================================
 
+    function formatPrice(value) {
+        const digits = String(value ?? '').replace(/\D/g, '').slice(0, 12);
+        return digits ? Number(digits).toLocaleString('vi-VN') : '';
+    }
+
     function addVariant(variant = {}) {
 
         const fragment = productVariantTemplate.content.cloneNode(true);
@@ -297,13 +309,35 @@ document.addEventListener('DOMContentLoaded', function () {
             variant.MauSac ?? '';
 
         row.querySelector('[data-field="GiaBienThe"]').value =
-            variant.GiaBienThe ?? '';
+            formatPrice(variant.GiaBienThe);
+
+        const giaVon = Number(variant.GiaVon ?? 0);
+        row.querySelector('[data-field="GiaVon"]').value = Number.isFinite(giaVon)
+            ? giaVon.toLocaleString('vi-VN')
+            : '0';
 
         productVariantList.appendChild(fragment);
 
         updateVariantNames();
 
     }
+
+    productVariantList.addEventListener('input', function (event) {
+        const input = event.target;
+        if (!input.matches('[data-field="GiaBienThe"]')) return;
+
+        const cursor = input.selectionStart ?? input.value.length;
+        const digitsBeforeCursor = input.value.slice(0, cursor).replace(/\D/g, '').length;
+        input.value = formatPrice(input.value);
+
+        let position = 0;
+        let digitsSeen = 0;
+        while (position < input.value.length && digitsSeen < digitsBeforeCursor) {
+            if (/\d/.test(input.value[position])) digitsSeen++;
+            position++;
+        }
+        input.setSelectionRange(position, position);
+    });
 
 
     // =========================================
@@ -982,7 +1016,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 '[data-field="GiaBienThe"]'
 
-            ).value;
+            ).value.replace(/\D/g, '');
 
             const price = Number(priceValue);
 
@@ -1002,7 +1036,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 !Number.isInteger(price) ||
 
-                price < 0
+                price < 0 ||
+
+                price > 999999999999
 
             ) {
 
@@ -1100,6 +1136,12 @@ document.addEventListener('DOMContentLoaded', function () {
             updateVariantNames();
 
             const formData = new FormData(productForm);
+
+            productVariantList.querySelectorAll('.product-variant-form-row').forEach(row => {
+                const priceInput = row.querySelector('[data-field="GiaBienThe"]');
+                formData.set(priceInput.name, priceInput.value.replace(/\D/g, ''));
+                formData.delete(row.querySelector('[data-field="GiaVon"]').name);
+            });
 
             const id = editingProductId.value;
 

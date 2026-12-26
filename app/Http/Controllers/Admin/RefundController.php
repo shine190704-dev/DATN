@@ -302,21 +302,14 @@ class RefundController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function approve(Request $request, $id, ReturnWorkflow $workflow)
+    public function approve($id, ReturnWorkflow $workflow)
     {
         $adminId = $this->authorizeRefundManager();
-
-        $validated = $request->validate([
-            'GhiChuXuLy' => 'nullable|string|max:225',
-        ], [
-            'GhiChuXuLy.max' => 'Ghi chú không được vượt quá 225 ký tự.',
-        ]);
 
         try {
             DB::transaction(function () use (
                 $id,
                 $adminId,
-                $validated,
                 $workflow
             ) {
 
@@ -333,15 +326,14 @@ class RefundController extends Controller
                     }
                 }
                 $refund->TrangThai = YeuCauDoiTra::STATUS_APPROVED;
-                $refund->GhiChuXuLy = $validated['GhiChuXuLy'] ?? $refund->GhiChuXuLy;
                 $refund->NgayXuLy = now();
                 $refund->NguoiXuLyID = $adminId;
 
                 if (!$refund->save()) {
-                    throw new RuntimeException('Không thể chấp thuận yêu cầu đổi trả.');
+                    throw new RuntimeException('Không thể xác nhận yêu cầu đổi trả.');
                 }
                 if (SystemLogService::supportsDetails()) {
-                    $this->logRefund($refund, YeuCauDoiTra::STATUS_APPROVED, 'Chấp thuận yêu cầu đổi trả.', $adminId, $before);
+                    $this->logRefund($refund, YeuCauDoiTra::STATUS_APPROVED, 'Xác nhận yêu cầu đổi trả.', $adminId, $before);
                 }
             });
 
@@ -349,7 +341,7 @@ class RefundController extends Controller
                 ->route('admin.refund.index')
                 ->with(
                     'success',
-                    'Đã chấp thuận yêu cầu. Hướng dẫn gửi hàng đã hiển thị cho khách hàng.'
+                    'Đã xác nhận yêu cầu. Hướng dẫn gửi hàng đã hiển thị cho khách hàng.'
                 );
 
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException | ValidationException $e) {
@@ -360,7 +352,7 @@ class RefundController extends Controller
 
             return back()->with(
                 'error',
-                'Không thể duyệt yêu cầu đổi trả. Vui lòng thử lại.'
+                'Không thể xác nhận yêu cầu đổi trả. Vui lòng thử lại.'
             );
         }
     }

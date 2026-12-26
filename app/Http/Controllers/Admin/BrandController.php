@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ThuongHieu;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -61,7 +62,7 @@ class BrandController extends Controller
             $suffix++;
         }
 
-        ThuongHieu::create([
+        $brand = ThuongHieu::create([
             'TenThuongHieu' => $brandName,
             'MaThuongHieu' => $brandCode,
             'MoTa' => '',
@@ -69,6 +70,11 @@ class BrandController extends Controller
             'NgayTao' => now(),
             'NgayCapNhat' => now(),
         ]);
+        SystemLogService::ghiNhatKy(
+            'ThuongHieu', 'Them', "ThuongHieu #{$brand->getKey()}",
+            "Thêm thương hiệu #{$brand->getKey()}.", null, (int) $brand->getKey(),
+            'thuonghieu', null, $brand->getAttributes()
+        );
 
         return redirect()
             ->route('admin.brand.index')
@@ -93,10 +99,19 @@ class BrandController extends Controller
             'TenThuongHieu.max' => 'Tên thương hiệu không được vượt quá 150 ký tự.',
         ]);
 
+        $before = $brand->getAttributes();
         $brand->update([
             'TenThuongHieu' => trim($validated['TenThuongHieu']),
             'NgayCapNhat' => now(),
         ]);
+        $after = $brand->getAttributes();
+        if (SystemLogService::snapshot('thuonghieu', $before) !== SystemLogService::snapshot('thuonghieu', $after)) {
+            SystemLogService::ghiNhatKy(
+                'ThuongHieu', 'CapNhat', "ThuongHieu #{$brand->getKey()}",
+                "Cập nhật thương hiệu #{$brand->getKey()}.", null, (int) $brand->getKey(),
+                'thuonghieu', $before, $after
+            );
+        }
 
         return redirect()
             ->route('admin.brand.index')
@@ -120,7 +135,12 @@ class BrandController extends Controller
                 ->with('error', 'Thương hiệu đang có sản phẩm, không thể xóa.');
         }
 
+        $before = $brand->getAttributes();
         $brand->delete();
+        SystemLogService::ghiNhatKy(
+            'ThuongHieu', 'Xoa', "ThuongHieu #{$id}", "Xóa thương hiệu #{$id}.",
+            null, $id, 'thuonghieu', $before, null
+        );
 
         return redirect()
             ->route('admin.brand.index')

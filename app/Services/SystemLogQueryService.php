@@ -47,10 +47,11 @@ class SystemLogQueryService
 
     private function options(Builder $base, string $column, array $labels): array
     {
+        // Giữ đủ lựa chọn, kể cả phân hệ chưa phát sinh nhật ký trong 90 ngày.
+        $options = array_unique($labels);
         $codes = (clone $base)->distinct()->orderBy($column)->pluck($column);
-        $options = [];
         foreach ($codes as $code) {
-            $options[$code] = $labels[$code] ?? $code;
+            $options[$code] ??= $labels[$code] ?? $code;
         }
 
         return $options;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\NguoiDung;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -135,6 +136,11 @@ public function store(Request $request)
         'NgayTao' => now(),
         'NgayCapNhat' => now(),
     ]);
+    SystemLogService::ghiNhatKy(
+        'NhanVien', 'Them', "NhanVien #{$employee->getKey()}",
+        "Tạo tài khoản nhân viên #{$employee->getKey()}.", null,
+        (int) $employee->getKey(), 'nguoidung', null, $employee->getAttributes()
+    );
 
     return response()->json([
         'success' => true,
@@ -203,6 +209,7 @@ public function store(Request $request)
             $this->validationMessages()
         );
 
+        $before = $employee->getAttributes();
         $employee->fill([
             'Ho' => $validated['Ho'],
             'Ten' => $validated['Ten'],
@@ -221,6 +228,11 @@ public function store(Request $request)
 
         $employee->NgayCapNhat = now();
         $employee->save();
+        SystemLogService::ghiNhatKy(
+            'NhanVien', 'CapNhat', "NhanVien #{$employee->getKey()}",
+            "Cập nhật thông tin nhân viên #{$employee->getKey()}.", null,
+            (int) $employee->getKey(), 'nguoidung', $before, $employee->getAttributes()
+        );
 
         return response()->json([
             'success' => true,
@@ -262,9 +274,17 @@ public function store(Request $request)
                 ]);
             }
 
+            $before = $employee->getAttributes();
             $employee->TrangThai = $validated['TrangThai'];
             $employee->NgayCapNhat = now();
             $employee->save();
+            $action = $employee->TrangThai === 'DaKhoa' ? 'Khoa' : 'MoKhoa';
+            SystemLogService::ghiNhatKy(
+                'NhanVien', $action, "NhanVien #{$employee->getKey()}",
+                ($action === 'Khoa' ? 'Khóa' : 'Mở khóa')
+                    . " tài khoản nhân viên #{$employee->getKey()}.",
+                null, (int) $employee->getKey(), 'nguoidung', $before, $employee->getAttributes()
+            );
 
             return response()->json([
                 'success' => true,
@@ -324,6 +344,11 @@ public function store(Request $request)
 
             $employee->NgayCapNhat = now();
             $employee->save();
+            SystemLogService::ghiNhatKy(
+                'NhanVien', 'DoiMatKhau', "NhanVien #{$employee->getKey()}",
+                "Đặt lại mật khẩu nhân viên #{$employee->getKey()}.", null,
+                (int) $employee->getKey(), 'nguoidung'
+            );
 
             return response()->json([
                 'success' => true,

@@ -298,7 +298,7 @@ class OrderStatusService
                 }
 
                 if ($replacement) {
-                    // Chỉ khi giao đổi hoàn tất mới cân đối số đã bán và đóng yêu cầu trong cùng giao dịch.
+                    // Cân đối số bán của hàng trả và hàng thay thế khi đơn hoàn tất.
                     if ((int) $returned->sum('SoLuongDaNhan') !== array_sum($quantities['products'])) {
                         $workflow->invalid('Số lượng giao thay thế không khớp số lượng thực nhận.');
                     }

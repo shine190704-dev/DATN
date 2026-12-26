@@ -56,8 +56,6 @@
           method="GET"
           class="refund-search">
 
-        <input type="hidden" name="status" value="{{ $status }}">
-
         <div class="refund-search-input">
             <input type="text" name="search" value="{{ $keyword }}"
                    aria-label="Tìm yêu cầu đổi trả"
@@ -67,6 +65,14 @@
                 <i class="fas fa-search" aria-hidden="true"></i>
             </button>
         </div>
+
+        <select name="status" aria-label="Trạng thái yêu cầu">
+            <option value="all" @selected($status === 'all')>Tất cả trạng thái</option>
+            @foreach($statusLabels as $value => $label)
+                @continue($value === 'all')
+                <option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>
+            @endforeach
+        </select>
 
         <select name="type" aria-label="Loại yêu cầu">
             <option value="all">Tất cả loại yêu cầu</option>
@@ -121,7 +127,6 @@
 
                         <td>
                             {{ $customerName ?: ($refund->TenNguoiNhan ?? 'Không rõ') }}
-                            <small class="refund-table-meta">{{ $refund->Email ?: ($refund->SoDienThoaiNguoiNhan ?? '—') }}</small>
                         </td>
 
                         <td>{{ $requestTypes[$refund->LoaiYeuCau] ?? ($refund->LoaiYeuCau ?: '—') }}</td>
@@ -141,11 +146,9 @@
                         </td>
 
                         <td>
-                            @foreach(['NgayYeuCau' => 'Gửi', 'NgayXuLy' => 'Xử lý', 'NgayHoanTat' => 'Hoàn thành'] as $field => $label)
-                                <small class="refund-table-meta">
-                                    {{ $label }}: {{ $refund->$field ? \Carbon\Carbon::parse($refund->$field)->format('d/m/Y') : '—' }}
-                                </small>
-                            @endforeach
+                            <small class="refund-table-meta">
+                                {{ $refund->NgayYeuCau ? \Carbon\Carbon::parse($refund->NgayYeuCau)->format('d/m/Y') : '—' }}
+                            </small>
                         </td>
 
                         <td>
@@ -234,7 +237,7 @@
                 <h4 id="modalProductsTitle">Sản phẩm yêu cầu đổi trả</h4>
                 <p class="refund-preparation" id="modalPreparation" hidden></p>
 
-                <form method="POST" id="receiveRefundForm">
+                <form method="POST" id="receiveRefundForm" novalidate>
                     @csrf
                     <div class="refund-products-list" id="modalProducts" hidden>
                         <table class="refund-products-table" aria-labelledby="modalProductsTitle">
@@ -280,20 +283,14 @@
                                 <fieldset class="refund-receive-fields" aria-label="Kết quả kiểm tra hàng" data-receive-fields hidden disabled>
                                     <h5 class="refund-receive-heading">Kết quả kiểm tra hàng</h5>
                                     <input type="hidden" data-receive-id>
+                                    <input type="hidden" data-receive-quantity>
                                     <input type="hidden" value="0" data-receive-condition>
                                     <label>
-                                        Số lượng thực nhận
-                                        <input type="number" min="0" step="1" value="0" required data-receive-quantity>
-                                    </label>
-                                    <label>
                                         Số lượng nhập lại kho
-                                        <input type="number" min="0" step="1" value="0" required data-receive-restock
-                                            title="Chỉ nhập số lượng hàng đủ điều kiện bán lại">
+                                        <input type="number" min="0" step="1" value="0" required data-receive-restock>
+                                        <small class="refund-receive-error" data-receive-error role="alert" hidden></small>
                                     </label>
-                                    <div class="refund-receive-summary">
-                                        <span>Số lượng không nhập lại kho</span>
-                                        <output aria-live="polite" data-receive-excluded>0</output>
-                                    </div>
+                                    <p class="refund-receive-hint" data-receive-hint>Mặc định là số lượng cần đổi. Giảm số lượng nếu có hàng lỗi.</p>
                                 </fieldset>
                                 <p class="refund-line-amount" data-line-amount hidden></p>
                             </td>
@@ -327,13 +324,19 @@
         <footer class="refund-action-section" id="modalActionSection" hidden>
             <div class="refund-modal-actions">
                 <button type="button" class="refund-reject-btn" id="openRefundReject">Từ chối</button>
-                <button type="button" class="refund-approve-btn" id="openRefundApprove">Chấp thuận</button>
+                <button type="button" class="refund-approve-btn" id="openRefundApprove">Xác nhận</button>
                 <button type="button" class="refund-approve-btn" id="openRefundConvert" hidden>Chuyển sang hoàn tiền</button>
                 {{-- API chi tiết quyết định hiện liên kết dựa trên tình trạng yêu cầu và tồn kho thay thế. --}}
                 <a class="refund-action-link" id="createRefundReplacement" hidden>Tạo đơn hàng thay thế</a>
                 <a class="refund-action-link" id="viewRefundReplacement" hidden></a>
-                <button type="button" class="refund-approve-btn" id="openRefundComplete" hidden>Xác nhận hoàn tiền và hoàn thành</button>
             </div>
+            <form method="POST" id="refundCompleteForm" class="refund-complete-inline" hidden>
+                @csrf
+                <input type="hidden" name="SoTienHoan">
+                <p>Số tiền hoàn theo hàng thực nhận <strong id="refundQuoteAmount"></strong></p>
+                <label><input type="checkbox" name="DaHoanTien" value="1" required> Tôi đã hoàn khoản tiền này cho khách hàng ngoài hệ thống.</label>
+                <button type="submit" class="refund-approve-btn">Xác nhận hoàn tiền và hoàn thành</button>
+            </form>
         </footer>
     </div>
 </div>
@@ -346,7 +349,7 @@
         <h3 class="refund-modal-title" id="refundApproveTitle">Xác nhận</h3>
         <button type="button" class="refund-modal-close" data-approve-dismiss aria-label="Đóng xác nhận">×</button>
     </header>
-    <p id="refundApproveQuestion">Bạn có chắc chắn muốn chấp thuận yêu cầu <strong id="refundApproveCode"></strong> không?</p>
+    <p id="refundApproveQuestion">Bạn có chắc chắn muốn xác nhận yêu cầu đổi hàng/hoàn tiền không?</p>
     <form method="POST" id="approveRefundForm" class="refund-modal-actions">
         @csrf
         <button type="button" class="refund-back-btn" data-approve-dismiss autofocus>Hủy</button>
@@ -360,7 +363,7 @@
     <h3 class="refund-modal-title" id="refundRejectTitle">Xác nhận từ chối</h3>
     <form method="POST" id="rejectRefundForm">
         @csrf
-        <label for="rejectNote">Lý do từ chối</label>
+        <label for="rejectNote">Lý do từ chối gửi khách hàng</label>
         <textarea name="GhiChuXuLy" id="rejectNote" maxlength="225" required
                   placeholder="Nhập lý do từ chối..."></textarea>
 
@@ -382,20 +385,6 @@
         @csrf
         <button type="button" class="refund-back-btn" data-close-dialog autofocus>Hủy</button>
         <button type="submit" class="refund-approve-btn">Xác nhận</button>
-    </form>
-</dialog>
-
-<dialog class="refund-modal-content refund-confirm-dialog" id="refundCompleteDialog" aria-labelledby="refundCompleteTitle">
-    <h3 class="refund-modal-title" id="refundCompleteTitle">Xác nhận hoàn tiền và hoàn thành</h3>
-    <p>Số tiền hoàn theo hàng thực nhận <strong id="refundQuoteAmount"></strong></p>
-    <form method="POST" id="refundCompleteForm">
-        @csrf
-        <input type="hidden" name="SoTienHoan">
-        <label><input type="checkbox" name="DaHoanTien" value="1" required> Tôi đã hoàn khoản tiền này cho khách hàng ngoài hệ thống.</label>
-        <div class="refund-modal-actions">
-            <button type="button" class="refund-back-btn" data-close-dialog>Hủy</button>
-            <button type="submit" class="refund-approve-btn">Xác nhận</button>
-        </div>
     </form>
 </dialog>
 

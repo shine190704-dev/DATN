@@ -30,6 +30,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const money = value =>
         Number(value || 0).toLocaleString('vi-VN') + 'đ';
 
+    const parseAmount = value => Number(String(value ?? '').replace(/\D/g, '') || 0);
+    const formatAmount = value => Number(value || 0).toLocaleString('vi-VN');
+
     // Chống chèn HTML từ dữ liệu nhập
     const escape = value => String(value ?? '').replace(
         /[&<>"']/g,
@@ -135,7 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const item = getVariant();
 
         $('purchaseStock').value = item?.SoLuong || 0;
-        cost.value = item?.GiaVon || '';
+        cost.value = item?.GiaVon ? formatAmount(item.GiaVon) : '';
 
         calculateAmount();
     });
@@ -161,12 +164,19 @@ document.addEventListener('DOMContentLoaded', () => {
     // Tính thành tiền
     function calculateAmount() {
         $('purchaseAmount').value = money(
-            Number(quantity.value) * Number(cost.value)
+            Number(quantity.value) * parseAmount(cost.value)
         );
     }
 
     quantity.addEventListener('input', calculateAmount);
     cost.addEventListener('input', calculateAmount);
+    cost.addEventListener('focus', () => {
+        cost.value = parseAmount(cost.value) || '';
+    });
+    cost.addEventListener('blur', () => {
+        const amount = parseAmount(cost.value);
+        cost.value = amount ? formatAmount(amount) : '';
+    });
 
     // Thêm hàng vào danh sách
     $('addPurchaseItem').addEventListener('click', () => {
@@ -178,7 +188,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const qty = Number(quantity.value);
-        const price = Number(cost.value);
+        const price = parseAmount(cost.value);
 
         if (!Number.isSafeInteger(qty) || qty < 1 || qty > 1000000) {
             return showError('Số lượng nhập không hợp lệ.');
@@ -417,62 +427,79 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
 
                     const receipt = result.phieuNhap;
+                    const totalQuantity = receipt.chiTiets.reduce(
+                        (total, item) => total + Number(item.SoLuongNhap || 0),
+                        0
+                    );
 
                     content.innerHTML = `
                         <div class="purchase-detail-info">
-                            <div><b>Mã phiếu:</b>
-                                ${escape(receipt.MaPhieuNhapHang)}
+                            <div class="purchase-detail-field">
+                                <span>Mã phiếu nhập</span>
+                                <strong>${escape(receipt.MaPhieuNhapHang)}</strong>
                             </div>
-
-                            <div><b>Nhà cung cấp:</b>
-                                ${escape(receipt.TenNhaCungCap)}
+                            <div class="purchase-detail-field">
+                                <span>Nhà cung cấp</span>
+                                <strong>${escape(receipt.TenNhaCungCap)}</strong>
                             </div>
-
-                            <div><b>Người nhập:</b>
-                                ${escape(receipt.NguoiNhap)}
+                            <div class="purchase-detail-field">
+                                <span>Người nhập</span>
+                                <strong>${escape(receipt.NguoiNhap)}</strong>
                             </div>
-
-                            <div><b>Ngày nhập:</b>
-                                ${escape(receipt.NgayNhapHang)}
+                            <div class="purchase-detail-field">
+                                <span>Thời gian nhập</span>
+                                <strong>${escape(receipt.NgayNhapHang)}</strong>
                             </div>
                         </div>
 
-                        <div class="purchase-table-wrapper">
-                            <table class="purchase-table purchase-detail-table">
-                                <thead>
-                                    <tr>
-                                        <th>STT</th>
-                                        <th>Sản phẩm</th>
-                                        <th>Biến thể</th>
-                                        <th>Số lượng</th>
-                                        <th>Giá nhập</th>
-                                        <th>Thành tiền</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${receipt.chiTiets.map((item, index) => `
+                        <div class="purchase-detail-stats">
+                            <div><strong>${receipt.chiTiets.length}</strong><span>Dòng sản phẩm</span></div>
+                            <div><strong>${totalQuantity}</strong><span>Tổng số lượng nhập</span></div>
+                            <div><strong>Đã nhập kho</strong><span>Trạng thái phiếu</span></div>
+                        </div>
+
+                        <section class="purchase-detail-section">
+                            <div class="purchase-detail-section-title">
+                                <h3>Danh sách hàng nhập</h3>
+                            </div>
+                            <div class="purchase-table-wrapper">
+                                <table class="purchase-table purchase-detail-table">
+                                    <thead>
                                         <tr>
-                                            <td>${index + 1}</td>
-                                            <td>${escape(item.TenSanPham)}</td>
-                                            <td>
-                                                ${escape(item.MauSac)} -
-                                                ${escape(item.KichThuoc)}
-                                            </td>
-                                            <td>${escape(item.SoLuongNhap)}</td>
-                                            <td>${money(item.GiaNhap)}</td>
-                                            <td>${money(item.ThanhTien)}</td>
+                                            <th>STT</th>
+                                            <th>Sản phẩm</th>
+                                            <th>Biến thể</th>
+                                            <th>Số lượng</th>
+                                            <th>Giá nhập</th>
+                                            <th>Thành tiền</th>
                                         </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        </div>
+                                    </thead>
+                                    <tbody>
+                                        ${receipt.chiTiets.map((item, index) => `
+                                            <tr>
+                                                <td>${index + 1}</td>
+                                                <td class="purchase-detail-product">${escape(item.TenSanPham)}</td>
+                                                <td>${escape(item.MauSac)} - ${escape(item.KichThuoc)}</td>
+                                                <td>${escape(item.SoLuongNhap)}</td>
+                                                <td>${money(item.GiaNhap)}</td>
+                                                <td class="purchase-detail-line-total">${money(item.ThanhTien)}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
 
-                        <p><b>Ghi chú:</b>
-                            ${escape(receipt.GhiChu || 'Không có')}
-                        </p>
+                        <div class="purchase-detail-note">
+                            <strong>Ghi chú phiếu nhập</strong>
+                            <p>${escape(receipt.GhiChu || 'Không có ghi chú cho phiếu nhập này.')}</p>
+                        </div>
 
                         <div class="purchase-total">
-                            Tổng tiền:
+                            <div>
+                                <span>Tổng giá trị phiếu nhập</span>
+                                <small>Đã gồm toàn bộ ${totalQuantity} sản phẩm</small>
+                            </div>
                             <strong>${money(receipt.TongTien)}</strong>
                         </div>
                     `;

@@ -203,14 +203,13 @@
 
 .address-form-card {
     width: 340px;
-    height:350px;
+    height: 350px;
     margin: 0 auto;
     padding: 26px 35px 28px;
     border-radius: 16px;
     background: #59A78E;
     box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.18);
     box-sizing: border-box;
-    transform: translateX(-10px);
 }
 
 
@@ -244,7 +243,6 @@
     color: #59A78E;
     font: 13px 'Merriweather', serif;
     cursor: pointer;
-    transform: translateX(-10px);
 }
 
 
@@ -279,14 +277,16 @@
 
 
 .btn-cancel-address {
-    min-width: 110px;
+    width: 120px;
+    min-width: 120px;
     height: 32px;
     background: #FFD45A;
     color: #FFFFFF;
 }
 
 .btn-save-address {
-    min-width: 110px;
+    width: 120px;
+    min-width: 120px;
     height: 32px;
     background: transparent;
     color: #FFFFFF;

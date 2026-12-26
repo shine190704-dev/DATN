@@ -100,6 +100,30 @@ class CustomerAuthTest extends TestCase
         $this->assertCount(2, $transport->messages());
     }
 
+    public function test_authentication_routes_have_independent_request_limits(): void
+    {
+        // Cùng IP vẫn được dùng chức năng khác khi một chức năng đã hết lượt.
+        foreach (['register.submit' => 5, 'login.submit' => 5, 'password.email' => 3] as $route => $limit) {
+            for ($attempt = 0; $attempt < $limit; $attempt++) {
+                $this->post(route($route), [])->assertRedirect()->assertSessionHasErrors();
+            }
+            $this->post(route($route), [])->assertStatus(429)->assertHeader('Retry-After');
+        }
+
+        $verify = route('verification.verify', ['id' => 1, 'hash' => 'invalid']);
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $this->get($verify)->assertRedirect(route('verification.notice'));
+        }
+        $this->get($verify)->assertStatus(429);
+
+        $resend = route('verification.resend');
+        $email = ['email' => 'unknown@example.test'];
+        $this->post($resend, $email)->assertRedirect(route('verification.notice'))->assertSessionHas('success');
+        $this->post($resend, $email)->assertRedirect(route('verification.notice'))->assertSessionHas('error');
+        $this->postJson($resend, $email)->assertStatus(429)->assertHeader('Retry-After');
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+    }
+
     public function test_password_reset_sends_a_link_and_consumes_the_token_once(): void
     {
         $user = NguoiDung::query()->create([

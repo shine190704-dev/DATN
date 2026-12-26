@@ -13,6 +13,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const target = tab.getAttribute('data-review-tab');
 
+            const searchTab = document.getElementById('reviewSearchTab');
+            if (searchTab) {
+                searchTab.value = target;
+            }
+
             tabs.forEach(function (item) {
                 item.classList.remove('active');
             });

@@ -1561,13 +1561,13 @@
     margin-bottom: 0;
 
     color: #2F6F5B;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 700;
 }
 
 .order-create-total strong {
     color: #2F6F5B;
-    font-size: 22px;
+    font-size: 14px;
 }
 
 /* ========================================
@@ -1881,12 +1881,12 @@
 }
 
 .order-create-modal.is-replacement .order-create-total {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
 }
 
 .order-create-modal.is-replacement .order-create-total strong {
-    font-size: 18px;
+    font-size: 14px;
     font-weight: 700;
 }
 

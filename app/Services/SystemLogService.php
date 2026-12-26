@@ -14,14 +14,14 @@ class SystemLogService
         'danhmuc' => ['TenDanhMuc', 'TrangThai'],
         'thuonghieu' => ['TenThuongHieu', 'MaThuongHieu', 'TrangThai'],
         'nhacungcap' => ['TenNhaCungCap', 'TrangThai'],
-        'magiamgia' => ['LoaiGiamGia', 'GiaTriGiam', 'GiaTriDonHangToiThieu', 'NgayBatDau', 'NgayHetHan', 'SoLuongPhatHanh', 'TrangThai'],
+        'magiamgia' => ['MaCode', 'LoaiGiamGia', 'GiaTriGiam', 'GiaTriDonHangToiThieu', 'NgayBatDau', 'NgayHetHan', 'SoLuongPhatHanh', 'TrangThai'],
         'sanpham' => ['TenSanPham', 'MaSKU', 'Gia', 'TrangThai', 'NoiBat', 'DanhMucID', 'ThuongHieuID', 'NhaCungCapID'],
         'bienthe' => ['MaSKU', 'SanPhamID', 'MauSac', 'KichThuoc', 'GiaBienThe', 'GiaVon', 'SoLuong', 'SoLuongTamGiu', 'LuongTonKhoThap'],
         'hinhanhsanpham' => ['SanPhamID', 'AnhDaiDien'],
         'phieunhaphang' => ['MaPhieuNhapHang', 'TrangThai', 'TongTien', 'NhaCungCapID'],
         'chitietphieunhaphang' => ['PhieuNhapHangID', 'BienTheID', 'SoLuongNhap', 'GiaNhap', 'ThanhTien'],
         'danhgia' => ['TrangThai', 'SanPhamID', 'DiemDanhGia'],
-        'nguoidung' => ['VaiTro', 'TrangThai', 'DaDoiMatKhau', 'TrangThaiPhien'],
+        'nguoidung' => ['Ho', 'Ten', 'VaiTro', 'TrangThai', 'DaDoiMatKhau', 'TrangThaiPhien'],
     ];
 
     public static function supportsDetails(): bool
@@ -79,7 +79,7 @@ class SystemLogService
             ?? session('AdminNguoiDungID');
 
         // Không ghi nhật ký của khách hàng
-        if (!self::activeActor($nguoiThaoTacID)) {
+        if (!Schema::hasTable('nhatkyhethong') || !self::activeActor($nguoiThaoTacID)) {
             return false;
         }
 

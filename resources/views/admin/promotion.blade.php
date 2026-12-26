@@ -22,6 +22,48 @@
         </button>
     </div>
 
+    {{-- Thống kê mã khuyến mãi --}}
+    <div class="promotion-statistics">
+        <div class="promotion-stat-card">
+            <div class="promotion-stat-info">
+                <span>Tổng mã khuyến mãi</span>
+                <strong>{{ number_format($statistics['total']) }}</strong>
+            </div>
+            <div class="promotion-stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M20 13 13 20 3 10V4h6l11 9Z"/>
+                    <circle cx="7.5" cy="8" r="1"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="promotion-stat-card">
+            <div class="promotion-stat-info">
+                <span>Mã đang hoạt động</span>
+                <strong>{{ number_format($statistics['active']) }}</strong>
+            </div>
+            <div class="promotion-stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="m8 12 2.5 2.5L16 9"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="promotion-stat-card">
+            <div class="promotion-stat-info">
+                <span>Lượt đã sử dụng</span>
+                <strong>{{ number_format($statistics['used']) }}</strong>
+            </div>
+            <div class="promotion-stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M4 5h16v14H4z"/>
+                    <path d="M8 9h8M8 13h5"/>
+                </svg>
+            </div>
+        </div>
+    </div>
+
     {{-- Thông báo --}}
     @if (session('success'))
         <div class="category-alert category-alert-success">
@@ -39,12 +81,13 @@
     <form
         action="{{ route('admin.promotion.index') }}"
         method="GET"
-        class="category-search promotion-search"
+        class="promotion-toolbar"
     >
-        <input
-            type="text"
-            name="search"
-            value="{{ $keyword ?? request('search', '') }}"
+        <div class="category-search promotion-search">
+            <input
+                type="text"
+                name="search"
+                value="{{ $keyword ?? request('search', '') }}"
             placeholder="Tìm theo mã khuyến mãi..."
             aria-label="Tìm kiếm mã khuyến mãi"
         >
@@ -52,6 +95,14 @@
         <button type="submit" aria-label="Tìm kiếm">
             <span class="category-search-icon"></span>
         </button>
+        </div>
+        <div class="promotion-status-filter">
+            <select name="status" onchange="this.form.submit()" aria-label="Lọc theo trạng thái">
+                @foreach ($statusFilters as $value => $label)
+                    <option value="{{ $value }}" @selected($status === $value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
     </form>
 
     {{-- Bảng mã khuyến mãi --}}
@@ -79,26 +130,9 @@
                         $used = (int) ($stats->LuotDaDung ?? 0);
                         $quantity = (int) $promotion->SoLuongPhatHanh;
 
-                        $today = now()->toDateString();
+                        $statusInfo = $promotionStatuses->get($promotion->MaGiamGiaID);
                         $start = \Carbon\Carbon::parse($promotion->NgayBatDau)->startOfDay();
                         $end = \Carbon\Carbon::parse($promotion->NgayHetHan)->startOfDay();
-
-                        if ($promotion->TrangThai !== 'HoatDong') {
-                            $displayStatus = 'Tạm dừng';
-                            $statusClass = 'promotion-status-paused';
-                        } elseif ($today < $start->toDateString()) {
-                            $displayStatus = 'Sắp diễn ra';
-                            $statusClass = 'promotion-status-upcoming';
-                        } elseif ($today > $end->toDateString()) {
-                            $displayStatus = 'Hết hạn';
-                            $statusClass = 'promotion-status-expired';
-                        } elseif ($issued >= $quantity) {
-                            $displayStatus = 'Hết lượt nhận';
-                            $statusClass = 'promotion-status-exhausted';
-                        } else {
-                            $displayStatus = 'Đang hoạt động';
-                            $statusClass = 'promotion-status-active';
-                        }
                     @endphp
 
                     <tr>
@@ -135,8 +169,8 @@
                         <td>{{ $used }}</td>
 
                         <td>
-                            <span class="promotion-status {{ $statusClass }}">
-                                {{ $displayStatus }}
+                            <span class="promotion-status {{ $statusInfo['class'] }}">
+                                {{ $statusInfo['label'] }}
                             </span>
                         </td>
 
@@ -171,7 +205,7 @@
                 @empty
                     <tr>
                         <td colspan="8" class="category-empty">
-                            @if (!empty($keyword))
+                            @if (!empty($keyword) || $status !== '')
                                 Không tìm thấy mã khuyến mãi phù hợp.
                             @else
                                 Chưa có mã khuyến mãi nào.

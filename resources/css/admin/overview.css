@@ -212,6 +212,235 @@
 
 
 /* =========================================================
+   THỐNG KÊ ĐƠN HÀNG VÀ ĐỔI TRẢ
+========================================================= */
+
+.admin-overview .admin-summary-panel {
+    margin: 0 18px 22px;
+    padding: 18px;
+    border: 1px solid #9BCBBA;
+    border-radius: 18px;
+    background: #ffffff;
+}
+
+.admin-overview .admin-summary-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    color: #347F6B;
+}
+
+.admin-overview .admin-summary-heading h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.admin-overview .admin-summary-heading strong {
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.admin-overview .admin-order-status-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.admin-overview .admin-order-status-card {
+    min-height: 88px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #E5F2ED;
+    color: #347F6B;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+}
+
+.admin-overview .admin-order-status-card strong {
+    font-size: 24px;
+    line-height: 1.1;
+}
+
+.admin-overview .admin-order-status-card span {
+    font-size: 13px;
+}
+
+.admin-overview .admin-order-status-card.complete {
+    background: #59A78E;
+    color: #ffffff;
+}
+
+.admin-overview .admin-order-status-card.cancelled {
+    background: #FBE9E9;
+    color: #B95757;
+}
+
+.admin-overview .admin-return-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 250px;
+    align-items: center;
+    gap: 18px;
+}
+
+.admin-overview .admin-return-type-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.admin-overview .admin-return-type-card {
+    min-height: 96px;
+    padding: 16px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+}
+
+.admin-overview .admin-return-type-card span {
+    font-size: 14px;
+}
+
+.admin-overview .admin-return-type-card strong {
+    font-size: 24px;
+}
+
+.admin-overview .admin-return-type-card.exchange {
+    background: #E5F2ED;
+    color: #347F6B;
+}
+
+.admin-overview .admin-return-type-card.refund {
+    background: #FFF4D9;
+    color: #A67A1C;
+}
+
+.admin-overview .admin-return-chart-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+}
+
+.admin-overview .admin-return-donut {
+    width: 92px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: conic-gradient(#59A78E 0 var(--exchange-share), #FFD554 var(--exchange-share) 100%);
+    display: grid;
+    place-items: center;
+}
+
+.admin-overview .admin-return-donut.empty {
+    background: #E5F2ED;
+}
+
+.admin-overview .admin-return-donut::before {
+    content: "";
+    grid-area: 1 / 1;
+    width: 62px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #ffffff;
+}
+
+.admin-overview .admin-return-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #506B63;
+    font-size: 12px;
+}
+
+.admin-overview .admin-return-legend span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.admin-overview .admin-return-legend i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+
+.admin-overview .admin-return-legend i.exchange {
+    background: #59A78E;
+}
+
+.admin-overview .admin-return-legend i.refund {
+    background: #FFD554;
+}
+
+.admin-overview .admin-return-status-list {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.admin-overview .admin-return-status-list div {
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #F2F8F5;
+    color: #53776B;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+}
+
+.admin-overview .admin-return-status-list strong {
+    color: #347F6B;
+    font-size: 14px;
+}
+
+@media (max-width: 900px) {
+    .admin-overview .admin-return-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-overview .admin-return-chart-area {
+        justify-content: flex-start;
+    }
+
+    .admin-overview .admin-return-status-list {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-overview .admin-summary-panel {
+        margin-right: 10px;
+        margin-left: 10px;
+        padding: 14px;
+    }
+
+    .admin-overview .admin-summary-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .admin-overview .admin-order-status-grid,
+    .admin-overview .admin-return-type-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-overview .admin-return-status-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+
+/* =========================================================
    CẢNH BÁO TỒN KHO
 ========================================================= */
 

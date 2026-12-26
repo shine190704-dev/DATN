@@ -64,15 +64,6 @@
                         Mã đơn <strong>#{{ $order->MaDonHang }}</strong>
                 </p>
 
-                    @if($order->items->isNotEmpty())
-                        <p class="tracking-order-products">
-                            {{ $order->items->first()->TenSanPham }}
-                         @if($order->items->count() > 1)
-                                và {{ $order->items->count() - 1 }} sản phẩm khác
-                            @endif
-                        </p>
-                    @endif
-
                 {{-- TIMELINE --}}
                 <div class="tracking-timeline">
                     @foreach($steps as $i => [$label, $desc])

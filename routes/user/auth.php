@@ -14,11 +14,11 @@ Route::get('/dang-ky', [AuthController::class, 'showRegister'])
     ->name('register');
 
 Route::post('/dang-ky', [AuthController::class, 'register'])
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:5,1,register')
     ->name('register.submit');
 
 Route::post('/dang-nhap', [AuthController::class, 'login'])
-    ->middleware('throttle:5,1')
+    ->middleware('throttle:5,1,login')
     ->name('login.submit');
 
 Route::post('/dang-xuat', [AuthController::class, 'logout'])
@@ -36,7 +36,7 @@ Route::get('/xac-thuc-email', [AuthController::class, 'showVerifyEmail'])
 // Xử lý đường dẫn xác thực được gửi qua email
 Route::get('/xac-thuc-email/{id}/{hash}', [AuthController::class, 'verifyEmail'])
     ->whereNumber('id')
-    ->middleware('throttle:10,1')
+    ->middleware('throttle:10,1,verify-email')
     ->name('verification.verify');
 
 // Service giới hạn riêng theo IP và tài khoản để trang xác thực hiển thị thời gian chờ.
@@ -52,7 +52,7 @@ Route::get('/quen-mat-khau', [AuthController::class, 'showForgotPassword'])
     ->name('password.request');
 
 Route::post('/quen-mat-khau', [AuthController::class, 'sendResetLink'])
-    ->middleware('throttle:3,1')
+    ->middleware('throttle:3,1,forgot-password')
     ->name('password.email');
 
 // Trang hiển thị form nhập mật khẩu mới

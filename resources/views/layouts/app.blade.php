@@ -22,6 +22,7 @@
         'resources/css/user/product-detail.css',
         'resources/css/user/order-tracking.css',
         'resources/css/user/orders.css',
+        'resources/css/user/account-search.css',
         'resources/css/user/refund.css',
         'resources/css/user/reviews.css',
         

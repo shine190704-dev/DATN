@@ -10,6 +10,7 @@ use App\Models\NguoiDung;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class ReviewController extends Controller
 {
@@ -18,7 +19,7 @@ class ReviewController extends Controller
      * TRANG ĐÁNH GIÁ CỦA TÔI
      * ========================================
      */
-    public function index()
+    public function index(Request $request)
     {
         // Kiểm tra đăng nhập
         if (!session()->has('NguoiDungID')) {
@@ -26,6 +27,11 @@ class ReviewController extends Controller
         }
 
         $userId = (int) session('NguoiDungID');
+        $search = trim((string) $request->query('search', ''));
+        $activeReviewTab = $request->query('tab', 'pending');
+        if (!in_array($activeReviewTab, ['pending', 'reviewed'], true)) {
+            $activeReviewTab = 'pending';
+        }
 
 
         // ========================================
@@ -189,6 +195,18 @@ class ReviewController extends Controller
         $reviewedCount =
             $reviewedReviews->count();
 
+        if ($search !== '') {
+            $needle = Str::lower($search);
+            $matches = fn ($item) => str_contains(Str::lower(implode(' ', [
+                $item->TenSanPham,
+                $item->MaDonHang,
+                $item->NoiDung ?? '',
+            ])), $needle);
+
+            $pendingReviews = $pendingReviews->filter($matches)->values();
+            $reviewedReviews = $reviewedReviews->filter($matches)->values();
+        }
+
 
         // ========================================
         // USER
@@ -228,6 +246,12 @@ class ReviewController extends Controller
 
                 'reviewedCount' =>
                     $reviewedCount,
+
+                'search' =>
+                    $search,
+
+                'activeReviewTab' =>
+                    $activeReviewTab,
 
                 'user' =>
                     $user,

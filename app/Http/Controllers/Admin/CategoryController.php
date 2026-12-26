@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DanhMuc;
 use App\Models\SanPham;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -45,12 +46,17 @@ class CategoryController extends Controller
             'TenDanhMuc.unique' => 'Tên danh mục đã tồn tại.',
         ]);
 
-        DanhMuc::create([
+        $category = DanhMuc::create([
             'TenDanhMuc' => trim($validated['TenDanhMuc']),
             'TrangThai' => 'HoatDong',
             'NgayTao' => now(),
             'NgayCapNhat' => now(),
         ]);
+        SystemLogService::ghiNhatKy(
+            'DanhMuc', 'Them', "DanhMuc #{$category->getKey()}",
+            "Thêm danh mục #{$category->getKey()}.", null, (int) $category->getKey(),
+            'danhmuc', null, $category->getAttributes()
+        );
 
         return redirect()
             ->route('admin.category.index')
@@ -75,10 +81,19 @@ class CategoryController extends Controller
             'TenDanhMuc.unique' => 'Tên danh mục đã tồn tại.',
         ]);
 
+        $before = $category->getAttributes();
         $category->update([
             'TenDanhMuc' => trim($validated['TenDanhMuc']),
             'NgayCapNhat' => now(),
         ]);
+        $after = $category->getAttributes();
+        if (SystemLogService::snapshot('danhmuc', $before) !== SystemLogService::snapshot('danhmuc', $after)) {
+            SystemLogService::ghiNhatKy(
+                'DanhMuc', 'CapNhat', "DanhMuc #{$category->getKey()}",
+                "Cập nhật danh mục #{$category->getKey()}.", null, (int) $category->getKey(),
+                'danhmuc', $before, $after
+            );
+        }
 
         return redirect()
             ->route('admin.category.index')
@@ -102,7 +117,12 @@ class CategoryController extends Controller
                 );
         }
 
+        $before = $category->getAttributes();
         $category->delete();
+        SystemLogService::ghiNhatKy(
+            'DanhMuc', 'Xoa', "DanhMuc #{$id}", "Xóa danh mục #{$id}.",
+            null, $id, 'danhmuc', $before, null
+        );
 
         return redirect()
             ->route('admin.category.index')

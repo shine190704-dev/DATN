@@ -167,6 +167,61 @@
 
         </section>
 
+        <section class="admin-summary-panel admin-order-summary">
+            <div class="admin-summary-heading">
+                <h2>THỐNG KÊ ĐƠN HÀNG</h2>
+                <strong>Tổng: {{ $thongKe['tongDonHang'] }} đơn</strong>
+            </div>
+
+            <div class="admin-order-status-grid">
+                @foreach($thongKe['donHangTheoTrangThai'] as $nhom)
+                    <div class="admin-order-status-card {{ $nhom['tone'] }}">
+                        <strong>{{ $nhom['count'] }}</strong>
+                        <span>{{ $nhom['label'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
+        <section class="admin-summary-panel admin-return-summary">
+            <div class="admin-summary-heading">
+                <h2>THỐNG KÊ ĐỔI TRẢ – HOÀN TIỀN</h2>
+                <strong>Tổng: {{ $thongKe['tongYeuCauDoiTra'] }} yêu cầu</strong>
+            </div>
+
+            <div class="admin-return-overview">
+                <div class="admin-return-type-grid">
+                    <div class="admin-return-type-card exchange">
+                        <span>Đổi hàng</span>
+                        <strong>{{ $thongKe['yeuCauTheoLoai']['doiHang'] }}</strong>
+                    </div>
+                    <div class="admin-return-type-card refund">
+                        <span>Trả hàng hoàn tiền</span>
+                        <strong>{{ $thongKe['yeuCauTheoLoai']['traHang'] }}</strong>
+                    </div>
+                </div>
+
+                <div class="admin-return-chart-area">
+                    <div class="admin-return-donut {{ $thongKe['tongYeuCauDoiTra'] ? '' : 'empty' }}"
+                         style="--exchange-share: {{ $thongKe['tongYeuCauDoiTra'] ? round($thongKe['yeuCauTheoLoai']['doiHang'] / $thongKe['tongYeuCauDoiTra'] * 100, 2) : 0 }}%">
+                    </div>
+                    <div class="admin-return-legend">
+                        <span><i class="exchange"></i>Đổi hàng</span>
+                        <span><i class="refund"></i>Trả hàng hoàn tiền</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-return-status-list" aria-label="Thống kê theo trạng thái yêu cầu">
+                @foreach($thongKe['yeuCauTheoTrangThai'] as $trangThai)
+                    <div>
+                        <span>{{ $trangThai['label'] }}</span>
+                        <strong>{{ $trangThai['count'] }}</strong>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
         {{-- CẢNH BÁO TỒN KHO --}}
         <section class="admin-stock-warning">
 

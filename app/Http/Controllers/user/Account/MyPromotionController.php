@@ -36,6 +36,7 @@ class MyPromotionController extends Controller
         }
 
         $filter = $request->query('filter', 'all');
+        $search = trim((string) $request->query('search', ''));
         $now = now();
 
         // Lấy mã đã nhận và thông tin mã giảm giá tương ứng.
@@ -47,6 +48,7 @@ class MyPromotionController extends Controller
                 'magiamgia.MaGiamGiaID'
             )
             ->where('capmagiamgia.NguoiDungID', $userId)
+            ->when($search !== '', fn ($query) => $query->where('magiamgia.MaCode', 'like', "%{$search}%"))
             ->select([
                 'capmagiamgia.CapMaGiamGiaID',
                 'capmagiamgia.MaGiamGiaID',
@@ -114,6 +116,7 @@ class MyPromotionController extends Controller
             'promotions',
             'promotionCounts',
             'filter',
+            'search',
             'danhMucs',
             'user'
         ));

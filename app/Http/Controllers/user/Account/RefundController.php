@@ -56,6 +56,7 @@ class RefundController extends Controller
         }
 
         $userId = (int) session('NguoiDungID');
+        $search = trim((string) $request->query('search', ''));
 
         $refund = YeuCauDoiTra::query()->from('yeucaudoitra as yc')
             ->join('donhang as dh', 'dh.DonHangID', '=', 'yc.DonHangID')
@@ -84,6 +85,25 @@ class RefundController extends Controller
         });
         abort_if($id !== null && $requests->isEmpty(), 404);
 
+        if ($id === null && $search !== '') {
+            $needle = Str::lower($search);
+            $requests = $requests->filter(function ($r) use ($needle) {
+                $products = $r->chiTiets
+                    ->map(fn ($detail) => $detail->chiTietDonHang?->TenSanPham)
+                    ->filter()->implode(' ');
+                $text = Str::lower(implode(' ', [
+                    $r->MaYeuCau,
+                    $r->MaDonHang,
+                    self::REQUEST_TYPES[$r->LoaiYeuCau] ?? $r->LoaiYeuCau,
+                    $r->LyDo,
+                    $r->MoTa,
+                    $products,
+                ]));
+
+                return str_contains($text, $needle);
+            })->values();
+        }
+
         $eligibleOrders = $this->eligibleOrders($userId);
         $preselect = $request->query('order');
         $notice = null;
@@ -101,6 +121,7 @@ class RefundController extends Controller
             'eligibleOrders' => $eligibleOrders,
             'preselect' => $preselect,
             'notice' => $notice,
+            'search' => $search,
             'refundDays' => self::REFUND_DAYS,
             'requestTypes' => self::REQUEST_TYPES,
             'user' => $user,
@@ -130,9 +151,9 @@ class RefundController extends Controller
         ], [
             'DonHangID.required' => 'Vui lòng chọn đơn hàng.',
             'DonHangID.integer' => 'Đơn hàng không hợp lệ.',
-            'ChiTiets.required' => 'Vui lòng chọn ít nhất một sản phẩm đổi trả.',
+            'ChiTiets.required' => 'Đơn hàng này không còn sản phẩm đủ điều kiện đổi trả.',
             'ChiTiets.array' => 'Danh sách sản phẩm đổi trả không hợp lệ.',
-            'ChiTiets.min' => 'Vui lòng chọn ít nhất một sản phẩm đổi trả.',
+            'ChiTiets.min' => 'Đơn hàng này không còn sản phẩm đủ điều kiện đổi trả.',
             'ChiTiets.*.required' => 'Dòng sản phẩm đổi trả không hợp lệ.',
             'ChiTiets.*.array' => 'Dòng sản phẩm đổi trả không hợp lệ.',
             'ChiTiets.*.ChiTietDonHangID.distinct' => 'Mỗi dòng sản phẩm chỉ được chọn một lần.',

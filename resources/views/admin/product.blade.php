@@ -52,6 +52,47 @@
         TÌM KIẾM VÀ BỘ LỌC
     ========================================= --}}
 
+    <div class="product-statistics">
+        <div class="product-stat-card">
+            <div class="product-stat-info">
+                <span>Tổng sản phẩm</span>
+                <strong>{{ number_format($statistics['total']) }}</strong>
+            </div>
+            <div class="product-stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/>
+                    <path d="m3 7.5 9 5 9-5M12 12.5V21"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="product-stat-card">
+            <div class="product-stat-info">
+                <span>Sản phẩm đang bán</span>
+                <strong>{{ number_format($statistics['active']) }}</strong>
+            </div>
+            <div class="product-stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="m8 12 2.5 2.5L16 9"/>
+                </svg>
+            </div>
+        </div>
+
+        <div class="product-stat-card">
+            <div class="product-stat-info">
+                <span>Sản phẩm ngừng bán</span>
+                <strong>{{ number_format($statistics['stopped']) }}</strong>
+            </div>
+            <div class="product-stat-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                    <path d="M5 9h14l-1 11H6L5 9Z"/>
+                    <path d="M8 9V7a4 4 0 0 1 8 0v2"/>
+                </svg>
+            </div>
+        </div>
+    </div>
+
     <form
         method="GET"
         action="{{ route('admin.product.index') }}"
@@ -119,16 +160,14 @@
 
             </select>
 
-            <button type="submit" class="product-filter-btn">
-                Lọc
-            </button>
-
-            <a
-                href="{{ route('admin.product.index') }}"
-                class="product-reset-btn"
-            >
-                Đặt lại
-            </a>
+            <select name="supplier" class="product-filter-select">
+                <option value="">Tất cả nhà cung cấp</option>
+                @foreach($suppliers as $item)
+                    <option value="{{ $item->NhaCungCapID }}" @selected($supplier === (string) $item->NhaCungCapID)>
+                        {{ $item->TenNhaCungCap }}
+                    </option>
+                @endforeach
+            </select>
 
         </div>
 
@@ -222,8 +261,6 @@
                                 <span>
                                     {{ $product->SoBienThe }} biến thể
                                 </span>
-                                <span>Đã bán ròng: {{ $product->SoLuongDaBanRong }}</span>
-
                             </div>
 
                         </td>
@@ -339,8 +376,6 @@
                                     <span>
                                         {{ $variant->MauSac }}
                                     </span>
-                                    <span>Đã bán ròng: {{ $variant->SoLuongDaBanRong }}</span>
-
                                 </div>
 
                             </td>
@@ -789,6 +824,7 @@
                         <span>Kích thước</span>
                         <span>Màu sắc</span>
                         <span>Giá bán (đ)</span>
+                        <span>Giá nhập (đ)</span>
                         <span></span>
 
                     </div>
@@ -895,15 +931,21 @@
         >
 
         <input
-            type="number"
+            type="text"
             data-field="GiaBienThe"
+            inputmode="numeric"
             autocomplete="off"
-            min="0"
-            max="999999999999"
-            step="1"
             placeholder="240000"
             aria-label="Giá bán"
             required
+        >
+
+        <input
+            type="text"
+            data-field="GiaVon"
+            placeholder="0"
+            aria-label="Giá nhập hiện tại"
+            readonly
         >
 
         <button

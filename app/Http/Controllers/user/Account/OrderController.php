@@ -14,6 +14,12 @@ use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
+    // Trạng thái trong lịch sử dùng để dựng 3 mốc thời gian của đơn hàng.
+    private const TIMELINE_STATUSES = [
+        'ThoiGianDangGiao' => ['DangGiao', 'DangGiaoHang', 'Đang giao hàng'],
+        'ThoiGianDaGiao' => ['DaGiao', 'Đã giao'],
+    ];
+
     // =========================================================
     // CÁC TAB TRÊN GIAO DIỆN
     // =========================================================
@@ -72,6 +78,7 @@ class OrderController extends Controller
         $nguoiDungID = (int) session('NguoiDungID');
 
         $status = request('status');
+        $search = trim((string) request('search', ''));
 
 
         // =====================================================
@@ -144,9 +151,27 @@ class OrderController extends Controller
                     );
                 }
             )
+            ->when($search !== '', function ($query) use ($search) {
+                $query->whereExists(function ($itemQuery) use ($search) {
+                    $like = "%{$search}%";
+
+                    $itemQuery->selectRaw('1')
+                        ->from('chitietdonhang as ct')
+                        ->leftJoin('bienthe as bt', 'bt.BienTheID', '=', 'ct.BienTheID')
+                        ->leftJoin('sanpham as sp', 'sp.SanPhamID', '=', 'ct.SanPhamID')
+                        ->whereColumn('ct.DonHangID', 'DonHang.DonHangID')
+                        ->where(function ($match) use ($like) {
+                            $match->where('ct.TenSanPham', 'like', $like)
+                                ->orWhere('bt.MaSKU', 'like', $like)
+                                ->orWhere('sp.MaSKU', 'like', $like);
+                        });
+                });
+            })
 
             ->orderByDesc('DonHangID')
             ->get();
+
+        $this->attachOrderTimeline($orders);
 
 
         // =====================================================
@@ -216,7 +241,8 @@ class OrderController extends Controller
                 'user',
                 'danhMucs',
                 'orders',
-                'orderCounts'
+                'orderCounts',
+                'search'
             )
         );
     }
@@ -227,6 +253,32 @@ class OrderController extends Controller
             ->sum(function ($status) use ($counts) {
                 return (int) ($counts[$status] ?? 0);
             });
+    }
+
+    /** Gắn thời gian trạng thái vào từng đơn để view chỉ việc hiển thị. */
+    private function attachOrderTimeline($orders): void
+    {
+        if ($orders->isEmpty()) {
+            return;
+        }
+
+        $histories = DB::table('lichsudonhang')
+            ->whereIn('DonHangID', $orders->pluck('DonHangID'))
+            ->whereIn('TrangThaiMoi', array_merge(...array_values(self::TIMELINE_STATUSES)))
+            ->orderBy('LichSuDonHangID')
+            ->get()
+            ->groupBy('DonHangID');
+
+        foreach ($orders as $order) {
+            $rows = $histories->get($order->DonHangID, collect());
+            $order->ThoiGianDatHang = $order->NgayTao;
+
+            foreach (self::TIMELINE_STATUSES as $field => $statuses) {
+                $order->{$field} = $rows
+                    ->first(fn ($row) => in_array($row->TrangThaiMoi, $statuses, true))
+                    ?->NgayCapNhat;
+            }
+        }
     }
 
 

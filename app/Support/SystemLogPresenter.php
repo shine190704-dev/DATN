@@ -44,7 +44,7 @@ class SystemLogPresenter
         'NgayXuLy' => 'Ngày xử lý', 'NgayHoanTat' => 'Ngày hoàn tất',
         'TenDanhMuc' => 'Tên danh mục', 'TenThuongHieu' => 'Tên thương hiệu',
         'MaThuongHieu' => 'Mã thương hiệu', 'TenNhaCungCap' => 'Tên nhà cung cấp',
-        'LoaiGiamGia' => 'Loại giảm giá', 'GiaTriGiam' => 'Giá trị giảm',
+        'MaCode' => 'Mã khuyến mãi', 'LoaiGiamGia' => 'Loại giảm giá', 'GiaTriGiam' => 'Giá trị giảm',
         'GiaTriDonHangToiThieu' => 'Giá trị đơn tối thiểu', 'NgayBatDau' => 'Ngày bắt đầu',
         'NgayHetHan' => 'Ngày hết hạn', 'SoLuongPhatHanh' => 'Số lượng phát hành',
         'TenSanPham' => 'Tên sản phẩm', 'MaSKU' => 'Mã SKU', 'Gia' => 'Giá bán',
@@ -56,6 +56,7 @@ class SystemLogPresenter
         'MaPhieuNhapHang' => 'Mã phiếu nhập', 'PhieuNhapHangID' => 'ID phiếu nhập',
         'BienTheID' => 'ID biến thể', 'SoLuongNhap' => 'Số lượng nhập',
         'GiaNhap' => 'Giá nhập', 'ThanhTien' => 'Thành tiền', 'DiemDanhGia' => 'Điểm đánh giá',
+        'Ho' => 'Họ', 'Ten' => 'Tên',
         'VaiTro' => 'Vai trò', 'TrangThaiPhien' => 'Trạng thái phiên',
         'DaDoiMatKhau' => 'Đã đổi mật khẩu', 'ThongTinRiengDaDoi' => 'Đã cập nhật thông tin khác',
     ];

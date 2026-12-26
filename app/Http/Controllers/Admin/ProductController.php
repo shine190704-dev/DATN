@@ -58,9 +58,18 @@ class ProductController extends Controller
         $keyword = trim((string) $request->query('search', ''));
         $category = $request->query('category', '');
         $status = $request->query('status', '');
+        $supplier = $request->query('supplier', '');
+        $supplier = is_scalar($supplier) && ctype_digit((string) $supplier)
+            ? (string) $supplier
+            : '';
+
+        $statistics = [
+            'total' => SanPham::count(),
+            'active' => SanPham::where('TrangThai', 'HoatDong')->count(),
+            'stopped' => SanPham::where('TrangThai', 'NgungHoatDong')->count(),
+        ];
 
         $products = SanPham::query()
-            ->leftJoinSub(\App\Services\NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'sanpham.SanPhamID')
             ->leftJoin(
                 'danhmuc as dm',
                 'sanpham.DanhMucID',
@@ -78,7 +87,6 @@ class ProductController extends Controller
                 'dm.TenDanhMuc',
                 'th.TenThuongHieu'
             )
-            ->selectRaw('COALESCE(ban.daBan, 0) AS SoLuongDaBanRong')
 
             // Tìm kiếm theo tên hoặc mã SKU
             ->when($keyword !== '', function ($query) use ($keyword) {
@@ -101,6 +109,11 @@ class ProductController extends Controller
                 $query->where('sanpham.DanhMucID', $category);
             })
 
+            // Lọc nhà cung cấp.
+            ->when($supplier !== '', function ($query) use ($supplier) {
+                $query->where('sanpham.NhaCungCapID', $supplier);
+            })
+
             // Lọc trạng thái kinh doanh
             ->when(
                 in_array($status, [
@@ -121,9 +134,8 @@ class ProductController extends Controller
         $productIds = $products->pluck('SanPhamID');
 
         $variants = BienThe::query()
-            ->leftJoinSub(\App\Services\NetSales::byVariant(), 'ban', 'ban.BienTheID', '=', 'bienthe.BienTheID')
             ->whereIn('bienthe.SanPhamID', $productIds)
-            ->select('bienthe.*')->selectRaw('COALESCE(ban.SoLuongDaBan, 0) AS SoLuongDaBanRong')
+            ->select('bienthe.*')
             ->orderBy('bienthe.BienTheID')
             ->get()
             ->groupBy('SanPhamID');
@@ -187,7 +199,9 @@ class ProductController extends Controller
             'suppliers',
             'keyword',
             'category',
-            'status'
+            'status',
+            'supplier',
+            'statistics'
         ));
     }
 

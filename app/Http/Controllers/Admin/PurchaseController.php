@@ -87,6 +87,11 @@ class PurchaseController extends Controller
                             ["%{$search}%"]
                         );
                     });
+
+                // Mã PN01 được tạo từ ID nên tìm theo đúng mã hiển thị này.
+                if (preg_match('/^PN(\d+)$/i', $search, $matches)) {
+                    $q->orWhere('PhieuNhapHangID', (int) $matches[1]);
+                }
             });
         }
 

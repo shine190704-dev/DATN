@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\NguoiDung;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -190,6 +191,7 @@ class CustomerController extends Controller
                 ->firstOrFail();
 
             $newStatus = $validated['TrangThai'];
+            $before = $customer->getAttributes();
 
             // Không cập nhật nếu trạng thái không thay đổi
             if ($customer->TrangThai === $newStatus) {
@@ -215,6 +217,13 @@ class CustomerController extends Controller
             }
 
             $customer->save();
+            $action = $newStatus === 'DaKhoa' ? 'Khoa' : 'MoKhoa';
+            SystemLogService::ghiNhatKy(
+                'KhachHang', $action, "KhachHang #{$customer->getKey()}",
+                ($action === 'Khoa' ? 'Khóa' : 'Mở khóa')
+                    . " tài khoản khách hàng #{$customer->getKey()}.", null,
+                (int) $customer->getKey(), 'nguoidung', $before, $customer->getAttributes()
+            );
 
             return response()->json([
                 'success' => true,

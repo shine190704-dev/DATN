@@ -6,12 +6,29 @@ use App\Http\Controllers\Controller;
 use App\Models\MaGiamGia;
 use App\Models\CapMaGiamGia;
 use App\Models\SanPham;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 class PromotionController extends Controller
 {
+    private const STATUS_FILTERS = [
+        '' => 'Tất cả trạng thái',
+        'active' => 'Đang hoạt động',
+        'upcoming' => 'Sắp diễn ra',
+        'expired' => 'Hết hạn',
+        'exhausted' => 'Hết lượt nhận',
+        'paused' => 'Tạm dừng',
+    ];
+
+    private const STATUS_PRESENTATION = [
+        'active' => ['label' => 'Đang hoạt động', 'class' => 'promotion-status-active'],
+        'upcoming' => ['label' => 'Sắp diễn ra', 'class' => 'promotion-status-upcoming'],
+        'expired' => ['label' => 'Hết hạn', 'class' => 'promotion-status-expired'],
+        'exhausted' => ['label' => 'Hết lượt nhận', 'class' => 'promotion-status-exhausted'],
+        'paused' => ['label' => 'Tạm dừng', 'class' => 'promotion-status-paused'],
+    ];
 
 /**
  * Kiểm tra vai trò Admin trong session nếu hàm được gọi.
@@ -32,15 +49,12 @@ private function authorizeAdmin()
     public function index(Request $request)
     {
         $keyword = trim($request->input('search', ''));
+        $status = $request->input('status', '');
+        $status = is_string($status) && array_key_exists($status, self::STATUS_FILTERS)
+            ? $status
+            : '';
 
-        $promotions = MaGiamGia::query()
-            ->when($keyword !== '', function ($query) use ($keyword) {
-                $query->where('MaCode', 'like', "%{$keyword}%");
-
-                if (ctype_digit($keyword)) {
-                    $query->orWhere('MaGiamGiaID', (int) $keyword);
-                }
-            })
+        $allPromotions = MaGiamGia::query()
             ->orderByDesc('MaGiamGiaID')
             ->get();
 
@@ -52,9 +66,50 @@ private function authorizeAdmin()
             ->get()
             ->keyBy('MaGiamGiaID');
 
+        $today = now()->toDateString();
+        $promotionStatuses = $allPromotions->mapWithKeys(function ($promotion) use ($promotionStats, $today) {
+            $stats = $promotionStats->get($promotion->MaGiamGiaID);
+            $issued = (int) ($stats->LuotNhan ?? 0);
+            $start = Carbon::parse($promotion->NgayBatDau)->toDateString();
+            $end = Carbon::parse($promotion->NgayHetHan)->toDateString();
+
+            $key = match (true) {
+                $promotion->TrangThai !== 'HoatDong' => 'paused',
+                $today < $start => 'upcoming',
+                $today > $end => 'expired',
+                $issued >= (int) $promotion->SoLuongPhatHanh => 'exhausted',
+                default => 'active',
+            };
+
+            return [$promotion->MaGiamGiaID => [
+                'key' => $key,
+                ...self::STATUS_PRESENTATION[$key],
+            ]];
+        });
+
+        $promotions = $allPromotions->filter(function ($promotion) use ($keyword, $status, $promotionStatuses) {
+            $matchesKeyword = $keyword === ''
+                || str_contains(mb_strtolower((string) $promotion->MaCode), mb_strtolower($keyword))
+                || (ctype_digit($keyword) && (int) $promotion->MaGiamGiaID === (int) $keyword);
+
+            return $matchesKeyword
+                && ($status === '' || $promotionStatuses[$promotion->MaGiamGiaID]['key'] === $status);
+        })->values();
+
+        $statistics = [
+            'total' => $allPromotions->count(),
+            'active' => $promotionStatuses->where('key', 'active')->count(),
+            'used' => (int) $promotionStats->sum('LuotDaDung'),
+        ];
+        $statusFilters = self::STATUS_FILTERS;
+
         return view('admin.promotion', compact(
             'promotions',
             'promotionStats',
+            'promotionStatuses',
+            'statusFilters',
+            'status',
+            'statistics',
             'keyword'
         ));
     }
@@ -130,7 +185,12 @@ private function authorizeAdmin()
         $validated['LoaiGiamGia'] = 'PhanTram';
         $validated['SoLuongDaCap'] = 0;
 
-        MaGiamGia::create($validated);
+        $promotion = MaGiamGia::create($validated);
+        SystemLogService::ghiNhatKy(
+            'KhuyenMai', 'Them', "KhuyenMai #{$promotion->getKey()}",
+            "Thêm mã khuyến mãi {$promotion->MaCode}.", null,
+            (int) $promotion->getKey(), 'magiamgia', null, $promotion->getAttributes()
+        );
 
         return redirect()
             ->route('admin.promotion.index')
@@ -217,7 +277,16 @@ private function authorizeAdmin()
         )->endOfDay()->toDateTimeString();
         $validated['LoaiGiamGia'] = 'PhanTram';
 
+        $before = $promotion->getAttributes();
         $promotion->update($validated);
+        $after = $promotion->getAttributes();
+        if (SystemLogService::snapshot('magiamgia', $before) !== SystemLogService::snapshot('magiamgia', $after)) {
+            SystemLogService::ghiNhatKy(
+                'KhuyenMai', 'CapNhat', "KhuyenMai #{$promotion->getKey()}",
+                "Cập nhật mã khuyến mãi {$promotion->MaCode}.", null,
+                (int) $promotion->getKey(), 'magiamgia', $before, $after
+            );
+        }
 
         return redirect()
             ->route('admin.promotion.index')
@@ -245,7 +314,12 @@ private function authorizeAdmin()
                 );
         }
 
+        $before = $promotion->getAttributes();
         $promotion->delete();
+        SystemLogService::ghiNhatKy(
+            'KhuyenMai', 'Xoa', "KhuyenMai #{$id}", "Xóa mã khuyến mãi #{$id}.",
+            null, $id, 'magiamgia', $before, null
+        );
 
         return redirect()
             ->route('admin.promotion.index')

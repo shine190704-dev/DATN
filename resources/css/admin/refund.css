@@ -125,6 +125,10 @@
     padding: 0 10px;
 }
 
+.refund-search select[name="status"] {
+    min-width: 150px;
+}
+
 .refund-search input[type="text"]:focus {
     box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.2);
 }
@@ -603,7 +607,7 @@
 
 .refund-receive-fields {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     min-width: 0;
     margin: 0;
@@ -625,22 +629,27 @@
     font-weight: 700;
 }
 
-.refund-receive-heading,
-.refund-receive-summary {
+.refund-receive-heading {
     grid-column: 1 / -1;
 }
 
-.refund-receive-summary {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding-block: 3px;
+.refund-receive-hint {
+    grid-column: 1 / -1;
+    margin: 0;
     color: #536F63;
+    line-height: 1.5;
 }
 
-.refund-receive-summary output {
-    color: var(--refund-green-dark);
-    font-weight: 700;
+.refund-receive-error {
+    display: block;
+    margin-top: 4px;
+    color: var(--refund-pink-text);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.refund-receive-error[hidden] {
+    display: none;
 }
 
 .refund-product-card input[type="number"] {
@@ -662,6 +671,14 @@
     font-weight: 400;
     padding-inline: 12px;
     border-radius: 999px;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.refund-receive-fields input[type="number"]::-webkit-inner-spin-button,
+.refund-receive-fields input[type="number"]::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
 }
 
 .refund-line-amount {
@@ -692,6 +709,52 @@
 .refund-action-section {
     padding: 14px 12px;
     border-top: 1px solid var(--refund-border);
+}
+
+.refund-complete-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 18px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--refund-green-soft);
+}
+
+.refund-complete-inline[hidden] {
+    display: none;
+}
+
+.refund-complete-inline p {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: 13px;
+}
+
+.refund-complete-inline p strong {
+    color: var(--refund-green-dark);
+}
+
+.refund-complete-inline label {
+    display: flex;
+    flex: 1 1 280px;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.refund-complete-inline button {
+    min-height: 34px;
+    padding: 7px 16px;
+    border: 0;
+    border-radius: 999px;
+    font-family: var(--refund-font);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
 }
 
 .refund-modal-actions {
@@ -830,12 +893,15 @@
 }
 
 .refund-approve-dialog .refund-modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 10px;
     margin-top: 18px;
 }
 
 .refund-approve-dialog .refund-modal-actions button {
-    flex: 0 1 96px;
+    width: 100%;
+    flex: none;
     min-width: 0;
     min-height: 32px;
     padding: 5px 10px;
@@ -912,4 +978,22 @@
     font-size: 13px;
     font-weight: 700;
     text-decoration: none;
+}
+
+/* Đồng bộ cỡ chữ trên trang và các popup đổi trả. */
+.refund-page :not(.refund-modal-close),
+.refund-modal :not(.refund-modal-close),
+.refund-confirm-dialog :not(.refund-modal-close) {
+    font-size: 13px;
+}
+
+.refund-page .refund-header h2 {
+    font-size: 20px;
+}
+
+.refund-page .refund-table .refund-status {
+    min-width: 0;
+    padding: 3px 8px;
+    font-size: 12px;
+    line-height: 1.35;
 }

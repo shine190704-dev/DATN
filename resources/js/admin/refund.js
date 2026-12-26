@@ -9,6 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const typeFilter = document.querySelector('.refund-search select[name="type"]');
     typeFilter?.addEventListener('change', () => typeFilter.form.requestSubmit());
+    const statusFilter = document.querySelector('.refund-search select[name="status"]');
+    statusFilter?.addEventListener('change', () => statusFilter.form.requestSubmit());
 
     const $ = (id) => document.getElementById(id);
 
@@ -38,7 +40,6 @@ document.addEventListener('DOMContentLoaded', () => {
         approveForm: $('approveRefundForm'),
         approveDialog: $('refundApproveDialog'),
         openApprove: $('openRefundApprove'),
-        approveCode: $('refundApproveCode'),
         rejectForm: $('rejectRefundForm'),
         rejectDialog: $('refundRejectDialog'),
         openReject: $('openRefundReject'),
@@ -55,13 +56,19 @@ document.addEventListener('DOMContentLoaded', () => {
         convertDialog: $('refundConvertDialog'),
         convertForm: $('refundConvertForm'),
         convertCode: $('refundConvertCode'),
-        openComplete: $('openRefundComplete'),
-        completeDialog: $('refundCompleteDialog'),
         completeForm: $('refundCompleteForm'),
         quoteAmount: $('refundQuoteAmount'),
         createReplacement: $('createRefundReplacement'),
         viewReplacement: $('viewRefundReplacement'),
     };
+
+    el.receiveForm.addEventListener('submit', (event) => {
+        const invalidQuantity = el.receiveForm.querySelector('[data-receive-restock][data-quantity-valid="false"]');
+        if (invalidQuantity) {
+            event.preventDefault();
+            invalidQuantity.focus();
+        }
+    });
 
     let requestId = 0;
     let opener;
@@ -231,7 +238,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     el.openReject.addEventListener('click', () => el.rejectDialog.showModal());
     el.openConvert.addEventListener('click', () => el.convertDialog.showModal());
-    el.openComplete.addEventListener('click', () => el.completeDialog.showModal());
     document.querySelectorAll('[data-close-dialog]').forEach((button) => {
         button.addEventListener('click', () => button.closest('dialog').close());
     });
@@ -315,28 +321,41 @@ document.addEventListener('DOMContentLoaded', () => {
         const received = fields.querySelector('[data-receive-quantity]');
         const condition = fields.querySelector('[data-receive-condition]');
         const restock = fields.querySelector('[data-receive-restock]');
-        const excluded = fields.querySelector('[data-receive-excluded]');
+        const error = fields.querySelector('[data-receive-error]');
+        const hint = fields.querySelector('[data-receive-hint]');
 
         id.name = `ChiTiets[${index}][ChiTietYeuCauDoiTraID]`;
         id.value = line.ChiTietYeuCauDoiTraID;
         received.name = `ChiTiets[${index}][SoLuongDaNhan]`;
-        received.max = line.SoLuongDoiTra;
+        received.value = line.SoLuongDoiTra;
         condition.name = `ChiTiets[${index}][DuDieuKienNhapLai]`;
         restock.name = `ChiTiets[${index}][SoLuongNhapLai]`;
+        restock.max = line.SoLuongDoiTra;
+        restock.value = line.SoLuongDoiTra;
+        hint.id = `receiveQuantityHint-${line.ChiTietYeuCauDoiTraID}`;
+        restock.setAttribute('aria-describedby', hint.id);
 
         function updateQuantities() {
-            const actual = received.valueAsNumber;
             const eligible = restock.valueAsNumber;
-            restock.max = received.validity.valid ? actual : 0;
-            const valid = received.validity.valid && restock.validity.valid;
-            // Số lượng nhập lại là số sản phẩm Admin đã xác định đủ điều kiện bán lại.
-            condition.value = valid && eligible > 0 ? '1' : '0';
-            excluded.textContent = valid ? actual - eligible : '—';
+            let message = '';
+
+            if (restock.value.trim() === '') {
+                message = 'Vui lòng nhập số lượng nhập lại kho.';
+            } else if (!Number.isInteger(eligible) || eligible < 0) {
+                message = 'Số lượng nhập lại kho phải là số nguyên từ 0 trở lên.';
+            } else if (eligible > Number(line.SoLuongDoiTra)) {
+                message = `Số lượng nhập lại không được vượt quá ${line.SoLuongDoiTra}.`;
+            }
+
+            error.textContent = message;
+            error.hidden = !message;
+            restock.dataset.quantityValid = message ? 'false' : 'true';
+            restock.setAttribute('aria-invalid', message ? 'true' : 'false');
+            condition.value = !message && eligible > 0 ? '1' : '0';
         }
 
         fields.disabled = false;
         fields.hidden = false;
-        received.addEventListener('input', updateQuantities);
         restock.addEventListener('input', updateQuantities);
         updateQuantities();
     }
@@ -460,7 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
         el.openApprove.hidden = !data.CanApprove;
         el.openReject.hidden = !data.CanProcess;
         el.openConvert.hidden = !data.CanConvert;
-        el.openComplete.hidden = !data.CanCompleteReturn;
+        el.completeForm.hidden = !data.CanCompleteReturn;
         el.createReplacement.hidden = !data.CanCreateReplacement;
         el.viewReplacement.hidden = !data.ReplacementUrl;
         el.actionSection.hidden = !(data.CanProcess || data.CanConvert || data.CanCompleteReturn || data.CanCreateReplacement || data.ReplacementUrl);
@@ -477,7 +496,6 @@ document.addEventListener('DOMContentLoaded', () => {
             el.viewReplacement.textContent = `Xem đơn hàng #${data.ReplacementCode}`;
         }
         if (data.CanProcess) {
-            el.approveCode.textContent = el.code.textContent;
             el.approveForm.action = button.dataset.approveUrl;
             el.rejectForm.action = button.dataset.rejectUrl;
             el.rejectNote.value = '';

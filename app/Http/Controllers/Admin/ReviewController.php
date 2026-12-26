@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DanhGia;
+use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -409,12 +410,21 @@ class ReviewController extends Controller
             }
 
 
+            $before = $review->getAttributes();
+
             // Cập nhật trạng thái
             $review->TrangThai = $data['TrangThai'];
 
             $review->NgayCapNhat = now();
 
             $review->save();
+
+            $action = $review->TrangThai === 'DaAn' ? 'Ẩn' : 'Hiện';
+            SystemLogService::ghiNhatKy(
+                'DanhGia', 'CapNhat', "DanhGia #{$review->getKey()}",
+                "$action đánh giá #{$review->getKey()}.", null, (int) $review->getKey(),
+                'danhgia', $before, $review->getAttributes()
+            );
 
 
             // Thông báo kết quả

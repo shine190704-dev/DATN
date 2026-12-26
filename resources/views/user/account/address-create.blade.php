@@ -97,6 +97,7 @@
     @endforeach
 
 </select>
+            <div class="address-form-actions">
                 <a href="{{ route('address.index') }}" class="btn-cancel-address">Hủy</a>
                 <button type="submit" class="btn-save-address">{{ $address ? 'Lưu thay đổi' : 'Lưu địa chỉ' }}</button>
             </div>

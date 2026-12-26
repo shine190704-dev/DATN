@@ -475,8 +475,8 @@
 
                 <label>
                     Giá nhập (đ)
-                    <input type="number" id="purchaseCost"
-                           min="1" max="999999999999" step="1">
+                    <input type="text" id="purchaseCost"
+                           inputmode="numeric" autocomplete="off">
                 </label>
 
                 <label>

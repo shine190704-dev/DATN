@@ -49,6 +49,26 @@
         }
     });
 
+    // Mở popup chi tiết của từng yêu cầu.
+    document.querySelectorAll('[data-refund-detail-open]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const detail = document.getElementById(button.dataset.refundDetailOpen);
+            if (detail && !detail.open) detail.showModal();
+        });
+    });
+
+    document.querySelectorAll('.refund-detail-dialog').forEach(function (detail) {
+        detail.querySelectorAll('[data-refund-detail-close]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                detail.close();
+            });
+        });
+
+        detail.addEventListener('click', function (event) {
+            if (event.target === detail) detail.close();
+        });
+    });
+
 
     // ========================================
     // TỰ ĐỘNG MỞ POPUP
@@ -61,16 +81,19 @@
     }
 
 
-    // Chỉ gửi các dòng được chọn của đơn hàng đang hiển thị.
+    // Cho phép chọn sản phẩm bằng cách bấm vào thẻ.
     const orderSelect = dialog.querySelector('#refundOrder');
     const products = dialog.querySelector('#refundProducts');
     const productList = dialog.querySelector('#refundProductsList');
     const productError = dialog.querySelector('#refundProductsError');
 
     if (orderSelect && products && productList && productError) {
-        const syncProduct = function (checkbox) {
-            checkbox.closest('[data-refund-product]').querySelectorAll('input[name]').forEach(function (field) {
-                field.disabled = !checkbox.checked || checkbox.disabled;
+        const syncProduct = function (button) {
+            const selected = button.getAttribute('aria-pressed') === 'true';
+            const product = button.closest('[data-refund-product]');
+            product.dataset.selected = selected ? 'true' : 'false';
+            product.querySelectorAll('input[name]').forEach(function (field) {
+                field.disabled = !selected;
             });
         };
 
@@ -89,11 +112,13 @@
         orderSelect.addEventListener('change', renderProducts);
         renderProducts();
 
-        productList.addEventListener('change', function (event) {
-            if (event.target.matches('[data-refund-select]')) {
-                syncProduct(event.target);
-                productError.hidden = true;
-            }
+        productList.addEventListener('click', function (event) {
+            const button = event.target.closest('[data-refund-select]');
+            if (!button) return;
+
+            button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
+            syncProduct(button);
+            productError.hidden = true;
         });
 
         orderSelect.form.addEventListener('submit', function (event) {
@@ -102,11 +127,11 @@
                 return;
             }
 
-            const selected = productList.querySelector('[data-refund-select]:checked:not(:disabled)');
+            const selected = productList.querySelector('[data-refund-select][aria-pressed="true"]');
             if (!selected) {
                 event.preventDefault();
                 productError.hidden = false;
-                productList.querySelector('[data-refund-select]:not(:disabled)')?.focus();
+                productList.querySelector('[data-refund-select]')?.focus();
             }
         });
     }
@@ -262,6 +287,7 @@
     document.querySelectorAll('[data-refund-cancel-url]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             cancelForm.action = btn.dataset.refundCancelUrl;
+            btn.closest('.refund-detail-dialog')?.close();
             cancelDialog.showModal();
         });
     });

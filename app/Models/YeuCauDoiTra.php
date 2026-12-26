@@ -19,7 +19,7 @@ class YeuCauDoiTra extends LegacyModel
 
     public const STATUS_LABELS = [
         self::STATUS_PENDING => 'Chờ xử lý',
-        self::STATUS_APPROVED => 'Đã chấp thuận',
+        self::STATUS_APPROVED => 'Đã xác nhận',
         self::STATUS_RECEIVED => 'Đã nhận hàng trả về',
         self::STATUS_COMPLETED => 'Hoàn thành',
         self::STATUS_REJECTED => 'Từ chối',

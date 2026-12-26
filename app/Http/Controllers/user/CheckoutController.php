@@ -12,10 +12,12 @@ use App\Models\MaGiamGia;
 use App\Models\NguoiDung;
 use App\Http\Controllers\Controller;
 use App\Services\PayOSService;
+use App\Services\CheckoutOrderLimit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 class CheckoutController extends Controller
 {
     public function index(Request $request)
@@ -216,7 +218,7 @@ $subtotal = $items->sum(function ($item) {
 
 
 
-  public function placeOrder(Request $request)
+  public function placeOrder(Request $request, CheckoutOrderLimit $orderLimit)
 {
     // =========================================================
     // KIỂM TRA ĐĂNG NHẬP
@@ -487,6 +489,9 @@ $subtotal = $items->sum(function ($item) {
 
     try {
 
+        // Check limits while holding the customer lock, before applying a coupon or reserving stock.
+        $orderLimit->assertCanCreate($nguoiDungID, $request->PhuongThucThanhToan);
+
         $maDaCap = null;
 
         if ($maGiamGiaID !== null) {
@@ -748,6 +753,10 @@ $subtotal = $items->sum(function ($item) {
         DB::commit();
 
 
+    } catch (ValidationException $e) {
+        DB::rollBack();
+
+        return back()->withInput()->withErrors($e->errors());
     } catch (\Exception $e) {
 
         // Nếu có lỗi:

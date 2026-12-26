@@ -635,6 +635,12 @@ body:has(.system-log-dialog[open]) {
     color: #5C7069;
 }
 
+@media (min-width: 761px) {
+    .system-log-dialog {
+        transform: translateX(128px);
+    }
+}
+
 /* Tránh để thanh bên cố định chiếm hết chiều ngang trên điện thoại. */
 @media (max-width: 760px) {
     .admin-shell:has(.system-log-page) {

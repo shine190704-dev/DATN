@@ -38,9 +38,6 @@
 
     $productError = $errors->first('ChiTiets') ?: $errors->first('ChiTiets.*');
     $selectedOrder = old('DonHangID', $preselect);
-    $selectedItems = collect((array) old('ChiTiets', []))
-        ->filter(fn ($item) => is_array($item) && is_scalar($item['ChiTietDonHangID'] ?? null))
-        ->keyBy('ChiTietDonHangID');
     $description = old('MoTa');
 @endphp
 
@@ -114,6 +111,19 @@
 
         @endif
 
+        <form action="{{ route('refund.index') }}" method="GET" class="account-search">
+            <input
+                type="search"
+                name="search"
+                value="{{ $search }}"
+                placeholder="Tìm mã yêu cầu, mã đơn, sản phẩm..."
+                aria-label="Tìm yêu cầu đổi trả"
+            >
+            <button type="submit" aria-label="Tìm kiếm">
+                <span class="account-search-icon"></span>
+            </button>
+        </form>
+
 
         {{-- ========================================
              DANH SÁCH YÊU CẦU ĐỔI TRẢ
@@ -138,163 +148,128 @@
                         true
                     ) ?: []
                 );
-
+                $firstDetail = $r->chiTiets->first();
+                $firstItem = $firstDetail?->chiTietDonHang;
+                $detailDialogId = 'refundDetail' . $r->YeuCauDoiTraID;
             @endphp
 
-
-            <div class="refund-card">
-
-
-                {{-- ========================================
-                     PHẦN TRÊN CỦA CARD
-                ========================================= --}}
-
+            <article class="refund-card">
                 <div class="refund-card-main">
-
-
-                    {{-- ========================================
-                         MÃ YÊU CẦU + MÃ ĐƠN HÀNG + TRẠNG THÁI
-                    ========================================= --}}
-
                     <div class="refund-card-top">
-
                         <p class="refund-card-code">
-
-                            Yêu cầu
-                            <strong>
-                                #{{ $r->MaYeuCau }}
-                            </strong>
-
-                            <span>
-                                Đơn hàng
-                                <strong>
-                                    #{{ $r->MaDonHang }}
-                                </strong>
-                            </span>
-
+                            Yêu cầu <strong>#{{ $r->MaYeuCau }}</strong>
+                            <span>Đơn hàng <strong>#{{ $r->MaDonHang }}</strong></span>
                         </p>
-
-
                         <span class="refund-status" data-status="{{ $code }}">
-
                             {{ $statusLabels[$code] ?? $r->TrangThai }}
-
                         </span>
-
                     </div>
 
-
-                    {{-- ========================================
-                         MÔ TẢ
-                    ========================================= --}}
-
-                    <p class="refund-card-reason">
-                        {{ $requestTypes[$r->LoaiYeuCau] ?? $r->LoaiYeuCau }}
-                    </p>
-
-                    @if(filled($r->LyDo))
-                        <p class="refund-card-desc">Lý do: {{ $r->LyDo }}</p>
-                    @endif
-
-                    @if(filled($r->MoTa))
-                        <p class="refund-card-desc">Mô tả: {{ $r->MoTa }}</p>
-                    @endif
-
-                    @if($r->chiTiets->isNotEmpty())
-                        <h2 class="refund-card-section-title">Sản phẩm yêu cầu đổi trả</h2>
-                        <ul class="refund-request-items" aria-label="Sản phẩm yêu cầu đổi trả">
-                            @foreach($r->chiTiets as $detail)
-                                @php
-                                    $item = $detail->chiTietDonHang;
-                                @endphp
-                                <li>
-                                    <div class="refund-request-product">
-                                        <strong>{{ $item?->TenSanPham ?? 'Sản phẩm #' . $detail->ChiTietDonHangID }}</strong>
-                                        <span>Phân loại: {{ $item?->MauSac ?: '—' }} / {{ $item?->KichThuoc ?: '—' }}</span>
-                                    </div>
-                                    <div class="refund-request-quantity">
-                                        <span>Số lượng đổi trả</span>
-                                        <strong>×{{ $detail->SoLuongDoiTra }}</strong>
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-
-
-                    {{-- ========================================
-                         ẢNH MINH CHỨNG
-                    ========================================= --}}
-
-                    @if($refundImages->isNotEmpty())
-                        <h2 class="refund-card-section-title">Hình ảnh minh chứng</h2>
-                        <div class="refund-card-images">
-
-                            @foreach($refundImages as $path)
-
-                                <a
-                                    href="{{ asset('storage/' . $path) }}"
-                                    target="_blank"
-                                    rel="noopener"
-                                >
-
-                                    <img
-                                        src="{{ asset('storage/' . $path) }}"
-                                        alt="Ảnh minh chứng {{ $loop->iteration }}"
-                                    >
-
-                                </a>
-
-                            @endforeach
-
-                        </div>
-
-                    @endif
-
-                    @if(filled($r->VideoMinhChung))
-                        <div class="refund-card-images">
-                            <video controls preload="metadata" aria-label="Video minh chứng"
-                                src="{{ asset('storage/' . $r->VideoMinhChung) }}"></video>
-                        </div>
-                    @endif
-
-                </div>
-
-
-                {{-- ========================================
-                     PHẦN GHI CHÚ XỬ LÝ
-                ========================================= --}}
-
-                <div class="refund-card-note">
-
-                    <div class="refund-card-note-text">
-                        @if($note)
-                            <p>{{ $note }}</p>
+                    <div class="refund-card-product">
+                        @if($firstItem?->HinhAnh)
+                            <img src="{{ asset('images/' . $firstItem->HinhAnh) }}" alt="{{ $firstItem->TenSanPham }}">
+                        @else
+                            <div class="refund-card-product-placeholder" aria-hidden="true">Ảnh</div>
                         @endif
-                        @if(filled($r->GhiChuXuLy))
-                            <p>Ghi chú xử lý: {{ $r->GhiChuXuLy }}</p>
-                        @endif
-
-                        <small>
-                            Gửi ngày
-                            {{ \Carbon\Carbon::parse($r->NgayYeuCau)->format('d/m/Y') }}
-                        </small>
+                        <div class="refund-card-product-info">
+                            <strong class="refund-card-reason">{{ $requestTypes[$r->LoaiYeuCau] ?? $r->LoaiYeuCau }}</strong>
+                            <strong>{{ $firstItem?->TenSanPham ?? 'Sản phẩm yêu cầu đổi trả' }}</strong>
+                            <span>Phân loại: {{ $firstItem?->MauSac ?: '—' }} / {{ $firstItem?->KichThuoc ?: '—' }} · SL: {{ $firstDetail?->SoLuongDoiTra ?? 0 }}</span>
+                            @if($r->chiTiets->count() > 1)
+                                <small>Và {{ $r->chiTiets->count() - 1 }} sản phẩm khác</small>
+                            @endif
+                        </div>
                     </div>
 
-                    @if($code === 'ChoXuLy')
-                        <button
-                            type="button"
-                            class="refund-cancel-btn"
-                            data-refund-cancel-url="{{ route('refund.cancel', $r->YeuCauDoiTraID) }}"
-                        >
-                        Hủy yêu cầu
+                    <div class="refund-card-footer">
+                        <small>Gửi ngày {{ \Carbon\Carbon::parse($r->NgayYeuCau)->format('d/m/Y') }}</small>
+                        <button type="button" class="refund-view-btn" data-refund-detail-open="{{ $detailDialogId }}">
+                            Xem chi tiết
                         </button>
+                    </div>
+                </div>
+            </article>
+
+            <dialog class="refund-detail-dialog" id="{{ $detailDialogId }}" aria-labelledby="{{ $detailDialogId }}Title">
+                <header class="refund-detail-header">
+                    <h2 id="{{ $detailDialogId }}Title">Chi tiết yêu cầu đổi trả</h2>
+                    <button type="button" class="refund-detail-close" data-refund-detail-close aria-label="Đóng">×</button>
+                </header>
+
+                <div class="refund-detail-body">
+                    <div class="refund-detail-summary">
+                        <div><strong>Mã yêu cầu:</strong> <span>#{{ $r->MaYeuCau }}</span></div>
+                        <div><strong>Mã đơn hàng:</strong> <span>#{{ $r->MaDonHang }}</span></div>
+                        <span class="refund-status" data-status="{{ $code }}">{{ $statusLabels[$code] ?? $r->TrangThai }}</span>
+                    </div>
+
+                    <div class="refund-detail-facts">
+                        <p><strong>{{ $requestTypes[$r->LoaiYeuCau] ?? $r->LoaiYeuCau }}</strong></p>
+                        <p><b>Ngày gửi:</b> {{ \Carbon\Carbon::parse($r->NgayYeuCau)->format('d/m/Y H:i') }}</p>
+                        @if(filled($r->MoTa))
+                            <p><b>Mô tả:</b> {{ $r->MoTa }}</p>
+                        @endif
+                    </div>
+
+                    <section class="refund-detail-section">
+                        <h3>Sản phẩm yêu cầu đổi trả</h3>
+                        <ul class="refund-detail-products">
+                            @forelse($r->chiTiets as $detail)
+                                @php $item = $detail->chiTietDonHang; @endphp
+                                <li>
+                                    @if($item?->HinhAnh)
+                                        <img src="{{ asset('images/' . $item->HinhAnh) }}" alt="{{ $item->TenSanPham }}">
+                                    @else
+                                        <div class="refund-detail-product-placeholder" aria-hidden="true">Ảnh</div>
+                                    @endif
+                                    <div>
+                                        <strong>{{ $item?->TenSanPham ?? 'Sản phẩm #' . $detail->ChiTietDonHangID }}</strong>
+                                        <span>Màu sắc: {{ $item?->MauSac ?: '—' }}</span>
+                                        <span>Kích thước: {{ $item?->KichThuoc ?: '—' }}</span>
+                                    </div>
+                                    <b>×{{ $detail->SoLuongDoiTra }}</b>
+                                </li>
+                            @empty
+                                <li>Chưa có thông tin sản phẩm.</li>
+                            @endforelse
+                        </ul>
+                    </section>
+
+                    @if($refundImages->isNotEmpty() || filled($r->VideoMinhChung))
+                        <section class="refund-detail-section">
+                            <h3>Minh chứng</h3>
+                            <div class="refund-card-images">
+                                @foreach($refundImages as $path)
+                                    <a href="{{ asset('storage/' . $path) }}" target="_blank" rel="noopener">
+                                        <img src="{{ asset('storage/' . $path) }}" alt="Ảnh minh chứng {{ $loop->iteration }}">
+                                    </a>
+                                @endforeach
+                                @if(filled($r->VideoMinhChung))
+                                    <video controls preload="metadata" aria-label="Video minh chứng" src="{{ asset('storage/' . $r->VideoMinhChung) }}"></video>
+                                @endif
+                            </div>
+                        </section>
                     @endif
 
+                    <section class="refund-processing">
+                        <h3>Thông tin xử lý</h3>
+                        <p>{{ $note }}</p>
+                        @if(filled($r->GhiChuXuLy))
+                            <div class="refund-processing-note">
+                                <strong>Ghi chú từ cửa hàng</strong>
+                                <p>{{ $r->GhiChuXuLy }}</p>
+                            </div>
+                        @endif
+                    </section>
                 </div>
 
-
-            </div>
+                <footer class="refund-detail-footer">
+                    @if($code === 'ChoXuLy')
+                        <button type="button" class="refund-cancel-btn" data-refund-cancel-url="{{ route('refund.cancel', $r->YeuCauDoiTraID) }}">Hủy yêu cầu</button>
+                    @endif
+                    <button type="button" class="refund-view-btn" data-refund-detail-close>Đóng</button>
+                </footer>
+            </dialog>
 
 
         @empty
@@ -307,7 +282,7 @@
             <div class="refund-empty">
 
                 <p>
-                    Bạn chưa có yêu cầu đổi trả nào.
+                    {{ $search !== '' ? 'Không tìm thấy yêu cầu đổi trả phù hợp.' : 'Bạn chưa có yêu cầu đổi trả nào.' }}
                 </p>
 
             </div>
@@ -441,6 +416,7 @@
 
             <fieldset class="refund-field refund-products" id="refundProducts" hidden>
                 <legend>Sản phẩm đổi trả</legend>
+                <small class="refund-products-hint">Bấm vào sản phẩm để chọn. Bạn có thể chọn nhiều sản phẩm.</small>
                 <div class="refund-products-list" id="refundProductsList"></div>
                 <p class="refund-error" id="refundProductsError" role="alert" hidden>
                     Vui lòng chọn ít nhất một sản phẩm đổi trả.
@@ -452,34 +428,29 @@
             @endif
 
             @foreach($eligibleOrders as $o)
-                @php
-                    $restoreItems = is_scalar($selectedOrder) && (string) $selectedOrder === (string) $o->DonHangID;
-                @endphp
                 <template id="refund-products-{{ $o->DonHangID }}">
                     @foreach($o->refundItems as $index => $item)
                         @php
                             $itemId = $item->ChiTietDonHangID;
                             $quantityLimit = $item->SoLuongConDoiTra;
-                            $oldItem = $restoreItems ? $selectedItems->get($itemId) : null;
                         @endphp
-                        <div class="refund-product" data-refund-product>
-                            <input type="checkbox" id="refund-select-{{ $itemId }}" data-refund-select
-                                @checked($oldItem !== null && $quantityLimit > 0) @disabled($quantityLimit < 1)>
-                            <label class="refund-product-label" for="refund-select-{{ $itemId }}">
-                                @if($item->HinhAnh)
-                                    <img class="refund-product-image" src="{{ asset('images/' . $item->HinhAnh) }}" alt="">
-                                @endif
-                                <span>
-                                    <strong>{{ $item->TenSanPham }}</strong>
-                                    <small>Màu: {{ $item->MauSac ?: '—' }} · Kích thước: {{ $item->KichThuoc ?: '—' }}</small>
-                                    <small>Đã mua: {{ $item->SoLuong }}</small>
-                                </span>
-                            </label>
-                            @if($quantityLimit > 0)
+                        @if($quantityLimit > 0)
+                            <div class="refund-product" data-refund-product>
+                                <button type="button" class="refund-product-select" data-refund-select
+                                    aria-pressed="false" aria-label="Chọn {{ $item->TenSanPham }} đổi trả">
+                                    @if($item->HinhAnh)
+                                        <img class="refund-product-image" src="{{ asset('images/' . $item->HinhAnh) }}" alt="">
+                                    @endif
+                                    <span>
+                                        <strong>{{ $item->TenSanPham }}</strong>
+                                        <small>Màu: {{ $item->MauSac ?: '—' }} · Kích thước: {{ $item->KichThuoc ?: '—' }}</small>
+                                        <small>Đã mua: {{ $item->SoLuong }}</small>
+                                    </span>
+                                </button>
                                 <input type="hidden" name="ChiTiets[{{ $index }}][ChiTietDonHangID]" value="{{ $itemId }}" disabled>
                                 <input type="hidden" name="ChiTiets[{{ $index }}][SoLuongDoiTra]" value="1" disabled>
-                            @endif
-                        </div>
+                            </div>
+                        @endif
                     @endforeach
                 </template>
             @endforeach

@@ -222,7 +222,7 @@
                         </span>
 
                         <span>
-                            Tồn kho
+                            Kho hàng
                         </span>
 
                     </a>

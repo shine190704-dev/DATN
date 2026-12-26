@@ -20,6 +20,16 @@ class PhieuNhapHang extends LegacyModel
         'NguoiTaoID',
     ];
 
+    // Dùng ID tăng dần làm mã ngắn để dễ đọc, ví dụ PN01, PN02.
+    public function getMaPhieuNhapHangAttribute(): string
+    {
+        $id = $this->attributes['PhieuNhapHangID'] ?? null;
+
+        return $id
+            ? 'PN' . str_pad((string) $id, 2, '0', STR_PAD_LEFT)
+            : (string) ($this->attributes['MaPhieuNhapHang'] ?? '');
+    }
+
     // Nhà cung cấp
     public function nhaCungCap()
     {

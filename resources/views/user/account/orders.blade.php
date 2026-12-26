@@ -30,6 +30,8 @@
         'DaHuy'          => 'Đã hủy',
         'Đã hủy'         => 'Đã hủy',
     ];
+
+    $searchParams = $search !== '' ? ['search' => $search] : [];
 @endphp
 
 
@@ -66,48 +68,65 @@
 
             {{-- TẤT CẢ --}}
             {{-- TẤT CẢ --}}
-            <a href="{{ route('order.index') }}"
+            <a href="{{ route('order.index', $searchParams) }}"
             class="{{ request('status') ? '' : 'active' }}">
                 Tất cả ({{ $orderCounts['TatCa'] ?? 0 }})
             </a>
 
             {{-- ĐƠN MỚI --}}
-            <a href="{{ route('order.index', ['status' => 'ChoXacNhan']) }}"
+            <a href="{{ route('order.index', ['status' => 'ChoXacNhan', ...$searchParams]) }}"
             class="{{ request('status') === 'ChoXacNhan' ? 'active' : '' }}">
              Đơn mới ({{ $orderCounts['ChoXacNhan'] ?? 0 }})
             </a>
 
             {{-- ĐÃ XÁC NHẬN --}}
-            <a href="{{ route('order.index', ['status' => 'DaXacNhan']) }}"
+            <a href="{{ route('order.index', ['status' => 'DaXacNhan', ...$searchParams]) }}"
             class="{{ request('status') === 'DaXacNhan' ? 'active' : '' }}">
                 Đã xác nhận ({{ $orderCounts['DaXacNhan'] ?? 0 }})
             </a>
 
             {{-- ĐANG GIAO --}}
-            <a href="{{ route('order.index', ['status' => 'DangGiao']) }}"
+            <a href="{{ route('order.index', ['status' => 'DangGiao', ...$searchParams]) }}"
             class="{{ request('status') === 'DangGiao' ? 'active' : '' }}">
              Đang giao ({{ $orderCounts['DangGiao'] ?? 0 }})
             </a>
 
             {{-- ĐÃ GIAO, CHỜ KHÁCH XÁC NHẬN --}}
-            <a href="{{ route('order.index', ['status' => 'DaGiao']) }}"
+            <a href="{{ route('order.index', ['status' => 'DaGiao', ...$searchParams]) }}"
              class="{{ request('status') === 'DaGiao' ? 'active' : '' }}">
                 Chờ xác nhận ({{ $orderCounts['DaGiao'] ?? 0 }})
             </a>
 
             {{-- KHÁCH ĐÃ XÁC NHẬN NHẬN HÀNG --}}
-            <a href="{{ route('order.index', ['status' => 'HoanThanh']) }}"
+            <a href="{{ route('order.index', ['status' => 'HoanThanh', ...$searchParams]) }}"
              class="{{ request('status') === 'HoanThanh' ? 'active' : '' }}">
                 Đã nhận ({{ $orderCounts['HoanThanh'] ?? 0 }})
             </a>
 
             {{-- ĐÃ HỦY --}}
-            <a href="{{ route('order.index', ['status' => 'DaHuy']) }}"
+            <a href="{{ route('order.index', ['status' => 'DaHuy', ...$searchParams]) }}"
             class="{{ request('status') === 'DaHuy' ? 'active' : '' }}">
              Đã hủy ({{ $orderCounts['DaHuy'] ?? 0 }})
             </a>
 
          </div>
+
+        {{-- TÌM KIẾM SẢN PHẨM TRONG ĐƠN HÀNG --}}
+        <form action="{{ route('order.index') }}" method="GET" class="order-search">
+            @if(request('status'))
+                <input type="hidden" name="status" value="{{ request('status') }}">
+            @endif
+            <input
+                type="text"
+                name="search"
+                value="{{ $search }}"
+                placeholder="Tìm tên sản phẩm, mã SKU..."
+                aria-label="Tìm tên sản phẩm hoặc mã SKU"
+            >
+            <button type="submit" aria-label="Tìm kiếm">
+                <span class="order-search-icon"></span>
+            </button>
+        </form>
 
 
         {{-- DANH SÁCH ĐƠN --}}
@@ -184,7 +203,6 @@
                     </span>
 
                 </div>
-
 
                 {{-- SẢN PHẨM --}}
                 <div class="order-products">
@@ -450,7 +468,6 @@
 
             </div>
 
-
             {{-- SẢN PHẨM --}}
             <div class="order-detail-products">
 
@@ -637,6 +654,34 @@
                             </a>
                         @endif
 
+                    </div>
+
+                    {{-- CÁC MỐC THỜI GIAN --}}
+                    <div class="order-detail-timeline">
+                        <p>
+                            <span>Thời gian đặt hàng:</span>
+                            <strong>
+                                {{ $order->ThoiGianDatHang
+                                    ? \Carbon\Carbon::parse($order->ThoiGianDatHang)->format('d/m/Y H:i')
+                                    : 'Chưa có dữ liệu' }}
+                            </strong>
+                        </p>
+                        <p>
+                            <span>Thời gian bắt đầu giao hàng:</span>
+                            <strong>
+                                {{ $order->ThoiGianDangGiao
+                                    ? \Carbon\Carbon::parse($order->ThoiGianDangGiao)->format('d/m/Y H:i')
+                                    : 'Chưa cập nhật' }}
+                            </strong>
+                        </p>
+                        <p>
+                            <span>Thời gian hoàn thành đơn hàng:</span>
+                            <strong>
+                                {{ $order->ThoiGianDaGiao
+                                    ? \Carbon\Carbon::parse($order->ThoiGianDaGiao)->format('d/m/Y H:i')
+                                    : 'Chưa cập nhật' }}
+                            </strong>
+                        </p>
                     </div>
 
 

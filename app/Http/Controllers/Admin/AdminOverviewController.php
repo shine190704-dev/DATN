@@ -121,6 +121,50 @@ class AdminOverviewController extends Controller
                 );
         };
 
+        // Thong ke don hang theo cac nhom trang thai dang dung trong trang quan ly.
+        $donHangTheoTrangThai = [
+            ['label' => 'Đơn mới', 'statuses' => ['MoiTao', 'ChoXacNhan', 'Chờ xác nhận'], 'tone' => 'default'],
+            ['label' => 'Đã xác nhận', 'statuses' => ['DaXacNhan', 'Đã xác nhận'], 'tone' => 'default'],
+            ['label' => 'Đang giao', 'statuses' => ['DangGiao', 'DangGiaoHang', 'Đang giao hàng'], 'tone' => 'default'],
+            ['label' => 'Hoàn thành', 'statuses' => ['HoanThanh', 'Hoàn thành'], 'tone' => 'complete'],
+            ['label' => 'Đã hủy', 'statuses' => ['DaHuy', 'Đã hủy'], 'tone' => 'cancelled'],
+            ['label' => 'Đã giao', 'statuses' => ['DaGiao', 'Đã giao', 'Đã giao thành công'], 'tone' => 'default'],
+        ];
+
+        foreach ($donHangTheoTrangThai as &$nhom) {
+            $nhom['count'] = (clone $ordersInPeriod())
+                ->whereIn('TrangThai', $nhom['statuses'])
+                ->count();
+        }
+        unset($nhom);
+
+        // Yeu cau doi tra duoc thong ke theo ngay khach gui yeu cau.
+        $yeuCauTrongKy = YeuCauDoiTra::query()
+            ->where('NgayYeuCau', '>=', $tuThoiDiem)
+            ->where('NgayYeuCau', '<', $denThoiDiemLoaiTru);
+
+        $yeuCauTheoLoai = [
+            'doiHang' => (clone $yeuCauTrongKy)->where('LoaiYeuCau', 'DoiHang')->count(),
+            'traHang' => (clone $yeuCauTrongKy)->where('LoaiYeuCau', 'TraHang')->count(),
+        ];
+
+        $yeuCauTheoTrangThai = [];
+        foreach ([
+            YeuCauDoiTra::STATUS_PENDING => 'Chờ xử lý',
+            YeuCauDoiTra::STATUS_APPROVED => 'Đã xác nhận',
+            YeuCauDoiTra::STATUS_RECEIVED => 'Đã nhận hàng trả về',
+            YeuCauDoiTra::STATUS_COMPLETED => 'Hoàn thành',
+            YeuCauDoiTra::STATUS_REJECTED => 'Từ chối',
+            YeuCauDoiTra::STATUS_CANCELED => 'Đã hủy',
+        ] as $trangThai => $nhan) {
+            $yeuCauTheoTrangThai[] = [
+                'label' => $nhan,
+                'count' => (clone $yeuCauTrongKy)
+                    ->whereIn('TrangThai', YeuCauDoiTra::STATUS_VALUES[$trangThai])
+                    ->count(),
+            ];
+        }
+
         /*
         |--------------------------------------------------------------------------
         | THỐNG KÊ TỔNG QUAN
@@ -138,6 +182,10 @@ class AdminOverviewController extends Controller
 
             // Đồng bộ với tab Tất cả của quản lý đơn hàng
             'tongDonHang' => $ordersInPeriod()->count(),
+            'donHangTheoTrangThai' => $donHangTheoTrangThai,
+            'tongYeuCauDoiTra' => (clone $yeuCauTrongKy)->count(),
+            'yeuCauTheoLoai' => $yeuCauTheoLoai,
+            'yeuCauTheoTrangThai' => $yeuCauTheoTrangThai,
 
             'khachHangMoi' => NguoiDung::query()
                 ->where('VaiTro', 'KhachHang')

@@ -83,6 +83,11 @@ class SupplierController extends Controller
         $data['NgayCapNhat'] = now();
 
         $nhaCungCap = NhaCungCap::create($data);
+        SystemLogService::ghiNhatKy(
+            'NhaCungCap', 'Them', "NhaCungCap #{$nhaCungCap->getKey()}",
+            "Thêm nhà cung cấp #{$nhaCungCap->getKey()}.", null,
+            (int) $nhaCungCap->getKey(), 'nhacungcap', null, $nhaCungCap->getAttributes()
+        );
 
         return response()->json([
             'success' => true,
@@ -123,7 +128,16 @@ class SupplierController extends Controller
 
         $data['NgayCapNhat'] = now();
 
+        $before = $nhaCungCap->getAttributes();
         $nhaCungCap->update($data);
+        $changedFields = array_keys(array_diff_key($data, ['NgayCapNhat' => true]));
+        if ($nhaCungCap->wasChanged($changedFields)) {
+            SystemLogService::ghiNhatKy(
+                'NhaCungCap', 'CapNhat', "NhaCungCap #{$nhaCungCap->getKey()}",
+                "Cập nhật nhà cung cấp #{$nhaCungCap->getKey()}.", null,
+                (int) $nhaCungCap->getKey(), 'nhacungcap', $before, $nhaCungCap->getAttributes()
+            );
+        }
 
         return response()->json([
             'success' => true,
@@ -170,7 +184,12 @@ public function destroy($id)
             }
 
             // Xóa nếu không có dữ liệu liên quan
+            $before = $nhaCungCap->getAttributes();
             $nhaCungCap->delete();
+            SystemLogService::ghiNhatKy(
+                'NhaCungCap', 'Xoa', "NhaCungCap #{$id}", "Xóa nhà cung cấp #{$id}.",
+                null, (int) $id, 'nhacungcap', $before, null
+            );
 
             return response()->json([
                 'success' => true,
@@ -211,7 +230,7 @@ public function destroy($id)
             'SoDienThoai' => [
                 'required',
                 'string',
-                'regex:/^[0-9]{10}$/',
+                'regex:/^[0-9]{7,15}$/',
 
                 Rule::unique('nhacungcap', 'SoDienThoai')
                     ->ignore($id, 'NhaCungCapID')
@@ -247,7 +266,7 @@ public function destroy($id)
                 'Vui lòng nhập số điện thoại.',
 
             'SoDienThoai.regex' =>
-                'Số điện thoại phải gồm đúng 10 chữ số.',
+                'Số điện thoại phải gồm từ 7 đến 15 chữ số.',
 
             'SoDienThoai.unique' =>
                 'Số điện thoại đã được sử dụng.',

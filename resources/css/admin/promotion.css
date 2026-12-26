@@ -181,6 +181,118 @@
     transform: rotate(45deg);
 }
 
+/* Thống kê theo phong cách trang nhập hàng */
+.promotion-page .promotion-statistics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.promotion-page .promotion-stat-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 80px;
+    padding: 12px 20px;
+    border-radius: 20px;
+    background: #59a78e;
+    color: #ffffff;
+}
+
+.promotion-page .promotion-stat-info {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.promotion-page .promotion-stat-info span {
+    font-size: 13px;
+}
+
+.promotion-page .promotion-stat-info strong {
+    font-size: 22px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.promotion-page .promotion-stat-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.promotion-page .promotion-stat-icon svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.promotion-page .promotion-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 14px;
+}
+
+.promotion-page .promotion-toolbar .promotion-search {
+    flex: 1;
+    width: auto;
+    min-width: 180px;
+    height: 36px;
+    margin: 0;
+    border-radius: 999px;
+}
+
+.promotion-page .promotion-toolbar .promotion-search button {
+    width: 40px;
+    background: transparent;
+}
+
+.promotion-page .promotion-toolbar .promotion-search-icon {
+    border-color: #ffbf24;
+}
+
+.promotion-page .promotion-toolbar .promotion-search-icon::after {
+    background: #ffbf24;
+}
+
+.promotion-page .promotion-status-filter {
+    flex-shrink: 0;
+}
+
+.promotion-page .promotion-status-filter select {
+    min-width: 190px;
+    height: 36px;
+    padding: 0 34px 0 15px;
+    border: 1px solid #ffd45a;
+    border-radius: 999px;
+    outline: none;
+    background-color: #ffffff;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2359A78E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    color: #3a4a44;
+    font-family: inherit;
+    font-size: 13px;
+    appearance: none;
+    cursor: pointer;
+}
+
+.promotion-page .promotion-status-filter select:focus {
+    border-color: #59a78e;
+}
+
 /* Bảng mã khuyến mãi */
 .promotion-page .category-table-wrap {
     width: 100%;
@@ -227,7 +339,7 @@
 
 .promotion-page .promotion-code {
     color: #315e50;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.3px;
 }
@@ -593,33 +705,39 @@
     margin: auto;
     padding: 30px;
     border-radius: 16px;
-    background: #ffffff;
+    background: #59a78e;
+    color: #ffffff;
     box-shadow: 0 16px 50px rgba(25, 49, 40, 0.2);
 }
 
 #promotionDeleteModal .category-modal h3 {
     margin: 0 25px 18px;
-    color: #b42318;
+    color: #ffdf59;
     font-size: 19px;
     text-align: center;
 }
 
 #promotionDeleteModal .category-modal > p {
     margin: 0 0 12px;
-    color: #617269;
+    color: #ffffff;
     font-size: 12px;
     line-height: 1.9;
     text-align: center;
 }
 
+#promotionDeleteModal .category-modal-close {
+    border-color: #ffdf59;
+    color: #ffdf59;
+}
+
 #promotionDeleteCode {
-    color: #398b72;
+    color: #ffdf59;
     font-weight: 700;
     overflow-wrap: anywhere;
 }
 
 #promotionDeleteModal .promotion-delete-warning {
-    color: #b42318;
+    color: #ffdf59;
     font-size: 11px;
 }
 
@@ -761,7 +879,7 @@
     border-bottom: 1px solid #8bd4b7;
     background: #ffffff;
     color: #008b85;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1.5;
     white-space: nowrap;
@@ -772,7 +890,7 @@
     border-bottom: 1px solid #8bd4b7;
     background: #ffffff;
     color: #59a78e;
-    font-size: 15px;
+    font-size: 13px;
     line-height: 1.6;
     vertical-align: middle;
 }
@@ -792,14 +910,14 @@
     border-radius: 24px;
     background: #d9efbf;
     color: #59a78e;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: normal;
 }
 
 .promotion-page .promotion-discount {
     color: #008b85;
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -813,7 +931,7 @@
 .promotion-page .promotion-date span {
     display: block;
     color: #59a78e;
-    font-size: 14px;
+    font-size: 13px;
 }
 
 /* Nút sửa và xóa */
@@ -829,7 +947,7 @@
     border: none;
     border-radius: 20px;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -895,4 +1013,29 @@
     color: #59a78e;
     font-size: 11px;
     line-height: 1.7;
+}
+
+@media (max-width: 900px) {
+    .promotion-page .promotion-statistics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .promotion-page .promotion-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .promotion-page .promotion-toolbar .promotion-search {
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    .promotion-page .promotion-statistics {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .promotion-page .promotion-status-filter,
+    .promotion-page .promotion-status-filter select {
+        width: 100%;
+    }
 }

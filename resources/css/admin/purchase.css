@@ -596,6 +596,10 @@
     border-top: 1px solid #BFDCD0;
 }
 
+#purchaseModal .purchase-modal-footer {
+    justify-content: center;
+}
+
 .purchase-close-btn,
 .purchase-submit-btn {
     min-width: 100px;
@@ -723,4 +727,176 @@
 .purchase-modal input[type="number"]::-webkit-outer-spin-button {
     -webkit-appearance: none;
     margin: 0;
+}
+
+/* Đồng bộ cỡ chữ của trang nhập hàng và các popup về 13px. */
+.purchase-page,
+.purchase-page *,
+.purchase-modal,
+.purchase-modal *,
+.purchase-success,
+.purchase-success * {
+    font-size: 13px !important;
+}
+
+.purchase-page .purchase-title {
+    font-size: 20px !important;
+}
+
+.purchase-page .purchase-stat-info span,
+.purchase-page .purchase-stat-info strong {
+    font-size: 16px !important;
+}
+
+/* Canh popup chi tiết vào giữa vùng nội dung, bên cạnh sidebar 256px. */
+#purchaseDetailModal {
+    width: min(850px, 94vw);
+}
+
+@media (min-width: 1257px) {
+    #purchaseDetailModal {
+        transform: translateX(128px);
+    }
+}
+
+#purchaseDetailModal .purchase-modal-header {
+    padding: 18px 28px;
+    border-bottom: 1px solid #D0E8DE;
+}
+
+#purchaseDetailModal .purchase-modal-header h2 {
+    font-size: 20px !important;
+    letter-spacing: .2px;
+}
+
+#purchaseDetailContent {
+    display: grid;
+    gap: 16px;
+    padding: 20px 28px;
+}
+
+#purchaseDetailContent .purchase-detail-info {
+    gap: 10px;
+    margin: 0;
+}
+
+.purchase-detail-field {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid #D5EAE1;
+    border-radius: 12px;
+    background: #F5FAF7;
+}
+
+.purchase-detail-field span,
+.purchase-detail-stats span {
+    color: #6F8F82;
+}
+
+.purchase-detail-field strong {
+    color: #2F6F5B;
+    overflow-wrap: anywhere;
+}
+
+.purchase-detail-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.purchase-detail-stats > div {
+    display: grid;
+    gap: 4px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #E8F4EE;
+}
+
+.purchase-detail-stats strong {
+    color: #2F6F5B;
+}
+
+.purchase-detail-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 9px;
+    color: #2F6F5B;
+}
+
+.purchase-detail-section-title h3 {
+    margin: 0;
+    color: inherit;
+    font-size: 13px !important;
+}
+
+#purchaseDetailContent .purchase-detail-table thead th {
+    padding-block: 12px;
+}
+
+#purchaseDetailContent .purchase-detail-table tbody td {
+    height: 50px;
+    padding: 10px 8px;
+}
+
+.purchase-detail-product,
+.purchase-detail-line-total {
+    font-weight: 700;
+}
+
+#purchaseDetailContent .purchase-total {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 15px 18px;
+}
+
+#purchaseDetailContent .purchase-total > div {
+    display: grid;
+    gap: 4px;
+}
+
+#purchaseDetailContent .purchase-total small {
+    color: #6F8F82;
+}
+
+#purchaseDetailContent .purchase-total strong {
+    color: #2F6F5B;
+}
+
+.purchase-detail-note {
+    padding: 12px 14px;
+    border-left: 3px solid #59A78E;
+    border-radius: 8px;
+    background: #F5FAF7;
+}
+
+.purchase-detail-note strong {
+    color: #2F6F5B;
+}
+
+.purchase-detail-note p {
+    margin: 5px 0 0;
+    color: #587469;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    #purchaseDetailContent {
+        padding-inline: 16px;
+    }
+
+    .purchase-detail-info,
+    .purchase-detail-stats {
+        grid-template-columns: 1fr;
+    }
+
+    #purchaseDetailContent .purchase-detail-table {
+        min-width: 680px;
+    }
 }

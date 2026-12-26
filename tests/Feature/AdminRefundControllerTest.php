@@ -693,7 +693,7 @@ class AdminRefundControllerTest extends TestCase
         $this->assertDatabaseCount('donhang', 1);
     }
 
-    public function test_same_variant_replacement_reserves_once_cancels_and_completes_without_restock_or_revenue(): void
+    public function test_same_variant_replacement_reserves_once_cancels_and_counts_new_sale_on_receipt(): void
     {
         DB::table('donhang')->where('DonHangID', 1)->update(['TongTien' => 180000]);
         $variant = $this->exchangeProduct(9, 2);
@@ -730,9 +730,9 @@ class AdminRefundControllerTest extends TestCase
         $this->assertSame('HoanThanh', $refund->fresh()->TrangThai);
         $this->postJson(route('admin.refund.convert', $refund))->assertUnprocessable();
         $this->assertNotNull($refund->fresh()->NgayHoanTat);
-        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 3]);
+        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 4]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 2, 'SoLuongTamGiu' => 0]);
-        $this->assertSame(3, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
+        $this->assertSame(4, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
         $this->get(route('admin.overview'))->assertOk()->assertViewHas('thongKe', fn ($stats) => $stats['doanhThu'] === 180000);
     }
 
@@ -790,12 +790,12 @@ class AdminRefundControllerTest extends TestCase
         $this->assertSame(1, $service->autoCompleteDeliveredOrders());
         $this->assertSame(0, $service->autoCompleteDeliveredOrders());
         $this->assertSame('HoanThanh', $refund->fresh()->TrangThai);
-        $this->assertSame([3, 3, 0], DB::table('sanpham')->orderBy('SanPhamID')->pluck('DaBan')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame([4, 4, 0], DB::table('sanpham')->orderBy('SanPhamID')->pluck('DaBan')->map(fn ($v) => (int) $v)->all());
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $alternate, 'SoLuong' => 5, 'SoLuongTamGiu' => 0]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $original, 'SoLuong' => 1, 'SoLuongTamGiu' => 0]);
     }
 
-    public function test_received_exchange_can_be_converted_and_partial_refund_adjusts_net_sales_and_revenue_once(): void
+    public function test_received_exchange_can_be_converted_and_partial_refund_keeps_sales_and_revenue_once(): void
     {
         DB::table('donhang')->where('DonHangID', 1)->update(['TongTien' => 183000, 'SoTienGiam' => 17000]);
         $variant = $this->exchangeProduct(9, 0);
@@ -824,14 +824,14 @@ class AdminRefundControllerTest extends TestCase
         $this->postJson($url, ['DaHoanTien' => 1, 'SoTienHoan' => 54900])->assertUnprocessable();
         $this->assertDatabaseHas('yeucaudoitra', ['YeuCauDoiTraID' => $refund->getKey(), 'TrangThai' => 'HoanThanh', 'SoTienHoan' => 54900]);
         $this->assertDatabaseHas('chitietyeucaudoitra', ['ChiTietYeuCauDoiTraID' => $first, 'SoTienHoan' => 54900]);
-        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 2]);
+        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 3]);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 1, 'SoLuongTamGiu' => 1]);
         $this->assertDatabaseCount('donhang', 2);
-        $this->assertSame(1, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
+        $this->assertSame(2, (int) \App\Services\NetSales::byVariant()->where('BienTheID', $variant)->first()->SoLuongDaBan);
         $this->get(route('admin.overview'))->assertOk()->assertViewHas('thongKe', fn ($stats) => $stats['doanhThu'] === 128100);
     }
 
-    public function test_legacy_restock_without_audit_is_blocked_and_negative_sales_roll_back_completion(): void
+    public function test_legacy_restock_without_audit_is_blocked_and_refund_does_not_change_sales_count(): void
     {
         $variant = $this->exchangeProduct(9, 2, 0);
         $refund = $this->createRefund(['TrangThai' => 'DaNhanHang']);
@@ -850,10 +850,10 @@ class AdminRefundControllerTest extends TestCase
         $this->postJson($url, ['DaHoanTien' => 1, 'SoTienHoan' => 60000])->assertUnprocessable();
         DB::table('nhatkyhethong')->insert(['PhanHe' => 'DoiTra', 'HanhDong' => 'DaNhanHang', 'DoiTuong' => 'YC001',
             'MoTa' => 'Nhật ký kiểm thử', 'NgayTao' => now(), 'NguoiThaoTacID' => 1]);
-        $this->postJson($url, ['DaHoanTien' => 1, 'SoTienHoan' => 60000])->assertUnprocessable()
-            ->assertJsonValidationErrors('DoiTra');
-        $this->assertSame('DaNhanHang', $refund->fresh()->TrangThai);
-        $this->assertNull($refund->fresh()->SoTienHoan);
+        $this->post($url, ['DaHoanTien' => 1, 'SoTienHoan' => 60000])->assertRedirect(route('admin.refund.index'));
+        $this->assertSame('HoanThanh', $refund->fresh()->TrangThai);
+        $this->assertDatabaseHas('sanpham', ['SanPhamID' => 9, 'DaBan' => 0]);
+        $this->assertSame(60000, (int) $refund->fresh()->SoTienHoan);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 2]);
     }
 

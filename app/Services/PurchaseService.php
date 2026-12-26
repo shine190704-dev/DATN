@@ -112,6 +112,16 @@ class PurchaseService
                     ]);
                 }
 
+                $receiptData = $receipt->getAttributes();
+                $receiptData['MaPhieuNhapHang'] = $receipt->MaPhieuNhapHang;
+                $totalQuantity = array_sum(array_column($items, 'SoLuongNhap'));
+                SystemLogService::ghiNhatKy(
+                    'NhapHang', 'Them', "PhieuNhapHang #{$receipt->getKey()}",
+                    "Tạo phiếu nhập {$receipt->MaPhieuNhapHang} gồm " . count($items)
+                        . " dòng, tổng số lượng {$totalQuantity}.",
+                    $managerId, (int) $receipt->getKey(), 'phieunhaphang', null, $receiptData
+                );
+
                 return $receipt;
             }, 3);
         } catch (UniqueConstraintViolationException $exception) {

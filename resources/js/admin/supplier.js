@@ -686,7 +686,7 @@ function initSupplierHandlers() {
 
     $('SoDienThoai')?.addEventListener('input', (event) => {
         const input = event.currentTarget;
-        input.value = input.value.replace(/\D/g, '').slice(0, 10);
+        input.value = input.value.replace(/\D/g, '').slice(0, 15);
     });
 
     fields.forEach((field) => {

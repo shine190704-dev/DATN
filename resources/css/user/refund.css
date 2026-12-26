@@ -99,19 +99,20 @@
 }
 
 .refund-card-main {
-    padding: 16px 22px 14px;
+    padding: 18px 20px 14px;
 }
 
 .refund-card-top {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
 }
 
 .refund-card-code {
     margin: 0;
-    font-size: 12px;
+    font-size: 14px;
+    line-height: 1.6;
 }
 
 .refund-card-code strong {
@@ -157,35 +158,11 @@
 }
 
 .refund-card-reason {
-    margin: 6px 0 3px;
+    margin: 0;
     color: #FFD45A;
     font-size: 14px;
     font-weight: 700;
 }
-
-.refund-card-desc {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.5;
-}
-
-.refund-card-note {
-    padding: 12px 22px 14px;
-    border-top: 1px solid #FFD45A;
-}
-
-.refund-card-note p {
-    margin: 0 0 4px;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1.5;
-}
-
-.refund-card-note small {
-    font-size: 10px;
-}
-
 
 /* Trống */
 .refund-content .refund-empty {
@@ -253,32 +230,65 @@
 }
 
 .refund-product {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    padding: 10px;
+    padding: 2px;
     border-radius: 12px;
     background: #E6F4EE;
     color: #2F7A62;
 }
 
-.refund-product input[type="checkbox"] {
-    width: 17px;
-    height: 17px;
-    accent-color: #2F7A62;
+.refund-product[data-selected="true"] {
+    box-shadow: inset 0 0 0 2px #FFD45A;
 }
 
-.refund-product .refund-product-label {
+.refund-product-select {
     display: flex;
     align-items: center;
+    width: 100%;
     gap: 10px;
-    margin: 0;
+    padding: 8px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
     color: inherit;
+    font: inherit;
+    text-align: left;
     overflow-wrap: anywhere;
+    cursor: pointer;
 }
 
-.refund-product-label small {
+.refund-product-select::after {
+    content: '';
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    margin-left: auto;
+    border: 1.5px solid #59A78E;
+    border-radius: 50%;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.refund-product-select[aria-pressed="true"]::after {
+    content: '✓';
+    background: #59A78E;
+}
+
+.refund-product-select:focus-visible {
+    outline: 2px solid #59A78E;
+    outline-offset: 2px;
+}
+
+.refund-products-hint {
+    display: block;
+    margin: -2px 0 8px;
+    color: #FFFFFF;
+    font-size: 12px;
+}
+
+.refund-product-select small {
     display: block;
     margin-top: 3px;
     font-weight: 400;
@@ -294,46 +304,6 @@
 
 #refundProductsError[hidden] {
     display: none;
-}
-
-.refund-card-section-title {
-    margin: 14px 0 8px;
-    font-size: 14px;
-    font-weight: 700;
-}
-
-.refund-request-items {
-    display: grid;
-    gap: 6px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.refund-request-items li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
-    gap: 12px;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: #E6F4EE;
-    color: #2F7A62;
-    font-size: 14px;
-}
-
-.refund-request-product,
-.refund-request-quantity {
-    display: grid;
-    gap: 4px;
-}
-
-.refund-request-product {
-    overflow-wrap: anywhere;
-}
-
-.refund-request-quantity {
-    text-align: right;
 }
 
 @media (max-width: 480px) {
@@ -519,21 +489,12 @@
 
 
 
-/* Khi không có dòng lý do, mô tả cách hàng mã một chút */
-.refund-card-top + .refund-card-desc {
-    margin-top: 8px;
-}
-
 /* Minh chứng dưới nội dung yêu cầu */
 .refund-card-images {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 12px;
-}
-
-.refund-card-section-title + .refund-card-images {
-    margin-top: 0;
 }
 
 .refund-card-images a {
@@ -565,14 +526,6 @@
     outline-offset: 2px;
 }
 
-
-/* Phần ghi chú: chữ bên trái, nút Hủy bên phải */
-.refund-card-note {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-}
 
 .refund-cancel-btn {
     padding: 5px 18px;
@@ -608,4 +561,371 @@
     font-size: 13px;
     font-weight: 700;
     line-height: 1.6;
+}
+
+/* Thẻ tóm tắt và popup chi tiết yêu cầu */
+.refund-card-product {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.refund-card-product > img,
+.refund-card-product-placeholder {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    border-radius: 14px;
+    object-fit: cover;
+    background: #E6F4EE;
+}
+
+.refund-card-product-placeholder,
+.refund-detail-product-placeholder {
+    display: grid;
+    place-items: center;
+    color: #59A78E;
+    font-size: 11px;
+}
+
+.refund-card-product-info {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    font-size: 13px;
+}
+
+.refund-card-product-info > strong:not(.refund-card-reason) {
+    font-size: 15px;
+}
+
+.refund-card-product-info > span,
+.refund-card-product-info > small {
+    line-height: 1.5;
+}
+
+.refund-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 233, 168, .8);
+}
+
+.refund-card-footer small {
+    font-size: 12px;
+}
+
+.refund-view-btn {
+    padding: 8px 16px;
+    border: 0;
+    border-radius: 24px;
+    background: #FFD45A;
+    color: #2F6F5B;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.refund-view-btn:hover {
+    background: #FFE07F;
+}
+
+.refund-view-btn:focus-visible,
+.refund-detail-close:focus-visible {
+    outline: 3px solid #FFFFFF;
+    outline-offset: 2px;
+}
+
+.refund-detail-dialog {
+    width: min(620px, calc(100vw - 24px));
+    max-width: none;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    overflow: auto;
+    border: 0;
+    border-radius: 18px;
+    background: #59A78E;
+    color: #FFFFFF;
+    font-family: 'Merriweather', serif;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .25);
+    scrollbar-width: none;
+}
+
+.refund-detail-dialog::-webkit-scrollbar {
+    display: none;
+}
+
+.refund-detail-dialog::backdrop {
+    background: rgba(0, 0, 0, .48);
+}
+
+.refund-detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255, 233, 168, .8);
+}
+
+.refund-detail-header h2 {
+    margin: 0;
+    font-size: 18px;
+    text-transform: uppercase;
+}
+
+.refund-detail-close {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border: 1px solid #D4ECE4;
+    border-radius: 10px;
+    background: transparent;
+    color: #FFFFFF;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.refund-detail-body {
+    display: grid;
+    gap: 18px;
+    padding: 18px 20px;
+}
+
+.refund-detail-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: center;
+    gap: 8px 14px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.refund-detail-summary > div {
+    overflow-wrap: anywhere;
+}
+
+.refund-detail-summary .refund-status {
+    font-size: 14px;
+}
+
+.refund-detail-summary span:not(.refund-status) {
+    color: #FFD45A;
+    font-weight: 700;
+}
+
+.refund-detail-facts {
+    display: grid;
+    gap: 7px;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.refund-detail-facts p {
+    margin: 0;
+}
+
+.refund-detail-facts p:first-child {
+    color: #FFD45A;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.refund-detail-section h3,
+.refund-processing h3 {
+    margin: 0 0 9px;
+    color: #FFD45A;
+    font-size: 14px;
+}
+
+.refund-detail-products {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.refund-detail-products li {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px;
+    border-radius: 12px;
+    background: #E6F4EE;
+    color: #2F7A62;
+    font-size: 14px;
+}
+
+.refund-detail-products img,
+.refund-detail-product-placeholder {
+    width: 58px;
+    height: 58px;
+    border-radius: 9px;
+    object-fit: cover;
+    background: #FFFFFF;
+}
+
+.refund-detail-products li > div:nth-child(2) {
+    display: grid;
+    gap: 3px;
+}
+
+.refund-detail-products li > div:nth-child(2) strong {
+    margin-bottom: 2px;
+}
+
+.refund-processing {
+    padding: 13px;
+    border-radius: 12px;
+    background: #438C75;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.refund-processing > p,
+.refund-processing-note p {
+    margin: 0;
+}
+
+.refund-processing-note {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(230, 244, 238, .45);
+}
+
+.refund-processing-note strong {
+    display: block;
+    margin-bottom: 5px;
+    color: #FFD45A;
+}
+
+.refund-detail-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 0 20px 18px;
+}
+
+.refund-detail-footer .refund-cancel-btn,
+.refund-detail-footer [data-refund-detail-close] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 112px;
+    height: 32px;
+    box-sizing: border-box;
+    padding: 0 14px;
+    font-size: 12px;
+}
+
+@media (max-height: 900px) {
+    .refund-detail-header {
+        padding-block: 12px;
+    }
+
+    .refund-detail-body {
+        gap: 12px;
+        padding-block: 12px;
+    }
+
+    .refund-detail-facts {
+        gap: 4px;
+    }
+
+    .refund-detail-section h3,
+    .refund-processing h3 {
+        margin-bottom: 6px;
+    }
+
+    .refund-detail-products li {
+        padding: 7px;
+    }
+
+    .refund-detail-products img,
+    .refund-detail-product-placeholder {
+        width: 50px;
+        height: 50px;
+    }
+
+    .refund-detail-dialog .refund-card-images a {
+        width: 54px;
+        height: 54px;
+    }
+
+    .refund-processing {
+        padding: 10px;
+    }
+
+    .refund-processing-note {
+        margin-top: 8px;
+        padding-top: 8px;
+    }
+
+    .refund-detail-footer {
+        padding-bottom: 12px;
+    }
+
+    .refund-detail-footer .refund-cancel-btn,
+    .refund-detail-footer [data-refund-detail-close] {
+        height: 30px;
+    }
+}
+
+@media (max-width: 560px) {
+    .refund-content {
+        padding-inline: 16px;
+    }
+
+    .refund-card-main {
+        padding-inline: 14px;
+    }
+
+    .refund-card-top {
+        align-items: flex-start;
+    }
+
+    .refund-card-code span {
+        display: block;
+        margin-left: 0;
+    }
+
+    .refund-status {
+        white-space: normal;
+        text-align: center;
+    }
+
+    .refund-detail-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .refund-detail-summary .refund-status {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+
+/* Giữ popup gọn ngang, cao hơn một chút; nội dung đồng cỡ 13px. */
+.refund-detail-dialog {
+    width: min(560px, calc(100vw - 24px));
+}
+
+.refund-detail-dialog,
+.refund-detail-dialog * {
+    font-size: 13px !important;
+}
+
+.refund-detail-dialog .refund-detail-header h2 {
+    font-size: 16px !important;
+}
+
+.refund-detail-dialog .refund-detail-close {
+    font-size: 22px !important;
 }
