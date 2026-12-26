@@ -37,8 +37,8 @@
 
 .admin-overview .admin-filter {
     width: 60%;
-    height: 73px;
-    margin: 0 auto 21px;
+    min-height: 73px;
+    margin: 0 auto 12px;
     padding: 10px 18px;
 
     border: 1px solid #59A78E;
@@ -101,6 +101,34 @@
 }
 
 
+.admin-overview .admin-quick-range {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin: 0 18px 21px;
+}
+
+.admin-overview .admin-quick-range a {
+    padding: 6px 14px;
+    border: 1px solid #9BCBBA;
+    border-radius: 15px;
+    color: #347F6B;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.admin-overview .admin-quick-range a:hover {
+    background: #E5F2ED;
+}
+
+.admin-overview .admin-quick-range a.active {
+    border-color: #347F6B;
+    background: #347F6B;
+    color: #ffffff;
+}
+
+
 /* =========================================================
    KHOẢNG THỜI GIAN ĐANG XEM
 ========================================================= */
@@ -145,7 +173,7 @@
 }
 
 .admin-overview .admin-stat-card {
-    height: 90px;
+    min-height: 90px;
     padding: 6px 10px;
 
     border-radius: 7px;
@@ -208,6 +236,163 @@
 .admin-overview .admin-stat-content span {
     color: #ffffff;
     font-size: 14px;
+}
+
+.admin-overview .admin-stat-content small {
+    color: #ffffff;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+
+/* =========================================================
+   DOANH THU
+========================================================= */
+
+.admin-overview .admin-revenue-layout {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    align-items: center;
+    gap: 28px;
+}
+
+.admin-overview .admin-revenue-detail {
+    margin: 0;
+    color: #506B63;
+    font-size: 13px;
+}
+
+.admin-overview .admin-revenue-detail div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+}
+
+.admin-overview .admin-revenue-detail dd {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.admin-overview .admin-revenue-detail .total {
+    margin-bottom: 6px;
+    border-top: 1px solid #9BCBBA;
+    border-bottom: 1px solid #9BCBBA;
+    color: #347F6B;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.admin-overview .admin-revenue-detail .note {
+    padding: 5px 0;
+    font-size: 12px;
+}
+
+.admin-overview .admin-revenue-chart {
+    position: relative;
+    height: 210px;
+    margin: 44px 0 30px 82px;
+}
+
+.admin-overview .admin-revenue-line {
+    position: absolute;
+    right: 0;
+    left: 0;
+    border-top: 1px solid #DCE9E4;
+}
+
+.admin-overview .admin-revenue-line span {
+    position: absolute;
+    right: 100%;
+    padding-right: 8px;
+    transform: translateY(-50%);
+    color: #506B63;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.admin-overview .admin-revenue-columns {
+    position: absolute;
+    inset: 0;
+    display: flex;
+}
+
+.admin-overview .admin-revenue-column {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    outline: none;
+}
+
+.admin-overview .admin-revenue-column:hover,
+.admin-overview .admin-revenue-column:focus-visible {
+    background: rgba(89, 167, 142, 0.14);
+}
+
+.admin-overview .admin-revenue-column i {
+    position: absolute;
+    left: 50%;
+    width: calc(100% - 2px);
+    max-width: 24px;
+    transform: translateX(-50%);
+    border-radius: 4px 4px 0 0;
+    background: #347F6B;
+}
+
+.admin-overview .admin-revenue-column i.negative {
+    border-radius: 0 0 4px 4px;
+    background: #B95757;
+}
+
+.admin-overview .admin-revenue-column .label {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    color: #506B63;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.admin-overview .admin-revenue-column .tooltip {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    z-index: 2;
+    display: none;
+    padding: 6px 10px;
+    transform: translateX(-50%);
+    border-radius: 6px;
+    background: #26453C;
+    color: #ffffff;
+    font-size: 11px;
+    text-align: center;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.admin-overview .admin-revenue-column .tooltip strong {
+    display: block;
+    font-size: 13px;
+}
+
+.admin-overview .admin-revenue-column:hover .tooltip,
+.admin-overview .admin-revenue-column:focus-visible .tooltip {
+    display: block;
+}
+
+.admin-overview .admin-revenue-column:nth-last-child(-n + 3) .tooltip {
+    right: 0;
+    left: auto;
+    transform: none;
+}
+
+.admin-overview .admin-revenue-hint,
+.admin-overview .admin-revenue-empty {
+    margin: 0;
+    color: #506B63;
+    font-size: 12px;
+    text-align: center;
 }
 
 
@@ -478,6 +663,12 @@
     text-decoration: none;
 }
 
+.admin-overview .admin-stock-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+}
+
 .admin-overview .admin-card-title-row a:hover {
     text-decoration: underline;
 }
@@ -613,10 +804,24 @@
     text-align: center;
 }
 
-.admin-overview .admin-ranking-table th:last-child,
-.admin-overview .admin-ranking-table td:last-child {
+.admin-overview .admin-ranking-table th:nth-child(3),
+.admin-overview .admin-ranking-table td:nth-child(3) {
     width: 85px;
     text-align: center;
+}
+
+.admin-overview .admin-ranking-table th:nth-child(4),
+.admin-overview .admin-ranking-table td:nth-child(4) {
+    width: 110px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.admin-overview .admin-ranking-note {
+    margin: 12px 0 0;
+    color: #ffffff;
+    font-size: 11px;
+    line-height: 1.5;
 }
 
 
@@ -633,3 +838,43 @@
 }
 
 
+/* =========================================================
+   MÀN HÌNH NHỎ
+========================================================= */
+
+@media (max-width: 1100px) {
+    .admin-overview .admin-filter {
+        width: auto;
+        margin-right: 18px;
+        margin-left: 18px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .admin-overview .admin-statistics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .admin-overview .admin-revenue-layout,
+    .admin-overview .admin-product-ranking {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-overview .admin-statistics,
+    .admin-overview .admin-stock-warning,
+    .admin-overview .admin-product-ranking {
+        margin-right: 10px;
+        margin-left: 10px;
+    }
+
+    .admin-overview .admin-statistics {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-overview .admin-summary-heading strong {
+        white-space: normal;
+    }
+}
