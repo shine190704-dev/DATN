@@ -28,7 +28,7 @@
 /* Thống kê tổng quan khách hàng */
 .customer-statistics {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
     margin: 0 5px 24px;
 }
@@ -66,7 +66,7 @@
     stroke-linecap: round;
     stroke-linejoin: round;
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
     .customer-statistics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
@@ -79,6 +79,7 @@
 
 .customer-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     margin: 0 5px 15px;
@@ -148,6 +149,54 @@
 
 .customer-filter select:focus {
     box-shadow: 0 0 0 2px rgba(255, 214, 90, 0.2);
+}
+
+.customer-date-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    color: #3F8A72;
+    font-size: 13px;
+}
+
+.customer-date-filter input {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #3F8A72;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+.customer-filter-btn {
+    height: 34px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 999px;
+    background: #59A78E;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.customer-filter-btn:hover {
+    background: #3F8A72;
+}
+
+.customer-filter-clear {
+    color: #3F8A72;
+}
+
+.customer-filter-error {
+    margin: 0 5px 15px;
+    color: #C73636;
+    font-size: 13px;
+    font-weight: 700;
 }
 
 

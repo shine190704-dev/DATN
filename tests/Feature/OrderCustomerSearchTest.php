@@ -68,11 +68,33 @@ class OrderCustomerSearchTest extends TestCase
 
         $response = $this->get(route('admin.customer.index', ['status' => 'DaKhoa']))
             ->assertOk()
-            ->assertViewHas('statistics', ['total' => 2, 'active' => 1, 'locked' => 1])
+            ->assertViewHas('statistics', ['total' => 2, 'active' => 1, 'locked' => 1, 'new' => 0])
             ->assertSee('Tổng khách hàng')
             ->assertSee('Đang hoạt động');
 
         $this->assertSame(1, $response->viewData('customers')->total());
+    }
+
+    public function test_customers_can_be_filtered_by_registration_date(): void
+    {
+        $this->travelTo('2026-12-20 10:00:00');
+        $this->withoutVite()->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+        DB::table('nguoidung')->where('NguoiDungID', 2)->update(['NgayTao' => '2026-11-30 23:59:59']);
+        DB::table('nguoidung')->where('NguoiDungID', 3)->update(['NgayTao' => '2026-12-05 23:59:59']);
+        $ids = fn (array $filters) => $this->get(route('admin.customer.index', $filters))->assertOk()
+            ->assertViewHas('statistics', ['total' => 2, 'active' => 1, 'locked' => 1, 'new' => 1])
+            ->viewData('customers')->pluck('NguoiDungID')->all();
+
+        $this->assertSame([3, 2], $ids([]));
+        $this->assertSame([3], $ids(['tu_ngay' => '2026-12-01']));
+        $this->assertSame([2], $ids(['den_ngay' => '2026-11-30']));
+        $this->assertSame([3], $ids(['tu_ngay' => '2026-12-05', 'den_ngay' => '2026-12-05']));
+        $this->assertSame([], $ids(['tu_ngay' => '2026-12-01', 'status' => 'HoatDong']));
+
+        $this->get(route('admin.customer.index', ['tu_ngay' => '2026-12-01', 'den_ngay' => '2026-11-01']))
+            ->assertOk()->assertSee('không được sau')->assertSee('Khách hàng mới');
+        $this->get(route('admin.customer.index', ['tu_ngay' => 'abc']))->assertOk()->assertSee('Ngày đăng ký không hợp lệ.');
+        $this->get(route('admin.customer.index', ['tu_ngay' => ['x']]))->assertOk()->assertSee('Ngày đăng ký không hợp lệ.');
     }
 
     public function test_order_customer_search_finds_active_customers_by_name(): void

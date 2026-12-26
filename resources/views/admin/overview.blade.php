@@ -69,14 +69,6 @@
 
         </form>
 
-        <nav class="admin-quick-range" aria-label="Chọn nhanh khoảng thời gian">
-            @foreach($chonNhanh as $khoang)
-                <a href="{{ $khoang['url'] }}"
-                   @class(['active' => $khoang['dangChon']])
-                   @if($khoang['dangChon']) aria-current="true" @endif>{{ $khoang['nhan'] }}</a>
-            @endforeach
-        </nav>
-
         @if($dateRangeError)
             <p class="admin-filter-error" role="alert">
                 {{ $dateRangeError }}
@@ -90,16 +82,6 @@
             —
             {{ $denNgay->format('d/m/Y') }}
         </div>
-
-        @php
-            $dinhDangTien = fn (int $tien) => number_format($tien, 0, ',', '.') . '₫';
-            $soVoiKyTruoc = array_map(fn (?float $phanTram) => match (true) {
-                $phanTram === null => 'Chưa có dữ liệu so sánh',
-                $phanTram > 0 => '▲ Tăng ' . str_replace('.', ',', $phanTram) . '% so với kỳ trước',
-                $phanTram < 0 => '▼ Giảm ' . str_replace('.', ',', abs($phanTram)) . '% so với kỳ trước',
-                default => 'Bằng kỳ trước',
-            }, $thongKe['soVoiKyTruoc']);
-        @endphp
 
         {{-- 4 Ô THỐNG KÊ --}}
         <section class="admin-statistics">
@@ -120,10 +102,9 @@
 
                 <div class="admin-stat-content">
                     <strong>
-                        {{ $dinhDangTien($thongKe['doanhThu']) }}
+                        {{ number_format($thongKe['doanhThu'], 0, ',', '.') }}₫
                     </strong>
                     <span>Doanh thu</span>
-                    <small>{{ $soVoiKyTruoc['doanhThu'] }}</small>
                 </div>
 
             </div>
@@ -141,7 +122,6 @@
                 <div class="admin-stat-content">
                     <strong>{{ $thongKe['tongDonHang'] }}</strong>
                     <span>Tổng đơn hàng</span>
-                    <small>{{ $soVoiKyTruoc['tongDonHang'] }}</small>
                 </div>
 
             </div>
@@ -161,7 +141,6 @@
                 <div class="admin-stat-content">
                     <strong>{{ $thongKe['khachHangMoi'] }}</strong>
                     <span>Khách hàng mới</span>
-                    <small>{{ $soVoiKyTruoc['khachHangMoi'] }}</small>
                 </div>
 
             </div>
@@ -182,75 +161,16 @@
                 <div class="admin-stat-content">
                     <strong>{{ $thongKe['hoanTienChoXuLy'] }}</strong>
                     <span>Đổi trả chờ xử lý</span>
-                    <small>Số hiện tại, không theo ngày lọc</small>
                 </div>
 
             </a>
 
         </section>
 
-        {{-- DOANH THU --}}
-        @php
-            $chiTiet = $thongKe['chiTietDoanhThu'];
-            $tienCaoNhat = max(0, $bieuDo->max('tien') ?? 0);
-            $tienThapNhat = min(0, $bieuDo->min('tien') ?? 0);
-            $bienDo = $tienCaoNhat - $tienThapNhat;
-            $viTri = fn (int|float $tien) => round(($tienCaoNhat - $tien) / $bienDo * 100, 2);
-            $buocNhan = max(1, (int) ceil($bieuDo->count() / 8));
-        @endphp
-        <section class="admin-summary-panel admin-revenue">
-            <div class="admin-summary-heading">
-                <h2>DOANH THU</h2>
-                <strong>Tính theo ngày đơn hoàn thành</strong>
-            </div>
-
-            <div class="admin-revenue-layout">
-                <dl class="admin-revenue-detail">
-                    <div><dt>Tiền hàng ({{ $chiTiet['soDon'] }} đơn)</dt><dd>{{ $dinhDangTien($chiTiet['tienHang']) }}</dd></div>
-                    <div><dt>Giảm giá</dt><dd>− {{ $dinhDangTien($chiTiet['giamGia']) }}</dd></div>
-                    <div><dt>Hoàn tiền</dt><dd>− {{ $dinhDangTien($chiTiet['hoanTien']) }}</dd></div>
-                    <div class="total"><dt>Doanh thu</dt><dd>{{ $dinhDangTien($chiTiet['doanhThu']) }}</dd></div>
-                    <div class="note"><dt>Phí ship đã thu (không tính vào doanh thu)</dt><dd>{{ $dinhDangTien($chiTiet['phiShip']) }}</dd></div>
-                    <div class="note"><dt>Trung bình mỗi đơn, chưa trừ hoàn tiền</dt><dd>{{ $dinhDangTien($chiTiet['trungBinhDon']) }}</dd></div>
-                </dl>
-
-                @if($bienDo > 0)
-                    <div class="admin-revenue-chart-area">
-                        <div class="admin-revenue-chart" role="group" aria-label="Biểu đồ doanh thu theo thời gian">
-                            @foreach(array_unique([$tienCaoNhat, 0, $tienThapNhat]) as $moc)
-                                <div class="admin-revenue-line" style="top: {{ $viTri($moc) }}%"><span>{{ $dinhDangTien($moc) }}</span></div>
-                            @endforeach
-
-                            <div class="admin-revenue-columns">
-                                @foreach($bieuDo as $cot)
-                                    <div class="admin-revenue-column" tabindex="0"
-                                         aria-label="{{ $cot['nhan'] }}: {{ $dinhDangTien($cot['tien']) }}">
-                                        @if($cot['tien'] !== 0)
-                                            <i @class(['negative' => $cot['tien'] < 0])
-                                               style="top: {{ $viTri(max($cot['tien'], 0)) }}%; height: {{ round(abs($cot['tien']) / $bienDo * 100, 2) }}%"></i>
-                                        @endif
-                                        @if($loop->index % $buocNhan === 0)
-                                            <span class="label">{{ $cot['nhan'] }}</span>
-                                        @endif
-                                        <span class="tooltip"><strong>{{ $dinhDangTien($cot['tien']) }}</strong>{{ $cot['nhan'] }}</span>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-                        @if($tienThapNhat < 0)
-                            <p class="admin-revenue-hint">Cột đỏ bên dưới: tiền hoàn trong ngày nhiều hơn tiền bán.</p>
-                        @endif
-                    </div>
-                @else
-                    <p class="admin-revenue-empty">Chưa có doanh thu trong khoảng thời gian này.</p>
-                @endif
-            </div>
-        </section>
-
         <section class="admin-summary-panel admin-order-summary">
             <div class="admin-summary-heading">
                 <h2>THỐNG KÊ ĐƠN HÀNG</h2>
-                <strong>Tổng: {{ $thongKe['tongDonHang'] }} đơn · Tỷ lệ hủy: {{ str_replace('.', ',', $thongKe['tyLeHuy']) }}%</strong>
+                <strong>Tổng: {{ $thongKe['tongDonHang'] }} đơn</strong>
             </div>
 
             <div class="admin-order-status-grid">
@@ -308,7 +228,7 @@
             <div class="admin-low-stock-card">
 
                 <div class="admin-card-title-row">
-                    <h2>Cảnh báo tồn kho hiện tại</h2>
+                    <h2>Cảnh báo tồn kho</h2>
                     <span class="admin-stock-links">
                         <a href="{{ route('admin.inventory.index', ['tinh_trang' => 'SapHet']) }}">Xem sắp hết</a>
                         <a href="{{ route('admin.inventory.index', ['tinh_trang' => 'HetHang']) }}">Xem hết hàng</a>
@@ -397,7 +317,6 @@
                                 <th>STT</th>
                                 <th>Sản phẩm</th>
                                 <th>Đã bán</th>
-                                <th>Tiền bán</th>
                             </tr>
                         </thead>
 
@@ -413,15 +332,13 @@
                                     <td class="admin-highlight">
                                         {{ $item['daBan'] }}
                                     </td>
-
-                                    <td>{{ $dinhDangTien($item['tien']) }}</td>
                                 </tr>
 
                             @empty
 
                                 <tr>
-                                    <td colspan="4" class="admin-empty">
-                                        Chưa bán được sản phẩm nào trong khoảng thời gian này.
+                                    <td colspan="3" class="admin-empty">
+                                        Chưa có dữ liệu bán hàng.
                                     </td>
                                 </tr>
 
@@ -432,10 +349,6 @@
                     </table>
 
                 </div>
-
-                <p class="admin-ranking-note">
-                    Tiền bán tính theo giá sản phẩm, trừ hàng trả hoàn tiền và chưa trừ mã giảm giá.
-                </p>
 
             </div>
 

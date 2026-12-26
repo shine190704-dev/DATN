@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\DonHang;
 use App\Models\YeuCauDoiTra;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -21,30 +20,21 @@ class NetSales
         return self::totals('BienTheID', 'SoLuongDaBan');
     }
 
-    /**
-     * Số lượng và tiền bán ròng của từng sản phẩm trong [$from, $before).
-     * Tiền tính theo giá bán trước mã giảm giá, chỉ gồm đơn đã thanh toán và trừ hàng trả hoàn tiền.
-     */
+    /** Số lượng bán ròng của từng sản phẩm trong [$from, $before). */
     public static function byProductBetween(string $from, string $before): Builder
     {
         $completedAt = self::completionDateSql('dh');
-        $paid = implode(', ', array_fill(0, count(DonHang::PAID_STATUSES), '?'));
 
         $delivered = self::delivered('SanPhamID')
             ->leftJoinSub(self::completionDates(), 'ht', 'ht.DonHangID', '=', 'dh.DonHangID')
             ->whereRaw("$completedAt >= ?", [$from])
-            ->whereRaw("$completedAt < ?", [$before])
-            ->selectRaw(
-                "CASE WHEN dh.TrangThaiThanhToan IN ($paid) THEN ct.SoLuong * ct.GiaTaiThoiDiemMua ELSE 0 END AS TienRong",
-                DonHang::PAID_STATUSES
-            );
+            ->whereRaw("$completedAt < ?", [$before]);
 
         $returned = self::returned('SanPhamID')
             ->where('yc.NgayHoanTat', '>=', $from)
-            ->where('yc.NgayHoanTat', '<', $before)
-            ->selectRaw("CASE WHEN yc.LoaiYeuCau = 'TraHang' THEN -(dt.SoLuongDaNhan * ct.GiaTaiThoiDiemMua) ELSE 0 END AS TienRong");
+            ->where('yc.NgayHoanTat', '<', $before);
 
-        return self::sum($delivered, $returned, 'SanPhamID', 'daBan')->selectRaw('SUM(TienRong) AS tienBan');
+        return self::sum($delivered, $returned, 'SanPhamID', 'daBan');
     }
 
     /** Ngày hoàn thành đầu tiên của từng đơn theo lịch sử đơn hàng. */
@@ -63,10 +53,14 @@ class NetSales
         return "COALESCE(ht.NgayHoanThanh, $orderTable.NgayTao)";
     }
 
+
+    //Lấy phần đã giao và phần đã trả, rồi đưa vào sum() để cộng.
     private static function totals(string $key, string $column): Builder
     {
         return self::sum(self::delivered($key), self::returned($key), $key, $column);
     }
+
+
 
     private static function sum(Builder $delivered, Builder $returned, string $key, string $column): Builder
     {

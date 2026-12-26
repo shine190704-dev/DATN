@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\NguoiDung;
 use App\Services\SystemLogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
@@ -61,6 +63,25 @@ class CustomerController extends Controller
         $keyword = trim($request->input('search') ?? '');
         $status = $request->input('status');
 
+        // Khoảng ngày đăng ký. Ngày sai thì báo lỗi và không lọc theo ngày.
+        $dateValidator = Validator::make($request->only('tu_ngay', 'den_ngay'), [
+            'tu_ngay' => ['nullable', 'date_format:Y-m-d'],
+            'den_ngay' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $dateError = null;
+        $tuNgay = $denNgay = null;
+
+        if ($dateValidator->fails()) {
+            $dateError = 'Ngày đăng ký không hợp lệ.';
+        } else {
+            $tuNgay = $request->input('tu_ngay');
+            $denNgay = $request->input('den_ngay');
+
+            if ($tuNgay && $denNgay && $tuNgay > $denNgay) {
+                $dateError = '"Từ ngày" không được sau "Đến ngày".';
+            }
+        }
+
         // Thống kê tất cả khách hàng, độc lập với tìm kiếm và bộ lọc.
         $customerCounts = NguoiDung::query()->where('VaiTro', 'KhachHang')
             ->select('TrangThai')->selectRaw('COUNT(*) as total')
@@ -69,6 +90,7 @@ class CustomerController extends Controller
             'total' => $customerCounts->sum(),
             'active' => $customerCounts->get('HoatDong', 0),
             'locked' => $customerCounts->get('DaKhoa', 0),
+            'new' => NguoiDung::query()->newCustomersThisMonth()->count(),
         ];
 
         // Chỉ lấy tài khoản khách hàng
@@ -116,6 +138,13 @@ class CustomerController extends Controller
             $query->where('TrangThai', $status);
         }
 
+        // Lọc theo ngày đăng ký, gồm cả ngày bắt đầu và ngày kết thúc
+        if (!$dateError) {
+            $query
+                ->when($tuNgay, fn ($q) => $q->where('NgayTao', '>=', Carbon::parse($tuNgay)))
+                ->when($denNgay, fn ($q) => $q->where('NgayTao', '<', Carbon::parse($denNgay)->addDay()));
+        }
+
         // Sắp xếp và phân trang
         $customers = $query
             ->orderByDesc('NgayTao')
@@ -127,7 +156,10 @@ class CustomerController extends Controller
             'customers',
             'statistics',
             'keyword',
-            'status'
+            'status',
+            'tuNgay',
+            'denNgay',
+            'dateError'
         ));
     }
 

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
+
 class NguoiDung extends LegacyModel
 {
     protected $table = 'nguoidung';
@@ -39,5 +41,13 @@ class NguoiDung extends LegacyModel
         return $this->hasMany(
             PhieuNhapHang::class, 'NguoiTaoID'
         );
+    }
+
+    /** Khách hàng mới là tài khoản khách đăng ký trong tháng hiện tại. */
+    public function scopeNewCustomersThisMonth(Builder $query): void
+    {
+        $query->where('VaiTro', 'KhachHang')
+            ->where('NgayTao', '>=', now()->startOfMonth())
+            ->where('NgayTao', '<', now()->startOfMonth()->addMonth());
     }
 }

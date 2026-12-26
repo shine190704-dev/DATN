@@ -43,44 +43,43 @@ class OverviewServiceTest extends TestCase
         $this->order('2026-12-05', null, 1, 1, ['TrangThai' => 'DangGiao']);
         $this->order('2026-12-06', '2026-12-07', 1, 1, ['TrangThaiThanhToan' => 'Chưa thanh toán']);
 
-        $this->assertSame(0, (new OverviewService('2026-11-01', '2026-11-30'))->doanhThu()['doanhThu']);
-        $this->assertSame([
-            'tienHang' => 200000, 'giamGia' => 20000, 'hoanTien' => 0, 'doanhThu' => 180000,
-            'phiShip' => 35000, 'soDon' => 1, 'trungBinhDon' => 180000,
-        ], (new OverviewService('2026-12-01', '2026-12-31'))->doanhThu());
+        $this->assertSame(0, (new OverviewService('2026-11-01', '2026-11-30'))->doanhThu());
+        $this->assertSame(180000, (new OverviewService('2026-12-01', '2026-12-31'))->doanhThu());
     }
 
     public function test_order_without_history_falls_back_to_the_order_date(): void
     {
         $this->order('2026-12-03', null, 1, 1);
 
-        $this->assertSame(100000, (new OverviewService('2026-12-03', '2026-12-03'))->doanhThu()['doanhThu']);
+        $this->assertSame(100000, (new OverviewService('2026-12-03', '2026-12-03'))->doanhThu());
     }
 
-    public function test_daily_chart_can_be_negative_and_always_matches_revenue(): void
+    public function test_refund_is_deducted_on_the_day_it_completes(): void
     {
         $order = $this->order('2026-12-01', '2026-12-01', 1, 3);
         $this->returnItem($order, 1, 'TraHang', '2026-12-03 23:59:59', 100000);
-        $overview = new OverviewService('2026-12-01', '2026-12-03');
 
-        $this->assertSame([
-            ['nhan' => '01/12', 'tien' => 300000], ['nhan' => '02/12', 'tien' => 0], ['nhan' => '03/12', 'tien' => -100000],
-        ], $overview->bieuDoDoanhThu()->all());
-        $this->assertSame($overview->doanhThu()['doanhThu'], $overview->bieuDoDoanhThu()->sum('tien'));
+        $this->assertSame(300000, (new OverviewService('2026-12-01', '2026-12-02'))->doanhThu());
+        $this->assertSame(-100000, (new OverviewService('2026-12-03', '2026-12-03'))->doanhThu());
+        $this->assertSame(200000, (new OverviewService('2026-12-01', '2026-12-03'))->doanhThu());
     }
 
-    public function test_chart_switches_to_months_after_31_days(): void
+    public function test_new_customers_are_counted_by_the_current_month(): void
     {
-        $this->order('2026-11-30', '2026-12-11', 1, 1);
+        foreach (['2026-11-30 23:59:59', '2026-12-01 00:00:00', '2026-12-20 09:00:00'] as $ngay) {
+            DB::table('nguoidung')->insert(['Ho' => 'Phạm', 'Ten' => 'Khách', 'VaiTro' => 'KhachHang', 'NgayTao' => $ngay]);
+        }
+        DB::table('nguoidung')->insert(['Ho' => 'Lê', 'Ten' => 'Nhân viên', 'VaiTro' => 'NhanVien', 'NgayTao' => '2026-12-05 09:00:00']);
 
-        $this->assertCount(31, (new OverviewService('2026-12-01', '2026-12-31'))->bieuDoDoanhThu());
-        $this->assertSame([['nhan' => '11/2026', 'tien' => 0], ['nhan' => '12/2026', 'tien' => 100000]],
-            (new OverviewService('2026-11-30', '2026-12-31'))->bieuDoDoanhThu()->all());
-        // Khoảng quá dài chỉ vẽ từ đầu năm có đơn đầu tiên.
-        $this->assertCount(12, (new OverviewService('1900-01-01', '2026-12-31'))->bieuDoDoanhThu());
+        // Đổi ngày lọc không làm thay đổi số khách mới.
+        $this->assertSame(2, (new OverviewService('2026-10-01', '2026-10-31'))->khachHangMoi());
+        $this->get(route('admin.overview'))->assertOk()->assertSee('Khách hàng mới');
+
+        Carbon::setTestNow('2027-01-01 00:00:00');
+        $this->assertSame(0, (new OverviewService('2026-12-01', '2026-12-31'))->khachHangMoi());
     }
 
-    public function test_orders_exclude_exchanges_and_report_cancel_rate(): void
+    public function test_orders_exclude_exchanges(): void
     {
         foreach (['HoanThanh', 'ChoXacNhan', 'DaHuy'] as $trangThai) {
             $this->order('2026-12-05', null, 1, 1, ['TrangThai' => $trangThai]);
@@ -89,7 +88,6 @@ class OverviewServiceTest extends TestCase
         $donHang = (new OverviewService('2026-12-01', '2026-12-31'))->donHang();
 
         $this->assertSame(3, $donHang['tong']);
-        $this->assertSame(33.3, $donHang['tyLeHuy']);
         $this->assertSame(3, array_sum(array_column($donHang['theoTrangThai'], 'count')));
     }
 
@@ -104,33 +102,20 @@ class OverviewServiceTest extends TestCase
         $overview = new OverviewService('2026-12-01', '2026-12-31');
 
         $this->assertSame([
-            ['ten' => 'Thỏ bông', 'daBan' => 4, 'tien' => 400000],
-            ['ten' => 'Gấu bông', 'daBan' => 2, 'tien' => 200000],
+            ['ten' => 'Thỏ bông', 'daBan' => 4],
+            ['ten' => 'Gấu bông', 'daBan' => 2],
         ], $overview->sanPhamBanChay()->all());
-        $this->assertSame(['ten' => 'Mèo bông', 'daBan' => 0, 'tien' => 0], $overview->sanPhamBanCham()->first());
+        $this->assertSame(['ten' => 'Mèo bông', 'daBan' => 0], $overview->sanPhamBanCham()->first());
     }
 
-    public function test_previous_period_has_the_same_length(): void
-    {
-        $this->order('2026-12-08', '2026-12-08', 1, 2);
-        $this->order('2026-12-15', '2026-12-15', 1, 3);
-        // Ngoài kỳ trước 04/12 - 10/12.
-        $this->order('2026-12-03', '2026-12-03', 1, 9);
-        $soSanh = (new OverviewService('2026-12-11', '2026-12-17'))->tongQuan()['soVoiKyTruoc'];
-
-        $this->assertSame(['doanhThu' => 50.0, 'tongDonHang' => 0.0, 'khachHangMoi' => null], $soSanh);
-    }
-
-    public function test_page_shows_new_sections_and_working_stock_links(): void
+    public function test_page_shows_revenue_and_working_stock_links(): void
     {
         DB::table('bienthe')->insert(['SanPhamID' => 1, 'MauSac' => 'Nâu', 'KichThuoc' => '30cm', 'SoLuong' => 2, 'SoLuongTamGiu' => 3, 'LuongTonKhoThap' => 5]);
         $order = $this->order('2026-12-18', '2026-12-18', 1, 3);
         $this->returnItem($order, 1, 'TraHang', '2026-12-19', 100000);
 
         $this->get(route('admin.overview', ['tu_ngay' => '14/12/2026', 'den_ngay' => '20/12/2026']))->assertOk()
-            ->assertSee('Đang xem')->assertSee('200.000₫')->assertSee('18/12: 300.000₫')->assertSee('19/12: -100.000₫')
-            ->assertSee('Tỷ lệ hủy: 0%')->assertSee('Chưa có dữ liệu so sánh')->assertSee('Hết hàng')
-            ->assertSee('class="active"', false)
+            ->assertSee('Đang xem')->assertSee('200.000₫')->assertSee('Hết hàng')
             ->assertSee(route('admin.inventory.index', ['tinh_trang' => 'HetHang']))
             ->assertDontSee('href="#"', false);
     }
@@ -138,7 +123,7 @@ class OverviewServiceTest extends TestCase
     public function test_page_handles_empty_and_invalid_ranges(): void
     {
         $this->get(route('admin.overview'))->assertOk()->assertSee('21/11/2026')
-            ->assertSee('Chưa có doanh thu trong khoảng thời gian này.')->assertDontSee('Khoảng thời gian không hợp lệ');
+            ->assertDontSee('Khoảng thời gian không hợp lệ');
 
         foreach ([['tu_ngay' => '31/02/2026'], ['tu_ngay' => '20/12/2026', 'den_ngay' => '01/12/2026'],
             ['den_ngay' => '01/01/2027'], ['tu_ngay' => ['x']]] as $ngay) {

@@ -12,7 +12,7 @@ class CustomerPasswordResetService
     public function sendLink(string $email): void
     {
         $user = NguoiDung::query()->where('Email', $email)->first();
-        if (!$user || $user->TrangThai !== 'HoatDong') {
+        if (!$user || $user->TrangThai !== 'HoatDong') {  //Email không tồn tại hoặc tài khoản bị khóa thì dừng
             return;
         }
 
@@ -23,12 +23,18 @@ class CustomerPasswordResetService
         ]);
       // gửi token xac thuc dên email
         $link = route('password.reset', ['token' => $token, 'email' => $user->Email]);
-        Mail::send('emails.customer.reset-password', [
-            'name' => $user->Ho . ' ' . $user->Ten,
-            'link' => $link,
-        ], function ($message) use ($user) {
-            $message->to($user->Email)->subject('Dollie - Yêu cầu đặt lại mật khẩu');
-        });
+
+        // Gửi lỗi thì chỉ ghi log. Không báo riêng cho khách để tránh lộ email nào đã đăng ký.
+        try {
+            Mail::send('emails.customer.reset-password', [
+                'name' => $user->Ho . ' ' . $user->Ten,
+                'link' => $link,
+            ], function ($message) use ($user) {
+                $message->to($user->Email)->subject('Dollie - Yêu cầu đặt lại mật khẩu');
+            });
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public function hasValidToken(string $email, string $token): bool
@@ -56,6 +62,8 @@ class CustomerPasswordResetService
                 'NgayCapNhat' => now(),
             ]) === 1;
     }
+
+    //Tìm người dùng có đúng email
 
     private function findUserForToken(string $email, string $token): ?NguoiDung
     {

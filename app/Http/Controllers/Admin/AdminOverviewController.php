@@ -39,9 +39,7 @@ class AdminOverviewController extends Controller
             'tuNgayForm' => $this->giaTriONhap($request, 'tu_ngay', $tuNgay),
             'denNgayForm' => $this->giaTriONhap($request, 'den_ngay', $denNgay),
             'dateRangeError' => $khoangNgay ? null : 'Khoảng thời gian không hợp lệ',
-            'chonNhanh' => $this->chonNhanh($tuNgay, $denNgay),
             'thongKe' => $overview->tongQuan(),
-            'bieuDo' => $overview->bieuDoDoanhThu(),
             'sanPhamSapHet' => $overview->tonKhoThap(),
             'sanPhamBanChay' => $overview->sanPhamBanChay(),
             'sanPhamBanCham' => $overview->sanPhamBanCham(),
@@ -88,26 +86,6 @@ class AdminOverviewController extends Controller
         $giaTri = $request->input($o);
 
         return is_string($giaTri) ? $giaTri : $macDinh->format('d/m/Y');
-    }
-
-    private function chonNhanh(Carbon $tuNgay, Carbon $denNgay): array
-    {
-        $homNay = now()->startOfDay();
-
-        return collect([
-            'Hôm nay' => $homNay->copy(),
-            '7 ngày' => $homNay->copy()->subDays(6),
-            '30 ngày' => $homNay->copy()->subDays(29),
-            'Tháng này' => $homNay->copy()->startOfMonth(),
-            'Năm nay' => $homNay->copy()->startOfYear(),
-        ])->map(fn (Carbon $tu, string $nhan) => [
-            'nhan' => $nhan,
-            'url' => route('admin.overview', [
-                'tu_ngay' => $tu->format('d/m/Y'),
-                'den_ngay' => $homNay->format('d/m/Y'),
-            ]),
-            'dangChon' => $tu->isSameDay($tuNgay) && $homNay->isSameDay($denNgay),
-        ])->values()->all();
     }
 
     /*

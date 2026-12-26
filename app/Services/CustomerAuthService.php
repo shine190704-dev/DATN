@@ -46,6 +46,7 @@ class CustomerAuthService
         return NguoiDung::query()->findOrFail($id);
     }
 
+    // check so mật khẩu với bản băm đã lưu. 
     public function matchCredentials(string $email, string $password): ?NguoiDung
     {
         $user = NguoiDung::query()->where('Email', $email)->first();

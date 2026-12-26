@@ -30,8 +30,6 @@ class HomeController extends Controller
             ->leftJoinSub(NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'SanPham.SanPhamID')
             ->where('SanPham.TrangThai', 'HoatDong')
 
-            
-
             // Ưu tiên sản phẩm bán nhiều nhất
             ->orderByRaw('COALESCE(ban.daBan, 0) DESC')
 

@@ -214,7 +214,7 @@ class AuthController extends Controller
             ->with('success', 'Nếu tài khoản đủ điều kiện, email xác thực sẽ được gửi. Vui lòng kiểm tra hộp thư.');
     }
 
-
+// Kiểm tra email đúng định dạng rồi gọi service sendLink().
 
     public function sendResetLink(Request $request): RedirectResponse
     {
@@ -227,9 +227,12 @@ class AuthController extends Controller
 
         $this->passwordReset->sendLink($data['email']);
 
-        return back()->with('success', 'Nếu email tồn tại trong hệ thống, '
+        return back()->with('success', 'Nếu email đã đăng ký trong hệ thống, '
             . 'liên kết đặt lại mật khẩu đã được gửi đến hộp thư của bạn.');
     }
+
+
+
 
     public function showResetPassword(Request $request, String $token): View|RedirectResponse
     {
@@ -241,6 +244,8 @@ class AuthController extends Controller
         return $this->authView('reset-password', compact('token', 'email'));
     }
 
+
+    
     public function resetPassword(Request $request): RedirectResponse
     {
         $data = $request->validate([

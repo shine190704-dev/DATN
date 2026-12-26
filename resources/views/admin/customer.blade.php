@@ -29,6 +29,10 @@
             <div class="customer-stat-info"><span>Đã khóa</span><strong>{{ number_format($statistics['locked'], 0, ',', '.') }}</strong></div>
             <div class="customer-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div>
         </div>
+        <div class="customer-stat-card">
+            <div class="customer-stat-info"><span>Khách hàng mới</span><strong>{{ number_format($statistics['new'], 0, ',', '.') }}</strong></div>
+            <div class="customer-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M4 20v-2a6 6 0 0 1 12 0v2M19 8v6M16 11h6"/></svg></div>
+        </div>
     </div>
 
     {{-- ========================================
@@ -91,7 +95,33 @@
 
         </div>
 
+        <div class="customer-date-filter" role="group" aria-label="Lọc theo ngày đăng ký">
+
+            <input type="date"
+                   name="tu_ngay"
+                   id="customerTuNgay"
+                   aria-label="Đăng ký từ ngày"
+                   value="{{ $tuNgay }}">
+
+            <label for="customerDenNgay">đến</label>
+            <input type="date"
+                   name="den_ngay"
+                   id="customerDenNgay"
+                   value="{{ $denNgay }}">
+
+            <button type="submit" class="customer-filter-btn">Lọc</button>
+
+            @if ($keyword !== '' || $status || $tuNgay || $denNgay || $dateError)
+                <a href="{{ route('admin.customer.index') }}" class="customer-filter-clear">Xóa lọc</a>
+            @endif
+
+        </div>
+
     </form>
+
+    @if ($dateError)
+        <p class="customer-filter-error" role="alert">{{ $dateError }}</p>
+    @endif
 
     {{-- Thông báo thao tác thành công --}}
 

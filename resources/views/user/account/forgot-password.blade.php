@@ -8,7 +8,7 @@
 
     <section class="auth-box" aria-labelledby="forgot-password-title">
 
-        <h2 id="forgot-password-title">ĐĂNG NHẬP</h2>
+        <h2 id="forgot-password-title">QUÊN MẬT KHẨU</h2>
 
         <form action="{{ route('password.email') }}" method="POST">
             @csrf
