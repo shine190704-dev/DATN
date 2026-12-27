@@ -196,6 +196,8 @@ document.addEventListener('DOMContentLoaded', function () {
         badge.hidden = Number(count) < 1;
     }
 
+     //GIỎ HÀNG
+
     addCartButton?.addEventListener('click', async function () {
         if (!selectedVariant) {
             showCartToast('Sản phẩm chưa có biến thể để thêm vào giỏ.');
@@ -253,11 +255,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     buyNowButton?.addEventListener('click', function () {
 
-        console.log('Đã bấm Mua ngay');
-        console.log('Biến thể:', selectedVariant);
-        console.log('Số lượng:', selectedQuantity);
-        console.log('Tồn kho:', selectedStock);
-
         if (!selectedVariant) {
             showCartToast('Vui lòng chọn biến thể sản phẩm.');
             return;
@@ -275,8 +272,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const checkoutUrl = buyNowButton.dataset.checkoutUrl;
 
-        console.log('Checkout URL:', checkoutUrl);
-
         if (!checkoutUrl) {
             showCartToast('Không tìm thấy trang thanh toán.');
             return;
@@ -288,8 +283,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         const finalUrl = checkoutUrl + '?' + params.toString();
-
-        console.log('Chuyển đến:', finalUrl);
 
         window.location.href = finalUrl;
     });

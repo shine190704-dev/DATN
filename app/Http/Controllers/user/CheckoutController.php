@@ -538,15 +538,6 @@ $subtotal = $items->sum(function ($item) {
 
         // =====================================================
         // KIỂM TRA TỒN KHO + KHÓA BIẾN THỂ
-        //
-        // SoLuong:
-        //     Tồn kho thực tế
-        //
-        // SoLuongTamGiu:
-        //     Số lượng đang tạm giữ cho các đơn chưa trừ kho
-        //
-        // Số lượng có thể mua:
-        //
         // SoLuong - SoLuongTamGiu
         // =====================================================
 

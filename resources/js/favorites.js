@@ -89,7 +89,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             ? 'Bỏ khỏi yêu thích'
                             : 'Thêm vào yêu thích'
                     );
-
+//Nếu đang ở trang yêu thích mà bỏ tim, thẻ sản phẩm biến mất luôn
                     if (
                         !data.favorite &&
                         button.dataset.removeOnUnfavorite === 'true'

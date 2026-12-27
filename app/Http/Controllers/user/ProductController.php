@@ -10,110 +10,14 @@ use App\Models\DanhSachYeuThich;
 use App\Models\HinhAnhSanPham;
 use App\Models\SanPham;
 use App\Http\Controllers\Controller;
-use App\Services\NetSales;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
     // =========================
-    // TÌM KIẾM SẢN PHẨM
-    // =========================
-    // =========================
-// TÌM KIẾM SẢN PHẨM
-// =========================
-public function search(Request $request)
-{
-    $keyword = trim((string) $request->query('keyword', ''));
-
-    $products = SanPham::query()->from('SanPham')
-        ->leftJoinSub(NetSales::byProduct(), 'ban', 'ban.SanPhamID', '=', 'SanPham.SanPhamID')
-        ->leftJoin('HinhAnhSanPham', function ($join) {
-            $join->on(
-                'SanPham.SanPhamID',
-                '=',
-                'HinhAnhSanPham.SanPhamID'
-            )->where('HinhAnhSanPham.AnhDaiDien', 1);
-        })
-
-        // LẤY ĐIỂM ĐÁNH GIÁ
-        ->leftJoin('DanhGia as dg', function ($join) {
-            $join->on(
-                'SanPham.SanPhamID',
-                '=',
-                'dg.SanPhamID'
-            )->where(
-                'dg.TrangThai',
-                'HienThi'
-            );
-        })
-
-        ->where('SanPham.TrangThai', 'HoatDong')
-
-        ->when($keyword !== '', function ($query) use ($keyword) {
-            $query->where(function ($productQuery) use ($keyword) {
-                $productQuery
-                    ->where(
-                        'SanPham.TenSanPham',
-                        'like',
-                        '%' . $keyword . '%'
-                    )
-                    ->orWhere(
-                        'SanPham.SanPhamID',
-                        $keyword
-                    );
-            });
-        })
-
-        ->select(
-            'SanPham.*',
-            'HinhAnhSanPham.DuongDanAnh as HinhAnh',
-
-            // Điểm trung bình
-            DB::raw(
-                'COALESCE(AVG(dg.DiemDanhGia), 0) as DiemTrungBinh'
-            ),
-
-            // Số lượt đánh giá
-            DB::raw(
-                'COUNT(dg.DanhGiaID) as SoLuotDanhGia'
-            )
-        )
-
-        ->groupBy(
-            'SanPham.SanPhamID',
-            'HinhAnhSanPham.DuongDanAnh'
-        )
-
-        ->orderByRaw('COALESCE(MAX(ban.daBan), 0) DESC')
-        ->get();
-
-
-    $favoriteProductIds = session()->has('NguoiDungID')
-        ? DanhSachYeuThich::query()->from('danhsachyeuthich')
-            ->where(
-                'NguoiDungID',
-                session('NguoiDungID')
-            )
-            ->pluck('SanPhamID')
-        : collect();
-
-
-    return view(
-        'user.products.product-search',
-        compact(
-            'keyword',
-            'products',
-            'favoriteProductIds'
-        )
-    );
-}
-
-
-    // =========================
     // CHI TIẾT SẢN PHẨM
     // =========================
-    public function detail($id)
+    public function detail(int $id)
     {
         // =========================
         // LẤY THÔNG TIN SẢN PHẨM

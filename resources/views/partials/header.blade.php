@@ -11,7 +11,6 @@
         </div>
 
         
-
         <!-- LOGO Ở GIỮA -->
         <a href="/" class="header-logo">
             <img src="{{ asset('images/ICONS/logo.png') }}" alt="Dollie">

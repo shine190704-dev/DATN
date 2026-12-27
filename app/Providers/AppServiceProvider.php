@@ -25,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::defaultStringLength(191);
         AdminAuditObserver::register();
-
+//cộng các số lượng trong session và gửi cho mọi trang.
         View::composer('*', function ($view) {
             $view->with('cartCount', array_sum(session('shopping_cart', [])));
         });

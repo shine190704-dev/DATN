@@ -192,6 +192,41 @@
 }
 
 
+.cart-quantity-btn:disabled {
+    color: #B8C4BF;
+    cursor: not-allowed;
+}
+
+
+/* =========================================
+   VƯỢT TỒN KHO
+========================================= */
+
+.cart-item.is-over-stock {
+    background: #F4F4F4;
+}
+
+.cart-item.is-over-stock .cart-product-image,
+.cart-item.is-over-stock .cart-item-size,
+.cart-item.is-over-stock .cart-item-color,
+.cart-item.is-over-stock .cart-item-price,
+.cart-item.is-over-stock .cart-item-total {
+    opacity: 0.45;
+    filter: grayscale(1);
+}
+
+.cart-item.is-over-stock .cart-product-name {
+    color: #7D8682;
+}
+
+.cart-stock-warning {
+    margin: 4px 0 0;
+    color: #B3372F;
+    font-size: 12px;
+    text-transform: none;
+}
+
+
 /* =========================================
    REMOVE
 ========================================= */
@@ -293,9 +328,22 @@
 }
 
 
+.cart-checkout-btn.is-disabled {
+    background: #C9CFCC;
+    cursor: not-allowed;
+}
+
+
 /* =========================================
    EMPTY CART
 ========================================= */
+
+.cart-notice {
+    margin: 0 0 20px;
+    text-align: center;
+    color: #805F16;
+    font-size: 14px;
+}
 
 .cart-empty {
     display: flex;

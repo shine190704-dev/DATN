@@ -15,6 +15,12 @@
         Giỏ hàng của bạn ({{ $items->sum('SoLuong') }})
     </h1>
 
+    @if($soMonDaBo > 0)
+        <p class="cart-notice" role="status">
+            Đã bỏ {{ $soMonDaBo }} sản phẩm ngừng bán khỏi giỏ hàng.
+        </p>
+    @endif
+
     @if($items->count() > 0)
 
         <div class="cart-table">
@@ -59,6 +65,7 @@
                     class="cart-item"
                     data-cart-variant-id="{{ $item->BienTheID }}"
                     data-unit-price="{{ $item->GiaBienThe }}"
+                    data-available="{{ $item->ConLai }}"
                 >
 
                     {{-- SẢN PHẨM --}}
@@ -79,6 +86,7 @@
 
                         <div class="cart-product-name">
                             {{ $item->TenSanPham }}
+                            <p class="cart-stock-warning" role="status" hidden></p>
                         </div>
 
                     </div>

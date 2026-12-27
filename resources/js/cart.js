@@ -69,13 +69,52 @@ document.addEventListener('DOMContentLoaded', function () {
 		const data = await response.json();
 
 		if (!response.ok || !data.success) {
-			throw new Error(data.message || 'Không thể cập nhật giỏ hàng.');
+			const error = new Error(data.message || 'Không thể cập nhật giỏ hàng.');
+			error.conLai = data.conLai;
+			throw error;
 		}
 
 		return data;
 	}
 
+	// Làm xám và cảnh báo món vượt tồn kho, khóa nút thanh toán cho đến khi khách sửa xong.
+	function refreshStockState() {
+		let hasStockProblem = false;
+
+		cartPage.querySelectorAll('.cart-item').forEach(function (item) {
+			const available = Number(item.dataset.available);
+			const quantity = Number(item.querySelector('.cart-quantity').textContent.trim());
+			const overStock = quantity > available;
+			const warning = item.querySelector('.cart-stock-warning');
+
+			item.classList.toggle('is-over-stock', overStock);
+			item.querySelector('.cart-quantity-increase').disabled = quantity >= available;
+			item.querySelector('.cart-quantity-decrease').disabled = quantity <= 1 || available === 0;
+			warning.hidden = !overStock;
+			warning.textContent = available === 0
+				? 'Hết hàng, vui lòng xóa khỏi giỏ.'
+				: 'Chỉ còn ' + available + ' sản phẩm, vui lòng giảm số lượng.';
+
+			hasStockProblem = hasStockProblem || overStock;
+		});
+
+		const checkoutButton = cartPage.querySelector('.cart-checkout-btn');
+
+		if (checkoutButton) {
+			checkoutButton.classList.toggle('is-disabled', hasStockProblem);
+			checkoutButton.setAttribute('aria-disabled', String(hasStockProblem));
+		}
+	}
+
+	refreshStockState();
+
 	cartPage.addEventListener('click', async function (event) {
+		if (event.target.closest('.cart-checkout-btn.is-disabled')) {
+			event.preventDefault();
+			showToast('Vui lòng điều chỉnh các sản phẩm vượt quá số lượng trong kho.');
+			return;
+		}
+
 		const quantityButton = event.target.closest('.cart-quantity-btn');
 		const removeButton = event.target.closest('.cart-remove-btn');
 
@@ -158,7 +197,7 @@ document.addEventListener('DOMContentLoaded', function () {
 				if (!quantityElement) {
 					throw new Error('Không tìm thấy số lượng sản phẩm.');
 				}
-
+//tính số lượng mới. Đang là 1 mà bấm − thì không làm gì.
 			const currentQuantity = Number(quantityElement.textContent.trim());
 			const nextQuantity = quantityButton.dataset.action === 'increase'
 				? currentQuantity + 1
@@ -172,8 +211,9 @@ document.addEventListener('DOMContentLoaded', function () {
 				BienTheID: itemId,
 				SoLuong: nextQuantity
 			});
-
+			//thành tiền và tổng tiền ngay trên trang
 			quantityElement.textContent = nextQuantity;
+			item.dataset.available = data.conLai;
 
 			const unitPrice = Number(item.dataset.unitPrice);
 			const itemTotal = item.querySelector('[data-item-total]');
@@ -198,9 +238,14 @@ document.addEventListener('DOMContentLoaded', function () {
 			updateCartBadge(data.cartCount);
 			updateCartTitle(data.cartCount);
 		} catch (error) {
+			if (error.conLai !== undefined) {
+				item.dataset.available = error.conLai;
+			}
+
 			showToast(error.message);
 		} finally {
 			button.disabled = false;
+			refreshStockState();
 		}
 	});
 });

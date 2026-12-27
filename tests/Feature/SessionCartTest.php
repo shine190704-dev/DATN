@@ -84,6 +84,49 @@ class SessionCartTest extends TestCase
         $this->assertSame([], session('shopping_cart'));
     }
 
+    public function test_quantity_can_be_lowered_step_by_step_after_stock_drops(): void
+    {
+        DB::table('BienThe')->where('BienTheID', 1)->update(['SoLuong' => 3]);
+        $this->withSession(['shopping_cart' => [1 => 5]]);
+        $update = fn (int $quantity) => $this->postJson(route('cart.update'), ['BienTheID' => 1, 'SoLuong' => $quantity]);
+
+        $update(6)->assertStatus(422)->assertJsonPath('conLai', 3);
+        $update(5)->assertStatus(422);
+        $update(4)->assertOk()->assertJsonPath('conLai', 3);
+        $update(3)->assertOk()->assertJsonPath('cartCount', 3);
+        $update(4)->assertStatus(422);
+        $this->assertSame([1 => 3], session('shopping_cart'));
+
+        DB::table('BienThe')->where('BienTheID', 1)->update(['SoLuong' => 0]);
+        $update(2)->assertStatus(422)->assertJsonPath('conLai', 0);
+    }
+
+    public function test_opening_the_cart_removes_discontinued_products(): void
+    {
+        Schema::create('danhmuc', function (Blueprint $table) {
+            $table->increments('DanhMucID');
+            $table->string('TenDanhMuc');
+            $table->string('TrangThai');
+        });
+        Schema::create('HinhAnhSanPham', function (Blueprint $table) {
+            $table->increments('HinhAnhSanPhamID');
+            $table->unsignedInteger('SanPhamID');
+            $table->string('DuongDanAnh');
+            $table->boolean('AnhDaiDien');
+        });
+        DB::table('SanPham')->insert(['TenSanPham' => 'Gấu ngừng bán', 'TrangThai' => 'NgungHoatDong']);
+        DB::table('BienThe')->insert(['SanPhamID' => 2, 'GiaBienThe' => 50000, 'SoLuong' => 5]);
+
+        $this->withoutVite()->withSession(['shopping_cart' => [1 => 2, 2 => 1]])
+            ->get(route('cart.index'))->assertOk()
+            ->assertSee('Áo mẫu')->assertDontSee('Gấu ngừng bán')
+            ->assertSee('Đã bỏ 1 sản phẩm ngừng bán khỏi giỏ hàng.')
+            ->assertSee('<span class="cart-count-badge">2</span>', false)
+            ->assertSessionHas('shopping_cart', [1 => 2]);
+
+        $this->get(route('cart.index'))->assertOk()->assertDontSee('ngừng bán khỏi giỏ hàng');
+    }
+
     public function test_checkout_requires_login_and_preserves_return_destination(): void
     {
         $this->get(route('checkout.index'))

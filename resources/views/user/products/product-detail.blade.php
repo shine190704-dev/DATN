@@ -158,22 +158,6 @@
         </h2>
     </div>
 
-    @php
-        $reviews = DB::table('DanhGia as dg')
-            ->join('NguoiDung as nd', 'nd.NguoiDungID', '=', 'dg.NguoiDungID')
-            ->where('dg.SanPhamID', $product->SanPhamID)
-            ->where('dg.TrangThai', 'HienThi')
-            ->select(
-                'dg.DiemDanhGia',
-                'dg.BinhLuan',
-                'dg.NgayTao',
-                'nd.Ho',
-                'nd.Ten'
-            )
-            ->orderByDesc('dg.DanhGiaID')
-            ->get();
-    @endphp
-
     @forelse($reviews as $review)
 
         <div class="product-review-item">
