@@ -207,9 +207,11 @@ class StockService
             if ($stockDelta !== 0) {
                 $variant->SoLuong = (int) $variant->SoLuong + $stockDelta * $quantity;
             }
+            // 5 +(-1x2) = 3
             if ($heldDelta !== 0) {
-                $variant->SoLuongTamGiu = (int) $variant->SoLuongTamGiu + $heldDelta * $quantity;
+                $variant->SoLuongTamGiu = (int) $variant->SoLuongTamGiu + $heldDelta * $quantity; 
             }
+
             if ((int) $variant->SoLuong < 0 || (int) $variant->SoLuongTamGiu < 0) {
                 return false;
             }

@@ -34,12 +34,13 @@
             {{-- THÊM ĐỊA CHỈ --}}
             @if($addresses->count() < 5)
 
-                <a
-                    href="{{ route('address.create') }}"
+                <button
+                    type="button"
                     class="btn-add-address"
+                    data-address-add
                 >
                     + Thêm địa chỉ
-                </a>
+                </button>
 
             @endif
 
@@ -63,27 +64,6 @@
 
             <div class="alert alert-error">
                 {{ session('error') }}
-            </div>
-
-        @endif
-
-
-        @if($errors->any())
-
-            <div class="alert alert-error">
-
-                <ul>
-
-                    @foreach($errors->all() as $error)
-
-                        <li>
-                            {{ $error }}
-                        </li>
-
-                    @endforeach
-
-                </ul>
-
             </div>
 
         @endif
@@ -149,7 +129,6 @@
                                     action="{{ route('address.default', $address->DiaChiNguoiDungID) }}"
                                     method="POST"
                                     class="set-default-form"
-                                    data-default-form
                                 >
 
                                     @csrf
@@ -158,7 +137,7 @@
                                     <button
                                         type="button"
                                         class="btn-default"
-                                        data-default-button
+                                        data-confirm="Bạn có muốn đặt địa chỉ này làm mặc định không?"
                                     >
                                         Đặt làm mặc định
                                     </button>
@@ -169,12 +148,14 @@
 
 
                             {{-- SỬA --}}
-                            <a
-                                href="{{ route('address.edit', $address->DiaChiNguoiDungID) }}"
+                            <button
+                                type="button"
                                 class="btn-edit"
+                                data-address-edit="{{ json_encode($address->only(['DiaChiNguoiDungID', 'TenNguoiNhan', 'SoDienThoai', 'DiaChi', 'ThanhPho'])) }}"
+                                data-update-url="{{ route('address.update', $address->DiaChiNguoiDungID) }}"
                             >
                                 Sửa
-                            </a>
+                            </button>
 
 
                             {{-- XÓA --}}
@@ -183,15 +164,15 @@
                                 <form
                                     action="{{ route('address.destroy', $address->DiaChiNguoiDungID) }}"
                                     method="POST"
-                                    onsubmit="return confirm('Bạn có chắc muốn xóa địa chỉ này không?')"
                                 >
 
                                     @csrf
                                     @method('DELETE')
 
                                     <button
-                                        type="submit"
+                                        type="button"
                                         class="btn-delete"
+                                        data-confirm="Bạn có chắc muốn xóa địa chỉ này không?"
                                     >
                                         Xóa
                                     </button>
@@ -251,8 +232,12 @@
 </main>
 
 
+{{-- Popup thêm / sửa địa chỉ, dùng chung với trang thanh toán --}}
+@include('partials.address-form-dialog')
+
+
 {{-- =====================================================
-     POPUP XÁC NHẬN ĐỔI ĐỊA CHỈ MẶC ĐỊNH
+     POPUP XÁC NHẬN: ĐẶT MẶC ĐỊNH, XÓA
 ===================================================== --}}
 
 <dialog
@@ -262,9 +247,7 @@
 
     <div class="address-confirm-popup">
 
-        <p>
-            Bạn có muốn đổi địa chỉ mặc định mới thành địa chỉ này không?
-        </p>
+        <p id="addressConfirmMessage"></p>
 
         <div class="address-confirm-actions">
 
@@ -292,20 +275,6 @@
     </div>
 
 </dialog>
-
-
-{{-- =====================================================
-     FORM ẨN ĐỂ GỬI REQUEST
-===================================================== --}}
-
-<form
-    method="POST"
-    id="addressConfirmForm"
-    style="display: none;"
->
-    @csrf
-    @method('PATCH')
-</form>
 
 
 @endsection

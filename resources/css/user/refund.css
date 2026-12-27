@@ -144,7 +144,8 @@
 }
 
 .refund-status[data-status="HoanThanh"] {
-    background: #2F6F5B;
+    background: #C8EDB4;
+    color: #2F6F5B;
 }
 
 .refund-status[data-status="TuChoi"] {
@@ -320,6 +321,8 @@
     margin: 0 0 18px;
     font-size: 16px;
     font-weight: 700;
+    text-align: center;
+    text-transform: uppercase;
 }
 
 .refund-field {

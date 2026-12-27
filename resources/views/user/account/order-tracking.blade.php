@@ -20,6 +20,20 @@
             <h1 class="account-page-title">Theo dõi đơn hàng của bạn</h1>
         </div>
 
+        {{-- TÌM KIẾM ĐƠN HÀNG --}}
+        <form action="{{ route('tracking.index') }}" method="GET" class="order-search">
+            <input
+                type="text"
+                name="search"
+                value="{{ $search }}"
+                placeholder="Tìm mã đơn, tên sản phẩm, mã SKU..."
+                aria-label="Tìm mã đơn, tên sản phẩm hoặc mã SKU"
+            >
+            <button type="submit" aria-label="Tìm kiếm">
+                <span class="order-search-icon"></span>
+            </button>
+        </form>
+
         @forelse($orders as $order)
 
             @php
@@ -90,7 +104,7 @@
                                     <tr>
                                         <th>Sản phẩm</th>
                                         <th>Số lượng</th>
-                                        <th>Tổng tiên</th>
+                                        <th>Đơn giá</th>
                                         <th>Thành tiền</th>
                                     </tr>
                                 </thead>
@@ -173,7 +187,7 @@
         @empty
 
             <div class="order-tracking-empty">
-                <p>Bạn chưa có đơn hàng nào.</p>
+                <p>{{ $search !== '' ? 'Không tìm thấy đơn hàng phù hợp.' : 'Bạn chưa có đơn hàng nào.' }}</p>
             </div>
 
         @endforelse

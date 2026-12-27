@@ -19,6 +19,7 @@ class OrderTrackingController extends Controller
         }
 
         $nguoiDungID = session('NguoiDungID');
+        $search = trim((string) request('search', ''));
 
         // =========================
         // THÔNG TIN NGƯỜI DÙNG
@@ -42,6 +43,27 @@ class OrderTrackingController extends Controller
                 'DaHuy',
                 'Đã hủy'
             ])
+
+            // Tìm theo mã đơn, tên sản phẩm hoặc mã SKU
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%' . ltrim($search, '#') . '%';
+
+                $query->where(function ($match) use ($like) {
+                    $match->where('MaDonHang', 'like', $like)
+                        ->orWhereExists(function ($itemQuery) use ($like) {
+                            $itemQuery->selectRaw('1')
+                                ->from('chitietdonhang as ct')
+                                ->leftJoin('bienthe as bt', 'bt.BienTheID', '=', 'ct.BienTheID')
+                                ->leftJoin('sanpham as sp', 'sp.SanPhamID', '=', 'ct.SanPhamID')
+                                ->whereColumn('ct.DonHangID', 'DonHang.DonHangID')
+                                ->where(function ($item) use ($like) {
+                                    $item->where('ct.TenSanPham', 'like', $like)
+                                        ->orWhere('bt.MaSKU', 'like', $like)
+                                        ->orWhere('sp.MaSKU', 'like', $like);
+                                });
+                        });
+                });
+            })
             ->orderByDesc('DonHangID')
             ->get();
 
@@ -78,7 +100,8 @@ class OrderTrackingController extends Controller
             compact(
                 'user',
                 'danhMucs',
-                'orders'
+                'orders',
+                'search'
             )
         );
     }

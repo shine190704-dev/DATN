@@ -679,7 +679,7 @@
                             </strong>
                         </p>
                         <p>
-                            <span>Thời gian hoàn thành đơn hàng:</span>
+                            <span>Thời gian giao hàng thành công:</span>
                             <strong>
                                 {{ $order->ThoiGianDaGiao
                                     ? \Carbon\Carbon::parse($order->ThoiGianDaGiao)->format('d/m/Y H:i')

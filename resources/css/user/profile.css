@@ -223,8 +223,7 @@
     font-size: 18px;
 }
 
-.btn-add-address,
-.btn-save-address {
+.btn-add-address {
     border: 0;
     border-radius: 16px;
     background: #FFD45A;

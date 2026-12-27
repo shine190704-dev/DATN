@@ -93,7 +93,7 @@ class MyPromotionController extends Controller
                 'magiamgia.NgayHetHan',
             ])
             ->get();
-
+        //Đếm số lượng trên mỗi nhốm 
         $promotionCounts = [
             'all' => $allClaims->count(),
             'unused' => $allClaims->filter(

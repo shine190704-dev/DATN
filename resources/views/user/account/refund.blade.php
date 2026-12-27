@@ -37,7 +37,7 @@
             ->first();
 
     $productError = $errors->first('ChiTiets') ?: $errors->first('ChiTiets.*');
-    $selectedOrder = old('DonHangID', $preselect);
+    $selectedOrder = old('DonHangID');
     $description = old('MoTa');
 @endphp
 
@@ -98,18 +98,6 @@
             </div>
         @endif
 
-
-        {{-- ========================================
-             THÔNG BÁO ĐIỀU KIỆN ĐƠN HÀNG
-        ========================================= --}}
-
-        @if($notice)
-
-            <div class="refund-alert refund-alert-warning">
-                {{ $notice }}
-            </div>
-
-        @endif
 
         <form action="{{ route('refund.index') }}" method="GET" class="account-search">
             <input
@@ -305,7 +293,7 @@
     class="refund-dialog"
     id="refundDialog"
     aria-labelledby="refundDialogTitle"
-    data-auto-open="{{ ($errors->any() || filled($preselect)) ? '1' : '0' }}"
+    data-auto-open="{{ $errors->any() ? '1' : '0' }}"
 >
 
 
@@ -393,7 +381,7 @@
                             @selected(is_scalar($selectedOrder) && (string) $selectedOrder === (string) $o->DonHangID)
                         >
 
-                            {{ $o->Nhan }}
+                            {{ \Illuminate\Support\Str::limit($o->MaDonHang . ' - ' . $o->chiTiets->pluck('TenSanPham')->unique()->implode(', '), 70) }}
 
                         </option>
 
@@ -429,28 +417,22 @@
 
             @foreach($eligibleOrders as $o)
                 <template id="refund-products-{{ $o->DonHangID }}">
-                    @foreach($o->refundItems as $index => $item)
-                        @php
-                            $itemId = $item->ChiTietDonHangID;
-                            $quantityLimit = $item->SoLuongConDoiTra;
-                        @endphp
-                        @if($quantityLimit > 0)
-                            <div class="refund-product" data-refund-product>
-                                <button type="button" class="refund-product-select" data-refund-select
-                                    aria-pressed="false" aria-label="Chọn {{ $item->TenSanPham }} đổi trả">
-                                    @if($item->HinhAnh)
-                                        <img class="refund-product-image" src="{{ asset('images/' . $item->HinhAnh) }}" alt="">
-                                    @endif
-                                    <span>
-                                        <strong>{{ $item->TenSanPham }}</strong>
-                                        <small>Màu: {{ $item->MauSac ?: '—' }} · Kích thước: {{ $item->KichThuoc ?: '—' }}</small>
-                                        <small>Đã mua: {{ $item->SoLuong }}</small>
-                                    </span>
-                                </button>
-                                <input type="hidden" name="ChiTiets[{{ $index }}][ChiTietDonHangID]" value="{{ $itemId }}" disabled>
-                                <input type="hidden" name="ChiTiets[{{ $index }}][SoLuongDoiTra]" value="1" disabled>
-                            </div>
-                        @endif
+                    @foreach($o->chiTiets as $index => $item)
+                        <div class="refund-product" data-refund-product>
+                            <button type="button" class="refund-product-select" data-refund-select
+                                aria-pressed="false" aria-label="Chọn {{ $item->TenSanPham }} đổi trả">
+                                @if($item->HinhAnh)
+                                    <img class="refund-product-image" src="{{ asset('images/' . $item->HinhAnh) }}" alt="">
+                                @endif
+                                <span>
+                                    <strong>{{ $item->TenSanPham }}</strong>
+                                    <small>Màu: {{ $item->MauSac ?: '—' }} · Kích thước: {{ $item->KichThuoc ?: '—' }}</small>
+                                    <small>Đã mua: {{ $item->SoLuong }}</small>
+                                </span>
+                            </button>
+                            <input type="hidden" name="ChiTiets[{{ $index }}][ChiTietDonHangID]" value="{{ $item->ChiTietDonHangID }}" disabled>
+                            <input type="hidden" name="ChiTiets[{{ $index }}][SoLuongDoiTra]" value="1" disabled>
+                        </div>
                     @endforeach
                 </template>
             @endforeach

@@ -107,7 +107,7 @@ class OrderController extends Controller
             ->where('NguoiDungID', $nguoiDungID)
             ->select(
                 'TrangThai',
-                DB::raw('COUNT(*) as total')
+                DB::raw('COUNT(*) as total') // đếm số đơn  hàng
             )
             ->groupBy('TrangThai')
             ->pluck('total', 'TrangThai');
@@ -182,7 +182,7 @@ class OrderController extends Controller
         $items = ChiTietDonHang::query()->from('ChiTietDonHang')
             ->whereIn(
                 'DonHangID',
-                $orders->pluck('DonHangID')
+                $orders->pluck('DonHangID') //Lấy ra danh sách mã đơn
             )
 
             ->select(
@@ -214,7 +214,7 @@ class OrderController extends Controller
 
 
         // =====================================================
-        // GẮN SẢN PHẨM VÀO TỪNG ĐƠN
+        // GOM SẢN PHẨM VÀO TỪNG ĐƠN ĐÃ LỌC PHÍA TRÊN
         // =====================================================
 
         $orders->transform(function ($order) use ($items, $reviewedItems) {

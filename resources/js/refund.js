@@ -72,7 +72,7 @@
 
     // ========================================
     // TỰ ĐỘNG MỞ POPUP
-    // (khi có lỗi nhập liệu hoặc đi từ trang Đơn hàng của tôi)
+    // (khi có lỗi nhập liệu)
     // Giá trị lấy từ thuộc tính data-auto-open trên thẻ <dialog>
     // ========================================
 

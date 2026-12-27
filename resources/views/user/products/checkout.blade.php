@@ -8,8 +8,8 @@
 <main
     class="checkout-page"
     data-subtotal="{{ $subtotal }}"
-    data-toast-message="{{ $errors->first() ?: session('success') }}"
-    data-toast-type="{{ $errors->any() ? 'error' : 'success' }}"
+    data-toast-message="{{ $errors->first() ?: session('error', session('success')) }}"
+    data-toast-type="{{ $errors->any() || session('error') ? 'error' : 'success' }}"
 >
 
     <div class="checkout-container">
@@ -53,15 +53,12 @@
                     Địa chỉ giao hàng
                 </span>
 
-                @if($addresses->count() > 0)
+                {{-- Mở popup thêm địa chỉ, mỗi khách lưu tối đa 5 địa chỉ --}}
+                @if($addresses->count() > 0 && $addresses->count() < 5)
 
-                    <a href="{{ route('address.create', [
-                        'return_to' => 'checkout',
-                        'BienTheID' => request('BienTheID'),
-                        'SoLuong' => request('SoLuong'),
-                    ]) }}">
+                    <button type="button" data-address-add>
                         Thêm địa chỉ mới
-                    </a>
+                    </button>
 
                 @endif
 
@@ -537,6 +534,11 @@
     </div>
 
 </main>
+
+{{-- Popup đặt ngoài form đặt hàng, vì không được lồng form trong form --}}
+@if($addresses->count() > 0)
+    @include('partials.address-form-dialog', ['returnToCheckout' => true])
+@endif
 
 
 @endsection

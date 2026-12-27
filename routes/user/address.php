@@ -8,12 +8,6 @@ use App\Http\Controllers\user\Account\AddressController;
 Route::get('/so-dia-chi', [AddressController::class, 'index'])
     ->name('address.index');
 
-Route::get('/so-dia-chi/them', [AddressController::class, 'create'])
-    ->name('address.create');
-
-Route::get('/so-dia-chi/{id}/sua', [AddressController::class, 'edit'])
-    ->name('address.edit');
-
 
 // Thêm địa chỉ
 Route::post('/so-dia-chi', [AddressController::class, 'store'])

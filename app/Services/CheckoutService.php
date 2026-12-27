@@ -69,7 +69,8 @@ class CheckoutService
     {
         return Str::lower(Str::ascii(trim($city ?? ''))) === 'thanh pho ho chi minh' ? 0 : 35000;
     }
-
+    
+    // Tính tiền giảm giá theo phần trăm. Không vượt quá tổng tiền sản phẩm.
     public function discount(MaGiamGia $coupon, float $subtotal): float
     {
         return round($subtotal * $coupon->GiaTriGiam / 100);

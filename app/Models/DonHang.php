@@ -78,6 +78,13 @@ class DonHang extends LegacyModel
         return Schema::hasColumns('donhang', ['LoaiDonHang', 'YeuCauDoiTraID']);
     }
 
+    // Các sản phẩm trong đơn
+    public function chiTiets()
+    {
+        return $this->hasMany(ChiTietDonHang::class, 'DonHangID', 'DonHangID')
+            ->orderBy('ChiTietDonHangID');
+    }
+
     public function yeuCauDoiTra()
     {
         return $this->belongsTo(YeuCauDoiTra::class, 'YeuCauDoiTraID');

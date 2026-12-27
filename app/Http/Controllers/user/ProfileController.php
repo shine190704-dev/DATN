@@ -102,7 +102,7 @@ class ProfileController extends Controller
 
         if ($emailChanged) {
             $key = 'profile-email-change:' . $userId;
-
+            //Mỗi 60 giây chỉ được gửi 1 lần, tránh gửi liên tục
             if (!RateLimiter::attempt($key, 1, fn () => true, 60)) {
                 return back()->withErrors([
                     'Email' => 'Vui lòng chờ 60 giây trước khi gửi lại.',

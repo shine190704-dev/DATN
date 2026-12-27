@@ -307,38 +307,47 @@ class CheckoutPlaceOrderTest extends TestCase
     {
         $this->withSession(['NguoiDungID' => 1]);
         $buyNow = ['BienTheID' => 2, 'SoLuong' => 2];
-        $form = route('address.create', ['return_to' => 'checkout'] + $buyNow);
         $address = ['TenNguoiNhan' => 'An', 'SoDienThoai' => '0911111111', 'DiaChi' => '2 Đường B', 'ThanhPho' => 'Tỉnh Tây Ninh'];
 
-        $this->get(route('checkout.index', $buyNow))->assertOk()->assertSee($form);
-        $this->get($form)->assertOk()
+        // Bấm "Thêm địa chỉ mới" mở popup ngay trên trang, không sang trang khác
+        $this->get(route('checkout.index', $buyNow))->assertOk()
+            ->assertSee('data-address-add', false)
+            ->assertSee('id="addressFormDialog"', false)
+            ->assertDontSee('data-has-error', false)
             ->assertSee('name="return_to" value="checkout"', false)
             ->assertSee('name="BienTheID" value="2"', false)
-            ->assertSee('name="SoLuong" value="2"', false)
-            ->assertSee(route('checkout.index', $buyNow));
+            ->assertSee('name="SoLuong" value="2"', false);
         $this->post(route('address.store'), $address + ['return_to' => 'checkout'] + $buyNow)
             ->assertRedirect(route('checkout.index', $buyNow));
         $this->assertSame(1, DB::table('diachinguoidung')->where('SoDienThoai', '0911111111')->count());
 
-        $this->get(route('address.create'))->assertOk()->assertDontSee('name="return_to"', false);
+        $this->get(route('address.index'))->assertOk()->assertDontSee('name="return_to"', false);
         $this->post(route('address.store'), $address)->assertRedirect(route('address.index'));
     }
 
-    public function test_add_address_page_shows_why_the_address_was_not_saved(): void
+    public function test_checkout_address_popup_shows_why_the_address_was_not_saved(): void
     {
-        $address = ['TenNguoiNhan' => 'An', 'SoDienThoai' => '0911111111', 'DiaChi' => '2 Đường B', 'ThanhPho' => 'Tỉnh Tây Ninh'];
+        $checkout = route('checkout.index', ['BienTheID' => 2, 'SoLuong' => 2]);
+        $address = ['DiaChiNguoiDungID' => '', 'TenNguoiNhan' => 'An', 'SoDienThoai' => '0911111111', 'DiaChi' => '2 Đường B', 'ThanhPho' => 'Tỉnh Tây Ninh', 'return_to' => 'checkout'];
         $submit = fn (array $data) => $this->withSession(['NguoiDungID' => 1])->followingRedirects()
-            ->from(route('address.create'))->post(route('address.store'), $data)->assertOk();
+            ->from($checkout)->post(route('address.store'), $data)->assertOk();
 
-        $submit(['SoDienThoai' => '123'] + $address)->assertSee('Số điện thoại phải gồm 10 số và bắt đầu bằng số 0.');
+        $submit(['SoDienThoai' => '123'] + $address)
+            ->assertSee('data-has-error', false)
+            ->assertSee('value="123"', false)
+            ->assertSee('Số điện thoại phải gồm 10 số và bắt đầu bằng số 0.');
+
+        // Lỗi đặt hàng thì không mở popup địa chỉ
+        $this->from($checkout)->post(route('checkout.placeOrder'), ['PhuongThucThanhToan' => 'cod'])
+            ->assertSessionHasErrors('DiaChiNguoiDungID');
+        $this->get($checkout)->assertOk()->assertDontSee('data-has-error', false);
 
         foreach (range(4, 6) as $id) {
             DB::table('diachinguoidung')->insert($this->address($id, 1, 'Tỉnh Tây Ninh', 0));
         }
 
-        $submit($address)->assertSee('Bạn chỉ được lưu tối đa 5 địa chỉ.');
+        $submit($address)->assertSee('Bạn chỉ được lưu tối đa 5 địa chỉ.')->assertDontSee('data-address-add', false);
         $this->assertSame(5, DB::table('diachinguoidung')->where('NguoiDungID', 1)->count());
-        $this->get(route('address.create'))->assertOk()->assertDontSee('address-form-alert');
     }
 
     public function test_guest_cannot_place_an_order(): void
