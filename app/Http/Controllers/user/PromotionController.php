@@ -105,7 +105,7 @@ class PromotionController extends Controller
             if ($alreadyClaimed) {
                 return [
                     'success' => false,
-                    'message' => 'Em đã nhận mã giảm giá này rồi.',
+                    'message' => 'Bạn đã nhận mã giảm giá này rồi.',
                 ];
             }
 

@@ -1,28 +1,38 @@
 @extends('layouts.app')
 
-@section('title', 'Đặt hàng thành công')
-
-@section('content')
-
 @php
     $isPayOS = strtolower(trim((string) $donHang->PhuongThucThanhToan)) === 'payos';
     $paymentDeadline = $isPayOS ? \App\Models\DonHang::formatPaymentDeadline($donHang->ThoiHanThanhToan) : null;
+    // Đơn PayOS chưa trả tiền thì không báo thành công, để khách không tưởng đã thanh toán.
+    $isUnpaid = $isPayOS && in_array($donHang->TrangThaiThanhToan, \App\Models\DonHang::UNPAID_STATUSES, true);
+    $canPay = $isUnpaid && $donHang->payOSPaymentDeadline()?->isFuture();
+    $title = $isUnpaid ? 'Đơn hàng chưa thanh toán' : 'Đặt hàng thành công';
 @endphp
+
+@section('title', $title)
+
+@section('content')
 
 <main class="order-success-page">
 
     <div class="order-success-container">
 
-        <div class="order-success-icon">
-            ✓
+        <div class="order-success-icon {{ $isUnpaid ? 'is-unpaid' : '' }}">
+            {{ $isUnpaid ? '!' : '✓' }}
         </div>
 
         <h1 class="order-success-title">
-            Đặt hàng thành công!
+            {{ $title }}{{ $isUnpaid ? '' : '!' }}
         </h1>
 
         <p class="order-success-desc">
-            Cảm ơn bạn đã mua hàng. Đơn hàng của bạn đang được xử lý.
+            @if($canPay)
+                Đơn đã được tạo nhưng chưa thanh toán. Vui lòng thanh toán trước {{ $paymentDeadline }}.
+            @elseif($isUnpaid)
+                Đơn hàng đã quá hạn thanh toán.
+            @else
+                Cảm ơn bạn đã mua hàng. Đơn hàng của bạn đang được xử lý.
+            @endif
         </p>
 
         <div class="order-success-code">
@@ -79,6 +89,12 @@
         <!-- =====    Nếu muốn hiện sản phẩm thì ở đây nè ===-->
 
         </div>
+
+        @if($canPay)
+            <a href="{{ route('payos.continue', $donHang->DonHangID) }}" class="order-success-btn order-success-pay-btn">
+                Thanh toán ngay
+            </a>
+        @endif
 
         <a href="{{ route('home') }}" class="order-success-btn">
             Về trang chủ

@@ -67,7 +67,7 @@ class CheckoutPlaceOrderTest extends TestCase
 
     public function test_cod_order_from_cart_reserves_stock_saves_details_and_clears_cart(): void
     {
-        $this->placeOrder(['DiaChiNguoiDungID' => 2], [1 => 2, 2 => 1, 3 => 1])
+        $this->placeOrder(['DiaChiNguoiDungID' => 2], [1 => 2, 2 => 1])
             ->assertRedirect(route('checkout.success', ['maDonHang' => 'DH001']))
             ->assertSessionMissing('shopping_cart');
 
@@ -220,6 +220,61 @@ class CheckoutPlaceOrderTest extends TestCase
 
         $this->assertSame(1, DB::table('donhang')->count());
         $this->assertStock(1, 10, 3);
+
+        $this->get(route('checkout.success', ['maDonHang' => 'DH001']))->assertOk()
+            ->assertSee('Đơn hàng chưa thanh toán')->assertDontSee('Đặt hàng thành công')
+            ->assertSee(route('payos.continue', 1));
+
+        // Bấm "Thanh toán ngay" khi chưa có link thì tạo link mới, vẫn giữ hạn cũ.
+        $payOS = $this->mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')->once()->andThrow(new \RuntimeException('Không có link'));
+        $payOS->shouldReceive('createPaymentLink')->once()
+            ->with(1, 100000, 'Don hang', now()->addMinutes(15)->getTimestamp())
+            ->andReturn((object) ['checkoutUrl' => 'https://pay.payos.vn/web/moi']);
+        $this->get(route('payos.continue', 1))->assertRedirect('https://pay.payos.vn/web/moi');
+
+        $this->travelTo(now()->addMinutes(16));
+        $this->get(route('checkout.success', ['maDonHang' => 'DH001']))->assertOk()
+            ->assertSee('Đơn hàng đã quá hạn thanh toán.')->assertDontSee(route('payos.continue', 1));
+    }
+
+    public function test_payment_page_error_is_shown_when_payos_is_still_down(): void
+    {
+        $payOS = $this->mock(PayOSService::class);
+        $payOS->shouldReceive('createPaymentLink')->twice()->andThrow(new \RuntimeException('PayOS lỗi'));
+        $payOS->shouldReceive('getPaymentLink')->once()->andThrow(new \RuntimeException('PayOS lỗi'));
+
+        $this->placeOrder(['PhuongThucThanhToan' => 'payos'], [1 => 1]);
+        $this->get(route('payos.continue', 1))->assertRedirect(route('order.index'))->assertSessionHas('error');
+    }
+
+    public function test_cod_success_page_is_unchanged(): void
+    {
+        $this->placeOrder([], [1 => 1]);
+        $this->get(route('checkout.success', ['maDonHang' => 'DH001']))->assertOk()
+            ->assertSee('Đặt hàng thành công!')->assertDontSee('Thanh toán ngay');
+    }
+
+    public function test_database_errors_are_hidden_from_the_customer(): void
+    {
+        Schema::drop('chitietdonhang');
+
+        $this->placeOrder([], [1 => 1])
+            ->assertSessionHasErrors(['order' => 'Hệ thống đang bận, vui lòng thử lại.'])
+            ->assertSessionHas('shopping_cart', [1 => 1]);
+        $this->assertSame(0, DB::table('donhang')->count());
+        $this->assertStock(1, 10, 2);
+    }
+
+    public function test_discontinued_item_sends_the_customer_back_to_the_cart_with_a_notice(): void
+    {
+        $this->placeOrder([], [1 => 2, 3 => 1])->assertRedirect(route('cart.index'));
+        $this->assertNoOrder();
+
+        $this->get(route('cart.index'))->assertOk()
+            ->assertSee('Đã bỏ 1 sản phẩm ngừng bán khỏi giỏ hàng.')
+            ->assertSessionHas('shopping_cart', [1 => 2]);
+        $this->placeOrder([], session('shopping_cart'))->assertRedirect(route('checkout.success', ['maDonHang' => 'DH001']));
     }
 
     public function test_order_limit_message_is_shown_and_nothing_is_saved(): void

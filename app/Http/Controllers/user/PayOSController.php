@@ -4,6 +4,7 @@ namespace App\Http\Controllers\user;
 
 use App\Http\Controllers\Controller;
 use App\Models\DonHang;
+use App\Services\CheckoutService;
 use App\Services\OrderStatusService;
 use App\Services\PayOSService;
 use Illuminate\Http\RedirectResponse;
@@ -70,8 +71,14 @@ class PayOSController extends Controller
         } catch (\Throwable $e) {
             report($e);
 
-            return redirect()->route('order.index')
-                ->with('error', 'Chưa thể xác minh link thanh toán. Vui lòng thử lại.');
+            // Lúc đặt hàng PayOS bị lỗi nên đơn chưa có link: tạo link mới.
+            // Nếu link đã có, PayOS từ chối mã đơn trùng nên không tạo thành hai link.
+            $paymentUrl = app(CheckoutService::class)->createPaymentUrl($order);
+
+            return $paymentUrl
+                ? redirect()->away($paymentUrl)
+                : redirect()->route('order.index')
+                    ->with('error', 'Chưa thể xác minh link thanh toán. Vui lòng thử lại.');
         }
 
         if (

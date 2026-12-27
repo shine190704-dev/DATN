@@ -15,6 +15,12 @@ class BrandController extends Controller
      */
     public function index(Request $request)
     {
+        // Chưa đăng nhập thì về trang đăng nhập. Admin và Nhân viên đang hoạt động đều được xem.
+        if (!session('AdminNguoiDungID')) {
+            return redirect()->route('admin.login');
+        }
+        abort_unless(SystemLogService::activeActor((int) session('AdminNguoiDungID')), 403, 'Bạn không có quyền truy cập.');
+
         $keyword = trim($request->input('search', ''));
 
         $brands = ThuongHieu::query()

@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\YeuCauDoiTra;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -121,7 +122,15 @@ class EloquentModelConversionTest extends TestCase
             $table->unsignedInteger('DanhMucID')->nullable();
         });
 
+        Schema::create('nguoidung', function (Blueprint $table): void {
+            $table->increments('NguoiDungID');
+            $table->string('VaiTro');
+            $table->string('TrangThai');
+        });
+        DB::table('nguoidung')->insert(['NguoiDungID' => 1, 'VaiTro' => 'NhanVien', 'TrangThai' => 'HoatDong']);
+
         $this->withoutVite()
+            ->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'NhanVien'])
             ->get('/category')
             ->assertOk()
             ->assertSee('QUẢN LÝ DANH MỤC')

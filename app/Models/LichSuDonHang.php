@@ -16,4 +16,13 @@ class LichSuDonHang extends LegacyModel
         'DonHangID',
         'NguoiThayDoiID',
     ];
+
+    // Đơn đã từng ở một trong các trạng thái này chưa. Khóa dòng để tránh xử lý trùng.
+    public static function hasStatus(int $orderID, array $statuses): bool
+    {
+        return self::query()->where('DonHangID', $orderID)
+            ->whereIn('TrangThaiMoi', $statuses)
+            ->lockForUpdate()
+            ->first(['LichSuDonHangID']) !== null;
+    }
 }

@@ -19,11 +19,11 @@ class MyPromotionController extends Controller
         $userId = session('NguoiDungID');
 
         // Chỉ cho phép người dùng đã đăng nhập xem mã của mình.
-        abort_unless(
-            $userId,
-            401,
-            'Vui lòng đăng nhập để xem mã khuyến mãi của bạn.'
-        );
+        if (!$userId) {
+            return redirect()
+                ->route('login')
+                ->with('error', 'Vui lòng đăng nhập để xem mã khuyến mãi của bạn.');
+        }
 
         $user = NguoiDung::query()
             ->where('NguoiDungID', $userId)

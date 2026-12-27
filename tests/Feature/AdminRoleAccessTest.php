@@ -64,6 +64,53 @@ class AdminRoleAccessTest extends TestCase
         }
     }
 
+    public function test_promotion_management_is_admin_only(): void
+    {
+        $sessions = [[], ['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'NhanVien'], ['AdminNguoiDungID' => 2, 'AdminVaiTro' => 'Admin']];
+
+        foreach ($sessions as $session) {
+            $this->flushSession();
+            $this->withSession($session);
+            $this->get(route('admin.promotion.index'))->assertForbidden();
+            $this->post(route('admin.promotion.store'))->assertForbidden();
+            $this->put(route('admin.promotion.update', 1))->assertForbidden();
+            $this->delete(route('admin.promotion.destroy', 1))->assertForbidden();
+        }
+    }
+
+    public function test_active_admin_can_open_promotion_management(): void
+    {
+        DB::table('nguoidung')->insert(['NguoiDungID' => 3, 'VaiTro' => 'Admin', 'TrangThai' => 'HoatDong']);
+        Schema::create('magiamgia', fn (Blueprint $table) => $table->increments('MaGiamGiaID'));
+        Schema::create('capmagiamgia', function (Blueprint $table): void {
+            $table->increments('CapMaGiamGiaID');
+            $table->unsignedInteger('MaGiamGiaID');
+            $table->boolean('DaSuDung');
+        });
+
+        $this->withoutVite()
+            ->withSession(['AdminNguoiDungID' => 3, 'AdminVaiTro' => 'Admin'])
+            ->get(route('admin.promotion.index'))
+            ->assertOk();
+    }
+
+    public function test_category_and_brand_pages_require_an_active_admin_login(): void
+    {
+        foreach (['admin.category.index', 'admin.brand.index'] as $page) {
+            $this->flushSession();
+            $this->get(route($page))->assertRedirect(route('admin.login'));
+            $this->withSession(['AdminNguoiDungID' => 2, 'AdminVaiTro' => 'Admin'])
+                ->get(route($page))->assertForbidden();
+        }
+    }
+
+    public function test_my_promotions_page_sends_guests_to_login(): void
+    {
+        $this->get(route('user.account.promotions'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error');
+    }
+
     public function test_employee_dashboard_redirects_to_orders(): void
     {
         $this->withSession([

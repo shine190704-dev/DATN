@@ -2,15 +2,12 @@
 
 namespace App\Services;
 
-use App\Models\BienThe;
-use App\Models\ChiTietDonHang;
+use App\Models\CapMaGiamGia;
 use App\Models\DonHang;
 use App\Models\LichSuDonHang;
 use App\Models\NguoiDung;
-use App\Models\SanPham;
 use App\Models\YeuCauDoiTra;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -25,12 +22,6 @@ class OrderStatusService
     private const SYSTEM_STATUS = 'VoHieuHoa';
     private const AUTO_COMPLETION_NOTE = 'Tự động hoàn thành sau 7 ngày khách chưa xác nhận nhận hàng.';
     private const AUTO_PAYOS_EXPIRATION_NOTE = 'Tự động hủy đơn PayOS hết hạn; link đã đóng và chưa nhận tiền.';
-    private const PAYOS_STOCK_DEDUCTED = 'DaTruTonKhoPayOS';
-    private const COD_STOCK_HELD_UNTIL_SHIPPING = 'GiuKhoCODDenKhiGiao';
-
-    private const SHIPPED_STATUSES = [
-        'DangGiao', 'DangGiaoHang', 'Đang giao hàng', 'DaGiao', 'Đã giao', 'Đã giao thành công', 'HoanThanh', 'Hoàn thành',
-    ];
 
     private const UNPAID_STATUSES = [
         'ChuaThanhToan',
@@ -43,6 +34,8 @@ class OrderStatusService
         'Đã thanh toán',
         'paid',
     ];
+
+    public function __construct(private StockService $stock) {}
 
     public function autoCompleteDeliveredOrders(): int
     {
@@ -175,141 +168,52 @@ class OrderStatusService
                 return false;
             }
 
-            // Chuẩn hóa vai trò do nơi gọi truyền vào rồi đối chiếu bằng bản ghi tài khoản đã khóa.
+            // 1. Người thao tác phải đúng vai trò và có quyền với đơn này.
             $role = $this->normalizeActorRole($actor);
-
-            if ($role === null) {
+            if ($role === null || !$this->isActorAllowed($order, $actor, $role, $nguoiDungID)) {
                 return false;
             }
 
-            $user = NguoiDung::query()
-                ->where('NguoiDungID', $nguoiDungID)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $user) {
-                return false;
-            }
-
-            if ($role === self::SYSTEM_ROLE) {
-                if (
-                    $actor !== 'system' ||
-                    $user->VaiTro !== self::SYSTEM_ROLE ||
-                    $user->TrangThai !== self::SYSTEM_STATUS ||
-                    $user->Email !== self::SYSTEM_EMAIL
-                ) {
-                    return false;
-                }
-            } elseif (
-                $user->TrangThai !== 'HoatDong' ||
-                $user->VaiTro !== $role
-            ) {
-                return false;
-            }
-
-            // Khách hàng chỉ có thể đổi trạng thái đơn thuộc chính tài khoản của mình.
-            if ($role === 'KhachHang' && (int) $order->NguoiDungID !== $nguoiDungID) {
-                return false;
-            }
-
+            // 2. Trạng thái mới phải đi đúng thứ tự.
             $currentStatus = $this->normalizeStatus((string) $order->TrangThai);
             $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
-
-            if (
-                $currentStatus === null ||
-                ! $this->isAllowedTransition($currentStatus, $targetStatus, $role, $paymentMethod, $replacement)
-            ) {
+            if (!$this->canChangeStatus($order, $currentStatus, $targetStatus, $role, $paymentMethod, $replacement)) {
                 return false;
             }
 
-            if (
-                $role === self::SYSTEM_ROLE &&
-                ! $this->isAllowedSystemTransition(
-                    $order,
-                    $currentStatus,
-                    $targetStatus,
-                    $donHangID
-                )
-            ) {
-                return false;
-            }
-
-            if (
-                $targetStatus === 'DaXacNhan' &&
-                !$replacement &&
-                $paymentMethod !== 'cod' &&
-                ! $this->isPaid($order->TrangThaiThanhToan)
-            ) {
-                return false;
-            }
-
-            if (
-                $targetStatus === 'DaHuy' &&
-                ($paymentMethod !== 'cod' || $currentStatus === 'DaXacNhan') &&
-                $this->isPaid($order->TrangThaiThanhToan)
-            ) {
-                return false;
-            }
-
+            // Hàng khách đã trả, chỉ có khi hoàn thành đơn đổi hàng.
+            $returned = collect();
             if ($replacement && $targetStatus === 'HoanThanh') {
                 $returned = $workflow->receivedLines($refund, true);
                 $workflow->verifyReceived($original, $refund, $returned, true);
             }
 
-            $items = $this->lockOrderItems($donHangID);
-
-            if (
-                in_array($targetStatus, ['DaXacNhan', 'DangGiao', 'DaHuy', 'HoanThanh'], true) &&
-                $items->isEmpty()
-            ) {
+            // 3. Cập nhật kho.
+            $quantities = $this->stock->orderQuantities($donHangID);
+            if ($quantities === null || (
+                !$quantities['products'] && in_array($targetStatus, ['DaXacNhan', 'DangGiao', 'DaHuy', 'HoanThanh'], true)
+            )) {
                 return false;
             }
 
-            $quantities = $this->resolveItemQuantities($items);
-
-            if ($quantities === null) {
+            $verifyPayment = $paymentMethod === 'payos'
+                ? fn () => $this->allowsPayOSTransition($order, $targetStatus)
+                : null;
+            if (!$this->stock->updateForStatus(
+                $donHangID,
+                $currentStatus,
+                $targetStatus,
+                $paymentMethod,
+                $replacement,
+                $quantities['variants'],
+                $verifyPayment
+            )) {
                 return false;
             }
 
-            // Dấu mốc cho đơn COD mới giúp phân biệt đơn cũ đã trừ kho khi xác nhận.
-            $codHeldUntilShipping = !$replacement && $paymentMethod === 'cod'
-                && $this->hasOrderHistory($donHangID, [self::COD_STOCK_HELD_UNTIL_SHIPPING]);
-            if ($targetStatus === 'DaXacNhan' && $paymentMethod === 'cod' && !$replacement) {
-                $variants = $this->lockVariants($quantities['variants']);
-                foreach ($quantities['variants'] as $variantId => $quantity) {
-                    $variant = $variants->get($variantId);
-                    if (!$variant || (int) $variant->SoLuong < $quantity || (int) $variant->SoLuongTamGiu < $quantity) {
-                        return false;
-                    }
-                }
-            } elseif ($targetStatus === 'DangGiao' && $codHeldUntilShipping) {
-                if (!$this->adjustStock($quantities['variants'], -1, -1)) {
-                    return false;
-                }
-            } elseif (($targetStatus === 'DaXacNhan' && ($paymentMethod !== 'cod' || $replacement)) || $targetStatus === 'DaHuy') {
-                $deducted = !$codHeldUntilShipping && $this->hasStockDeduction($donHangID);
-                if (
-                    $targetStatus === 'DaHuy' && (
-                        ($currentStatus === 'DaXacNhan' && !$deducted && !$codHeldUntilShipping) ||
-                        $this->hasOrderHistory($donHangID, [...self::SHIPPED_STATUSES, 'DaHuy', 'Đã hủy'])
-                    )
-                ) {
-                    return false;
-                }
-
-                $stockDelta = $targetStatus === 'DaXacNhan' ? ($deducted ? 0 : -1) : ($deducted ? 1 : 0);
-                $verifyPayment = $paymentMethod === 'payos'
-                    ? fn () => $this->allowsPayOSTransition($order, $targetStatus)
-                    : null;
-
-                // Đơn thay thế cũng dùng luồng xác nhận hoặc hủy chung. Lịch sử đơn xác định phần kho cần điều chỉnh.
-                if (!$this->adjustStock($quantities['variants'], $stockDelta, $deducted ? 0 : -1, $verifyPayment)) {
-                    return false;
-                }
-            }
-
+            // 4. Đơn hoàn thành thì cập nhật số lượng đã bán.
             if ($targetStatus === 'HoanThanh') {
-                if ($this->hasOrderHistory($donHangID, ['HoanThanh', 'Hoàn thành'])) {
+                if (LichSuDonHang::hasStatus($donHangID, ['HoanThanh', 'Hoàn thành'])) {
                     return false;
                 }
 
@@ -320,95 +224,184 @@ class OrderStatusService
                     }
                     $workflow->applySales($returned, $quantities['products'], $quantities['variants']);
                     $workflow->finish($refund);
-                } else {
-                    $products = $this->lockProducts($quantities['products']);
-
-                    if (! $products) {
-                        return false;
-                    }
-
-                    foreach (array_keys($quantities['products']) as $productId) {
-                        if (! $products->has($productId)) {
-                            return false;
-                        }
-                    }
-
-                    foreach ($quantities['products'] as $productId => $quantity) {
-                        $product = $products->get($productId);
-                        $product->DaBan = (int) $product->DaBan + $quantity;
-                        if (!$product->save()) {
-                            throw new \RuntimeException('Không thể cập nhật số lượng đã bán.');
-                        }
-                    }
+                } elseif (!$this->stock->addSold($quantities['products'])) {
+                    return false;
                 }
             }
 
-            $oldStatus = (string) $order->TrangThai;
+            // 5. Lưu trạng thái, lịch sử đơn và nhật ký.
             $before = $order->getAttributes();
-            $order->TrangThai = $targetStatus;
-            $order->NgayCapNhat = now();
-
-            if (
-                $role === self::SYSTEM_ROLE &&
-                $targetStatus === 'DaHuy' &&
-                $paymentMethod === 'payos'
-            ) {
-                $order->TrangThaiThanhToan = DonHang::EXPIRED_PAYMENT;
-            } elseif ($targetStatus === 'DaHuy' && $paymentMethod === 'payos') {
-                $order->TrangThaiThanhToan = DonHang::CANCELLED_PAYMENT;
-            }
-
-            if (
-                $targetStatus === 'HoanThanh' &&
-                strtolower(trim((string) $order->PhuongThucThanhToan)) === 'cod' &&
-                in_array($order->TrangThaiThanhToan, self::UNPAID_STATUSES, true)
-            ) {
-                $order->TrangThaiThanhToan = 'DaThanhToan';
-                $order->ThoiGianThanhToan = now();
-            }
-
-            if (!$order->save()) {
-                throw new \RuntimeException('Không thể cập nhật trạng thái đơn hàng.');
-            }
-
-            LichSuDonHang::query()->insert([
-                'TrangThaiCu' => $oldStatus,
-                'TrangThaiMoi' => $targetStatus,
-                'GhiChu' => $note,
-                'NgayCapNhat' => now(),
-                'DonHangID' => $donHangID,
-                'NguoiThayDoiID' => $nguoiDungID,
-            ]);
-
-            if ($targetStatus === 'DaXacNhan' && $paymentMethod === 'cod' && !$replacement) {
-                LichSuDonHang::query()->insert([
-                    'TrangThaiCu' => $oldStatus,
-                    'TrangThaiMoi' => self::COD_STOCK_HELD_UNTIL_SHIPPING,
-                    'GhiChu' => 'Giữ hàng đến khi giao đơn vị vận chuyển.',
-                    'NgayCapNhat' => now(),
-                    'DonHangID' => $donHangID,
-                    'NguoiThayDoiID' => $nguoiDungID,
-                ]);
-            }
-
-            if (in_array($role, ['Admin', 'NhanVien'], true)) {
-                $code = $order->MaDonHang ?: '#' . $donHangID;
-                $description = match ($targetStatus) {
-                    'DaXacNhan' => "Xác nhận đơn hàng $code.",
-                    'DangGiao' => "Chuyển đơn hàng $code sang đang giao.",
-                    'DaGiao' => "Xác nhận đã giao đơn hàng $code.",
-                    'DaHuy' => "Hủy đơn hàng $code.",
-                    default => "Cập nhật trạng thái đơn hàng $code.",
-                };
-
-                if (!SystemLogService::ghiNhatKy('DonHang', $targetStatus, $code, $description, $nguoiDungID,
-                    $donHangID, 'donhang', $before, $order->getAttributes())) {
-                    throw new \RuntimeException('Không thể ghi nhật ký đơn hàng.');
-                }
-            }
+            $this->saveStatus($order, $targetStatus, $role, $paymentMethod, $replacement, $note, $nguoiDungID);
+            $this->logStaffAction($order, $targetStatus, $role, $before, $nguoiDungID);
 
             return true;
         });
+    }
+
+    // Đối chiếu vai trò với tài khoản đã khóa. Khách hàng chỉ đổi được đơn của mình.
+    private function isActorAllowed(DonHang $order, string $actor, string $role, int $nguoiDungID): bool
+    {
+        $user = NguoiDung::query()
+            ->where('NguoiDungID', $nguoiDungID)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $user) {
+            return false;
+        }
+
+        if ($role === self::SYSTEM_ROLE) {
+            if (
+                $actor !== 'system' ||
+                $user->VaiTro !== self::SYSTEM_ROLE ||
+                $user->TrangThai !== self::SYSTEM_STATUS ||
+                $user->Email !== self::SYSTEM_EMAIL
+            ) {
+                return false;
+            }
+        } elseif (
+            $user->TrangThai !== 'HoatDong' ||
+            $user->VaiTro !== $role
+        ) {
+            return false;
+        }
+
+        // Khách hàng chỉ có thể đổi trạng thái đơn thuộc chính tài khoản của mình.
+        if ($role === 'KhachHang' && (int) $order->NguoiDungID !== $nguoiDungID) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function canChangeStatus(
+        DonHang $order,
+        ?string $currentStatus,
+        string $targetStatus,
+        string $role,
+        string $paymentMethod,
+        bool $replacement
+    ): bool {
+        if (
+            $currentStatus === null ||
+            ! $this->isAllowedTransition($currentStatus, $targetStatus, $role, $paymentMethod, $replacement)
+        ) {
+            return false;
+        }
+
+        if (
+            $role === self::SYSTEM_ROLE &&
+            ! $this->isAllowedSystemTransition(
+                $order,
+                $currentStatus,
+                $targetStatus,
+                (int) $order->DonHangID
+            )
+        ) {
+            return false;
+        }
+
+        if (
+            $targetStatus === 'DaXacNhan' &&
+            !$replacement &&
+            $paymentMethod !== 'cod' &&
+            ! $this->isPaid($order->TrangThaiThanhToan)
+        ) {
+            return false;
+        }
+
+        if (
+            $targetStatus === 'DaHuy' &&
+            ($paymentMethod !== 'cod' || $currentStatus === 'DaXacNhan') &&
+            $this->isPaid($order->TrangThaiThanhToan)
+        ) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function saveStatus(
+        DonHang $order,
+        string $targetStatus,
+        string $role,
+        string $paymentMethod,
+        bool $replacement,
+        ?string $note,
+        int $nguoiDungID
+    ): void {
+        $oldStatus = (string) $order->TrangThai;
+        $order->TrangThai = $targetStatus;
+        $order->NgayCapNhat = now();
+
+        if (
+            $role === self::SYSTEM_ROLE &&
+            $targetStatus === 'DaHuy' &&
+            $paymentMethod === 'payos'
+        ) {
+            $order->TrangThaiThanhToan = DonHang::EXPIRED_PAYMENT;
+        } elseif ($targetStatus === 'DaHuy' && $paymentMethod === 'payos') {
+            $order->TrangThaiThanhToan = DonHang::CANCELLED_PAYMENT;
+        }
+
+        if (
+            $targetStatus === 'HoanThanh' &&
+            strtolower(trim((string) $order->PhuongThucThanhToan)) === 'cod' &&
+            in_array($order->TrangThaiThanhToan, self::UNPAID_STATUSES, true)
+        ) {
+            $order->TrangThaiThanhToan = 'DaThanhToan';
+            $order->ThoiGianThanhToan = now();
+        }
+
+        if (!$order->save()) {
+            throw new \RuntimeException('Không thể cập nhật trạng thái đơn hàng.');
+        }
+
+        if ($targetStatus === 'DaHuy') {
+            $this->releaseCoupon($order);
+        }
+
+        LichSuDonHang::query()->insert([
+            'TrangThaiCu' => $oldStatus,
+            'TrangThaiMoi' => $targetStatus,
+            'GhiChu' => $note,
+            'NgayCapNhat' => now(),
+            'DonHangID' => $order->DonHangID,
+            'NguoiThayDoiID' => $nguoiDungID,
+        ]);
+
+        if ($targetStatus === 'DaXacNhan' && $paymentMethod === 'cod' && !$replacement) {
+            LichSuDonHang::query()->insert([
+                'TrangThaiCu' => $oldStatus,
+                'TrangThaiMoi' => StockService::COD_HELD_UNTIL_SHIPPING,
+                'GhiChu' => 'Giữ hàng đến khi giao đơn vị vận chuyển.',
+                'NgayCapNhat' => now(),
+                'DonHangID' => $order->DonHangID,
+                'NguoiThayDoiID' => $nguoiDungID,
+            ]);
+        }
+    }
+
+    // Chỉ ghi nhật ký hệ thống cho thao tác của Admin và Nhân viên.
+    private function logStaffAction(DonHang $order, string $targetStatus, string $role, array $before, int $nguoiDungID): void
+    {
+        $donHangID = (int) $order->DonHangID;
+
+        if (in_array($role, ['Admin', 'NhanVien'], true)) {
+            $code = $order->MaDonHang ?: '#' . $donHangID;
+            $description = match ($targetStatus) {
+                'DaXacNhan' => "Xác nhận đơn hàng $code.",
+                'DangGiao' => "Chuyển đơn hàng $code sang đang giao.",
+                'DaGiao' => "Xác nhận đã giao đơn hàng $code.",
+                'DaHuy' => "Hủy đơn hàng $code.",
+                default => "Cập nhật trạng thái đơn hàng $code.",
+            };
+
+            if (!SystemLogService::ghiNhatKy('DonHang', $targetStatus, $code, $description, $nguoiDungID,
+                $donHangID, 'donhang', $before, $order->getAttributes())) {
+                throw new \RuntimeException('Không thể ghi nhật ký đơn hàng.');
+            }
+        }
     }
 
     private function normalizeActorRole(string $actor): ?string
@@ -623,168 +616,22 @@ class OrderStatusService
     // Gọi khi đơn đã được khóa và payOS xác nhận trả đủ.
     public function deductPaidPayOSStock(DonHang $order): bool
     {
-        $orderID = (int) $order->DonHangID;
         $status = $this->normalizeStatus((string) $order->TrangThai);
         if ($status !== 'MoiTao') {
             return in_array($status, ['DaXacNhan', 'DangGiao', 'DaGiao', 'HoanThanh'], true);
         }
 
-        if ($this->hasStockDeduction($orderID)) {
-            return true;
-        }
-
-        $quantities = $this->resolveItemQuantities($this->lockOrderItems($orderID));
-        if (!$quantities || !$quantities['variants'] || !$this->adjustStock($quantities['variants'], -1, -1)) {
-            return false;
-        }
-
-        return LichSuDonHang::query()->insert([
-            'TrangThaiCu' => $order->TrangThai,
-            'TrangThaiMoi' => self::PAYOS_STOCK_DEDUCTED,
-            'GhiChu' => 'Trừ kho sau khi payOS xác nhận thanh toán đủ.',
-            'NgayCapNhat' => now(),
-            'DonHangID' => $orderID,
-        ]);
+        return $this->stock->deductPaidOrder($order);
     }
 
-    private function hasStockDeduction(int $orderID): bool
+    // Đơn bị hủy thì trả lại mã giảm giá để khách dùng cho đơn khác.
+    private function releaseCoupon(DonHang $order): void
     {
-        return $this->hasOrderHistory($orderID, [
-            self::PAYOS_STOCK_DEDUCTED, 'DaXacNhan', 'Đã xác nhận', ...self::SHIPPED_STATUSES,
-        ]);
-    }
-
-    private function hasOrderHistory(int $orderID, array $statuses): bool
-    {
-        return LichSuDonHang::query()->where('DonHangID', $orderID)
-            ->whereIn('TrangThaiMoi', $statuses)
-            ->lockForUpdate()
-            ->first(['LichSuDonHangID']) !== null;
-    }
-
-    private function lockOrderItems(int $orderID): Collection
-    {
-        return ChiTietDonHang::query()->where('DonHangID', $orderID)
-            ->orderBy('ChiTietDonHangID')->lockForUpdate()->get();
-    }
-
-    private function adjustStock(array $quantities, int $stockDelta, int $heldDelta, ?\Closure $verify = null): bool
-    {
-        if ($stockDelta === 0 && $heldDelta === 0) {
-            return !$verify || $verify();
+        if ($order->MaGiamGiaID) {
+            CapMaGiamGia::query()
+                ->where('NguoiDungID', $order->NguoiDungID)
+                ->where('MaGiamGiaID', $order->MaGiamGiaID)
+                ->update(['DaSuDung' => 0, 'NgaySuDung' => null]);
         }
-
-        $variants = $this->lockVariants($quantities);
-        foreach ($quantities as $variantID => $quantity) {
-            $variant = $variants->get($variantID);
-            if (!$variant) {
-                return false;
-            }
-
-            if ($stockDelta !== 0) {
-                $variant->SoLuong = (int) $variant->SoLuong + $stockDelta * $quantity;
-            }
-            if ($heldDelta !== 0) {
-                $variant->SoLuongTamGiu = (int) $variant->SoLuongTamGiu + $heldDelta * $quantity;
-            }
-            if ((int) $variant->SoLuong < 0 || (int) $variant->SoLuongTamGiu < 0) {
-                return false;
-            }
-        }
-
-        // Đối soát payOS sau khi khóa và kiểm tra tồn kho.
-        if ($verify && !$verify()) {
-            return false;
-        }
-
-        foreach ($variants as $variant) {
-            if (!$variant->save()) {
-                throw new \RuntimeException('Không thể cập nhật tồn kho của đơn hàng.');
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @return array{variants: array<int, int>, products: array<int, int>}|null
-     */
-    private function resolveItemQuantities(Collection $items): ?array
-    {
-        $variantQuantities = [];
-        $productQuantities = [];
-
-        foreach ($items as $item) {
-            $quantity = (int) $item->SoLuong;
-            $productId = (int) $item->SanPhamID;
-
-            if ($quantity <= 0 || $productId <= 0) {
-                return null;
-            }
-
-            if ($item->BienTheID !== null) {
-                $variant = BienThe::query()
-                    ->where('BienTheID', $item->BienTheID)
-                    ->first();
-
-                if (! $variant || (int) $variant->SanPhamID !== $productId) {
-                    return null;
-                }
-
-                $variantId = (int) $variant->BienTheID;
-            } else {
-                $matches = BienThe::query()
-                    ->where('SanPhamID', $productId)
-                    ->where('MauSac', $item->MauSac)
-                    ->where('KichThuoc', $item->KichThuoc)
-                    ->orderBy('BienTheID')
-                    ->get(['BienTheID']);
-
-                if ($matches->count() !== 1) {
-                    return null;
-                }
-
-                $variantId = (int) $matches->first()->BienTheID;
-            }
-
-            $variantQuantities[$variantId] = ($variantQuantities[$variantId] ?? 0) + $quantity;
-            $productQuantities[$productId] = ($productQuantities[$productId] ?? 0) + $quantity;
-        }
-
-        ksort($variantQuantities);
-        ksort($productQuantities);
-
-        return [
-            'variants' => $variantQuantities,
-            'products' => $productQuantities,
-        ];
-    }
-
-    /**
-     * @param  array<int, int>  $quantities
-     * @return Collection<int, BienThe>
-     */
-    private function lockVariants(array $quantities): Collection
-    {
-        return BienThe::query()
-            ->whereIn('BienTheID', array_keys($quantities))
-            ->orderBy('BienTheID')
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('BienTheID');
-    }
-
-    /**
-     * @param  array<int, int>  $quantities
-     * @return Collection<int, SanPham>
-     */
-    private function lockProducts(array $quantities): Collection
-    {
-        return SanPham::query()
-            ->whereIn('SanPhamID', array_keys($quantities))
-            ->orderBy('SanPhamID')
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('SanPhamID');
     }
 }

@@ -13,6 +13,10 @@
             <div class="auth-success">{{ session('success') }}</div>
         @endif
 
+        @if (session('error'))
+            <div class="auth-error" role="alert">{{ session('error') }}</div>
+        @endif
+
         <form action="{{ route('login.submit') }}" method="POST" novalidate>
             @csrf
 

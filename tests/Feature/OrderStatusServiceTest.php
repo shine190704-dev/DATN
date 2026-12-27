@@ -96,6 +96,75 @@ class OrderStatusServiceTest extends TestCase
         $this->assertSame(1, DB::table('lichsudonhang')->count());
     }
 
+    public function test_cancelling_an_order_returns_its_coupon_to_the_customer(): void
+    {
+        $service = app(OrderStatusService::class);
+
+        foreach ([['khach_hang', 7], ['admin', 8], ['nhan_vien', 9]] as [$actor, $actorId]) {
+            $orderId = $this->createOrderWithCoupon();
+            $this->assertTrue($service->change($orderId, 'DaHuy', $actor, null, $actorId));
+            $this->assertCoupons(usedByOwner: false);
+            $this->assertSame(1, (int) DB::table('donhang')->where('DonHangID', $orderId)->value('MaGiamGiaID'));
+        }
+    }
+
+    public function test_expired_payos_order_returns_its_coupon_only_when_it_is_really_cancelled(): void
+    {
+        $orderId = $this->createOrderWithCoupon('payos');
+        DB::table('donhang')->where('DonHangID', $orderId)->update(['ThoiHanThanhToan' => now()->subMinute()]);
+        $payOS = Mockery::mock(PayOSService::class);
+        $payOS->shouldReceive('getPaymentLink')->twice()->andReturn(
+            $this->paymentLink($orderId, 1000, 500, 500, PaymentLinkStatus::UNDERPAID),
+            $this->paymentLink($orderId, 1000, 0, 1000, PaymentLinkStatus::EXPIRED),
+        );
+        $this->app->instance(PayOSService::class, $payOS);
+        $service = app(OrderStatusService::class);
+
+        $this->assertSame(0, $service->autoCancelExpiredPayOSOrders());
+        $this->assertCoupons(usedByOwner: true);
+        $this->assertSame(1, $service->autoCancelExpiredPayOSOrders());
+        $this->assertCoupons(usedByOwner: false);
+    }
+
+    public function test_coupon_stays_used_when_the_order_is_completed_or_cancelling_is_refused(): void
+    {
+        $service = app(OrderStatusService::class);
+        $orderId = $this->createOrderWithCoupon();
+
+        $this->assertFalse($service->change($orderId, 'DaHuy', 'khach_hang', null, 10));
+        foreach (['DaXacNhan', 'DangGiao'] as $status) {
+            $this->assertTrue($service->change($orderId, $status, 'admin', null, 8));
+        }
+        $this->assertFalse($service->change($orderId, 'DaHuy', 'admin', null, 8));
+        $this->assertTrue($service->change($orderId, 'DaGiao', 'admin', null, 8));
+        $this->assertTrue($service->change($orderId, 'HoanThanh', 'khach_hang', null, 7));
+        $this->assertCoupons(usedByOwner: true);
+    }
+
+    private function createOrderWithCoupon(string $paymentMethod = 'cod'): int
+    {
+        $orderId = $this->createOrder('MoiTao', $paymentMethod);
+        $variantId = $this->createProductAndVariant(10, 1);
+        $productId = (int) DB::table('bienthe')->where('BienTheID', $variantId)->value('SanPhamID');
+        $this->createItem($orderId, $variantId, $productId, 1);
+        DB::table('donhang')->where('DonHangID', $orderId)->update(['MaGiamGiaID' => 1]);
+        // Khách 10 cũng có mã này, mã 2 là mã khác của khách 7: cả hai không được thay đổi.
+        DB::table('capmagiamgia')->delete();
+        DB::table('capmagiamgia')->insert(array_map(
+            fn (array $row) => ['NguoiDungID' => $row[0], 'MaGiamGiaID' => $row[1], 'DaSuDung' => 1, 'NgaySuDung' => now()],
+            [[7, 1], [10, 1], [7, 2]]
+        ));
+
+        return $orderId;
+    }
+
+    private function assertCoupons(bool $usedByOwner): void
+    {
+        $coupons = DB::table('capmagiamgia')->orderBy('CapMaGiamGiaID')->get();
+        $this->assertSame([(int) $usedByOwner, 1, 1], $coupons->pluck('DaSuDung')->map(intval(...))->all());
+        $this->assertSame($usedByOwner, $coupons[0]->NgaySuDung !== null);
+    }
+
     public function test_customer_cannot_change_another_customers_order(): void
     {
         $orderId = $this->createOrder('MoiTao');
@@ -1101,10 +1170,19 @@ class OrderStatusServiceTest extends TestCase
             $table->string('TrangThaiThanhToan');
             $table->string('MaThanhToan')->nullable();
             $table->string('MaGiaoDich')->nullable();
+            $table->unsignedInteger('MaGiamGiaID')->nullable();
             $table->dateTime('ThoiHanThanhToan')->nullable();
             $table->dateTime('ThoiGianThanhToan')->nullable();
             $table->dateTime('NgayTao')->nullable();
             $table->dateTime('NgayCapNhat')->nullable();
+        });
+
+        Schema::create('capmagiamgia', function (Blueprint $table): void {
+            $table->increments('CapMaGiamGiaID');
+            $table->unsignedInteger('NguoiDungID');
+            $table->unsignedInteger('MaGiamGiaID');
+            $table->boolean('DaSuDung')->default(false);
+            $table->dateTime('NgaySuDung')->nullable();
         });
 
         Schema::create('sanpham', function (Blueprint $table): void {

@@ -134,7 +134,7 @@
                         </button>
 
                         @if ((int) $promotion->DaSuDung === 0 && $now->between($start, $end))
-                            <a href="{{ route('user.account.promotions') }}"
+                            <a href="{{ route('cart.index') }}"
                                class="my-promotion-use">
                                 Dùng ngay
                             </a>

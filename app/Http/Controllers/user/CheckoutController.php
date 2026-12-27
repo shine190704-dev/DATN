@@ -136,7 +136,13 @@ class CheckoutController extends Controller
             return back()->withInput()->withErrors(['DiaChiNguoiDungID' => 'Địa chỉ không hợp lệ.']);
         }
         //lấy lại sản phẩm và giá từ cơ sở dữ liệu.
-        $items = $this->checkout->getItems($this->selectedCart($request));
+        $cart = $this->selectedCart($request);
+        $items = $this->checkout->getItems($cart);
+
+        // Có món vừa ngừng bán: về giỏ hàng để hệ thống bỏ món đó và báo cho khách.
+        if (!$request->input('BienTheID') && $items->count() < count($cart)) {
+            return redirect()->route('cart.index');
+        }
 
         if ($items->isEmpty()) {
             return back()->withInput()->withErrors(['items' => 'Giỏ hàng trống, không thể đặt hàng.']);
@@ -153,13 +159,18 @@ class CheckoutController extends Controller
         } catch (ValidationException $e) {
             // Laravel tự quay lại trang thanh toán và hiện lỗi.
             throw $e;
+        } catch (\PDOException $e) {
+            // Lỗi cơ sở dữ liệu chỉ ghi vào log, không hiện chi tiết cho khách.
+            report($e);
+
+            return back()->withInput()->withErrors(['order' => 'Hệ thống đang bận, vui lòng thử lại.']);
         } catch (\Exception $e) {
             return back()->withInput()->withErrors(['order' => 'Đặt hàng thất bại: ' . $e->getMessage()]);
         }
 
         // "Mua ngay" không lấy từ giỏ nên giữ nguyên giỏ.
         if (!$request->input('BienTheID')) {
-            session()->forget('shopping_cart');
+            session()->forget('shopping_cart'); //xóa giỏ sau khi đặt xong
         }
 
         if ($request->PhuongThucThanhToan === 'payos') {
@@ -240,7 +251,7 @@ class CheckoutController extends Controller
     // Có BienTheID là "Mua ngay" (chỉ 1 món), không có thì lấy giỏ hàng trong session.
     private function selectedCart(Request $request): array
     {
-        $bienTheID = $request->input('BienTheID');
+        $bienTheID = $request->input('BienTheID');  //Có mã biến thể trên đường dẫn → Mua ngay
 
         return $bienTheID
             ? [(int) $bienTheID => max(1, (int) $request->input('SoLuong', 1))]

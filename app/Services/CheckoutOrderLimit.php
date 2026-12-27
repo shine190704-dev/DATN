@@ -10,7 +10,7 @@ use Illuminate\Validation\ValidationException;
 class CheckoutOrderLimit
 {
     private const PENDING_STATUSES = ['MoiTao', 'ChoXacNhan', 'Chờ xác nhận'];
-    private const MAX_PENDING_COD_ORDERS = 3;
+    private const MAX_PENDING_COD_ORDERS = 3; //giới hạn chỉ đặt 3 đơn hàng
 
     public function assertCanCreate(int $userId, string $paymentMethod): void
     {
@@ -28,7 +28,7 @@ class CheckoutOrderLimit
                 'order' => 'Bạn đang có đơn hàng chờ thanh toán. Vui lòng hoàn tất thanh toán hoặc hủy đơn hàng trước khi tiếp tục đặt hàng.',
             ]);
         }
-
+        //Có 3 đơn thì chặn lại
         if ($paymentMethod === 'cod' && $this->pendingCodOrders($userId) >= self::MAX_PENDING_COD_ORDERS) {
             throw ValidationException::withMessages([
                 'order' => 'Bạn đã có 3 đơn hàng đang chờ xác nhận. Vui lòng chờ cửa hàng xử lý hoặc hủy đơn hàng trước khi tiếp tục đặt hàng.',
@@ -40,7 +40,7 @@ class CheckoutOrderLimit
     {
         $now = now();
         $legacyCutoff = $now->copy()->subMinutes(15);
-
+        //Đếm số đơn COD đang chờ xác nhận của khách
         return DonHang::query()->where('NguoiDungID', $userId)
             ->whereRaw("LOWER(TRIM(COALESCE(PhuongThucThanhToan, ''))) = ?", ['payos'])
             ->whereIn('TrangThai', self::PENDING_STATUSES)

@@ -17,6 +17,7 @@ export default defineConfig({
                 'resources/css/user/address.css',
                 'resources/css/user/cart.css',
                 'resources/css/user/my-promotions.css',
+                'resources/css/user/promotion.css',
                 'resources/css/user/product-detail.css',
                 'resources/css/user/order-tracking.css',
                 'resources/css/user/orders.css',
@@ -39,6 +40,8 @@ export default defineConfig({
                 'resources/css/admin/review.css',
                 'resources/css/admin/employee.css',
                 'resources/css/admin/purchase.css',
+                'resources/css/admin/account.css',
+                'resources/css/admin/customer.css',
 
                 
                 'resources/js/app.js',
@@ -60,6 +63,9 @@ export default defineConfig({
                 'resources/js/admin/review.js',
                 'resources/js/admin/employee.js',
                 'resources/js/admin/purchase.js',
+                'resources/js/admin/account.js',
+                'resources/js/admin/brand.js',
+                'resources/js/admin/customer.js',
 
             ],
 

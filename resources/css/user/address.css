@@ -1189,6 +1189,10 @@
     font-size: 32px;
 }
 
+.order-success-icon.is-unpaid {
+    background: #FFD45A;
+}
+
 .order-success-title {
     margin: 0 0 8px;
     color: #59A78E;
@@ -1278,6 +1282,11 @@
 
 .order-success-product-qty {
     color: #777;
+}
+
+.order-success-btn.order-success-pay-btn {
+    margin-right: 10px;
+    background: #59A78E;
 }
 
 .order-success-btn {

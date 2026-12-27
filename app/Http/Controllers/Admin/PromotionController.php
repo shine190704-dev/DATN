@@ -30,19 +30,6 @@ class PromotionController extends Controller
         'paused' => ['label' => 'Tạm dừng', 'class' => 'promotion-status-paused'],
     ];
 
-/**
- * Kiểm tra vai trò Admin trong session nếu hàm được gọi.
- * Hiện các action chưa gọi hàm này. Việc khóa mục trên menu chỉ điều khiển giao diện.
- */
-private function authorizeAdmin()
-{
-    abort_unless(
-        session('AdminVaiTro') === 'Admin',
-        403,
-        'Bạn không có quyền truy cập chức năng này.'
-    );
-}
-
     /**
      * Hiển thị danh sách mã khuyến mãi và tìm kiếm.
      */

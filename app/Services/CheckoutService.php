@@ -8,7 +8,6 @@ use App\Models\ChiTietDonHang;
 use App\Models\DiaChiNguoiDung;
 use App\Models\DonHang;
 use App\Models\MaGiamGia;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,7 +17,7 @@ class CheckoutService
 {
     public function __construct(private CheckoutOrderLimit $orderLimit) {}
 
-    // Lấy thông tin sản phẩm từ giỏ dạng [BienTheID => SoLuong]. "Mua ngay" là giỏ chỉ có 1 món.
+    // Lấy thông tin sản phẩm từ giỏ dạng [BienTheID => SoLuong]. "Mua ngay" là giỏ tạm chỉ có 1 món.
     public function getItems(array $cart): Collection
     {
         if (!$cart) {
@@ -59,7 +58,7 @@ class CheckoutService
 
         return $items;
     }
-
+    /// tính tiền sản phẩm
     public function subtotal(Collection $items): float
     {
         return (float) $items->sum(fn ($item) => $item->GiaBienThe * $item->SoLuong);
@@ -76,7 +75,7 @@ class CheckoutService
         return round($subtotal * $coupon->GiaTriGiam / 100);
     }
 
-    // Trả về [mã giảm giá, lý do không dùng được]. Lý do là null khi mã hợp lệ.
+    // xem mã có tồn tại, còn hạn, khách đã nhận, chưa dùng và đơn đủ tiền tối thiểu không
     public function checkCoupon(string $code, int $userId, float $subtotal, bool $lock = false): array
     {
         $today = today()->toDateString();
@@ -160,7 +159,7 @@ class CheckoutService
                 orderCode: (int) $order->MaThanhToan,
                 amount: (int) $order->TongTien,
                 description: 'Don hang',
-                expiredAt: Carbon::parse($order->ThoiHanThanhToan)->getTimestamp(),
+                expiredAt: $order->payOSPaymentDeadline()->getTimestamp(),
             )->checkoutUrl;
         } catch (\Throwable $e) {
             report($e);
@@ -226,7 +225,7 @@ class CheckoutService
             }
         }
     }
-        //Lưu donhang và chitietdonhang
+        //luu donhang và chitietdonhang
     private function createOrder(
         int $userId,
         DiaChiNguoiDung $address,
