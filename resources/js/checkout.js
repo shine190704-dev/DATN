@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return shippingFee;
     }
 
-
+//tính lại phí ship và tổng tiền.
     function renderTotal() {
 
         currentShippingFee = getShippingFeeFromSelectedAddress();
@@ -146,7 +146,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const csrfToken = document
                 .querySelector('meta[name="csrf-token"]')
                 .getAttribute('content');
-
+                //gửi mã và tạm tính lên server.
             fetch('/thanh-toan/ap-dung-ma', {
                 method: 'POST',
                 headers: {

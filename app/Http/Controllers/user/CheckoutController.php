@@ -2,33 +2,69 @@
 
 namespace App\Http\Controllers\user;
 
-use App\Models\BienThe;
-use App\Models\CapMaGiamGia;
+use App\Http\Controllers\Controller;
 use App\Models\ChiTietDonHang;
 use App\Models\DanhMuc;
 use App\Models\DiaChiNguoiDung;
 use App\Models\DonHang;
-use App\Models\MaGiamGia;
 use App\Models\NguoiDung;
-use App\Http\Controllers\Controller;
-use App\Services\PayOSService;
-use App\Services\CheckoutOrderLimit;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use App\Services\CheckoutService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+
 class CheckoutController extends Controller
 {
+    private const PROVINCES = [
+        'Tỉnh Lai Châu',
+        'Tỉnh Điện Biên',
+        'Tỉnh Sơn La',
+        'Tỉnh Lạng Sơn',
+        'Tỉnh Cao Bằng',
+        'Tỉnh Tuyên Quang',
+        'Tỉnh Lào Cai',
+        'Tỉnh Thái Nguyên',
+        'Tỉnh Phú Thọ',
+        'Tỉnh Bắc Ninh',
+        'Tỉnh Hưng Yên',
+        'Tỉnh Ninh Bình',
+        'Tỉnh Thanh Hóa',
+        'Tỉnh Nghệ An',
+        'Tỉnh Hà Tĩnh',
+        'Tỉnh Quảng Trị',
+        'Tỉnh Quảng Ngãi',
+        'Tỉnh Gia Lai',
+        'Tỉnh Khánh Hòa',
+        'Tỉnh Đắk Lắk',
+        'Tỉnh Lâm Đồng',
+        'Tỉnh Đồng Nai',
+        'Tỉnh Tây Ninh',
+        'Tỉnh Đồng Tháp',
+        'Tỉnh Vĩnh Long',
+        'Tỉnh An Giang',
+        'Tỉnh Cà Mau',
+        'Tỉnh Quảng Ninh',
+        'Thành phố Hà Nội',
+        'Thành phố Hải Phòng',
+        'Thành phố Huế',
+        'Thành phố Đà Nẵng',
+        'Thành phố Hồ Chí Minh',
+        'Thành phố Cần Thơ'
+    ];
+
+    public function __construct(private CheckoutService $checkout) {}
+
+    // Trang thanh toán, kiểm tra đăng nhập
     public function index(Request $request)
     {
-        // Kiểm tra đăng nhập
         if (!session()->has('NguoiDungID')) {
             return redirect()->guest(route('login'));
         }
 
         $nguoiDungID = session('NguoiDungID');
 
+        // Khách bấm quay lại từ trang PayOS: mở đơn vừa đặt, tránh đặt thêm lần nữa.
         $attempt = $request->query('payos_attempt');
         if (is_string($attempt) && Str::isUuid($attempt)) {
             $payment = $request->session()->pull('payos.checkout.' . $attempt);
@@ -37,943 +73,202 @@ class CheckoutController extends Controller
             }
         }
 
-        // Lấy thông tin người dùng
-        $user = NguoiDung::query()->from('NguoiDung')
-            ->where('NguoiDungID', $nguoiDungID)
-            ->first();
+        $user = NguoiDung::query()->where('NguoiDungID', $nguoiDungID)->first();
 
         if (!$user) {
             session()->forget('NguoiDungID');
 
             return redirect()->route('login');
         }
-
-        // Lấy địa chỉ của người dùng
-        $addresses = DiaChiNguoiDung::query()->from('DiaChiNguoiDung')
+        //Lấy địa chỉ của người dùng
+        $addresses = DiaChiNguoiDung::query()
             ->where('NguoiDungID', $nguoiDungID)
             ->orderByDesc('MacDinh')
             ->orderByDesc('DiaChiNguoiDungID')
             ->get();
 
-        // Danh mục cho navbar
-        $danhMucs = DanhMuc::query()
-            ->where('TrangThai', 'HoatDong')
-            ->get();
+        // Địa chỉ mặc định được xếp đầu tiên nên dùng để tính phí ship ban đầu.
+        $items = $this->checkout->getItems($this->selectedCart($request));
+        $subtotal = $this->checkout->subtotal($items);
+        $shippingFee = $this->checkout->shippingFee($addresses->first()?->ThanhPho);
 
-        // Danh sách tỉnh/thành phố
-        $provinces = [
-            'Tỉnh Lai Châu',
-            'Tỉnh Điện Biên',
-            'Tỉnh Sơn La',
-            'Tỉnh Lạng Sơn',
-            'Tỉnh Cao Bằng',
-            'Tỉnh Tuyên Quang',
-            'Tỉnh Lào Cai',
-            'Tỉnh Thái Nguyên',
-            'Tỉnh Phú Thọ',
-            'Tỉnh Bắc Ninh',
-            'Tỉnh Hưng Yên',
-            'Tỉnh Ninh Bình',
-            'Tỉnh Thanh Hóa',
-            'Tỉnh Nghệ An',
-            'Tỉnh Hà Tĩnh',
-            'Tỉnh Quảng Trị',
-            'Tỉnh Quảng Ngãi',
-            'Tỉnh Gia Lai',
-            'Tỉnh Khánh Hòa',
-            'Tỉnh Đắk Lắk',
-            'Tỉnh Lâm Đồng',
-            'Tỉnh Đồng Nai',
-            'Tỉnh Tây Ninh',
-            'Tỉnh Đồng Tháp',
-            'Tỉnh Vĩnh Long',
-            'Tỉnh An Giang',
-            'Tỉnh Cà Mau',
-            'Tỉnh Quảng Ninh',
-            'Thành phố Hà Nội',
-            'Thành phố Hải Phòng',
-            'Thành phố Huế',
-            'Thành phố Đà Nẵng',
-            'Thành phố Hồ Chí Minh',
-            'Thành phố Cần Thơ'
-        ];
-
-
-        // =========================================================
-// LẤY SẢN PHẨM CHO CHECKOUT
-// =========================================================
-
-$items = collect();
-
-$bienTheID = $request->input('BienTheID');
-$soLuongMuaNgay = (int) $request->input('SoLuong', 1);
-
-
-// =========================================================
-// TRƯỜNG HỢP MUA NGAY
-// =========================================================
-
-if ($bienTheID) {
-
-    $bienThe = BienThe::query()->from('BienThe')
-        ->join(
-            'SanPham',
-            'BienThe.SanPhamID',
-            '=',
-            'SanPham.SanPhamID'
-        )
-        ->leftJoin(
-            'HinhAnhSanPham',
-            function ($join) {
-                $join->on(
-                    'SanPham.SanPhamID',
-                    '=',
-                    'HinhAnhSanPham.SanPhamID'
-                )
-                ->where(
-                    'HinhAnhSanPham.AnhDaiDien',
-                    1
-                );
-            }
-        )
-        ->where(
-            'BienThe.BienTheID',
-            $bienTheID
-        )
-        ->where(
-            'SanPham.TrangThai',
-            'HoatDong'
-        )
-        ->select(
-            'BienThe.BienTheID',
-            'BienThe.SanPhamID',
-            'BienThe.MauSac',
-            'BienThe.KichThuoc',
-            'BienThe.GiaBienThe',
-            'BienThe.SoLuong as TonKho',
-            'SanPham.TenSanPham',
-            'HinhAnhSanPham.DuongDanAnh'
-        )
-        ->first();
-
-
-    if ($bienThe) {
-
-        $items->push((object) [
-            'BienTheID' => $bienThe->BienTheID,
-            'SanPhamID' => $bienThe->SanPhamID,
-            'TenSanPham' => $bienThe->TenSanPham,
-            'MauSac' => $bienThe->MauSac,
-            'KichThuoc' => $bienThe->KichThuoc,
-            'GiaBienThe' => $bienThe->GiaBienThe,
-            'SoLuong' => $soLuongMuaNgay,
-            'TonKho' => $bienThe->TonKho,
-            'HinhAnh' => $bienThe->DuongDanAnh,
+        return view('user.products.checkout', [
+            'user' => $user,
+            'addresses' => $addresses,
+            'danhMucs' => $this->activeCategories(),
+            'provinces' => self::PROVINCES,
+            'items' => $items,
+            'subtotal' => $subtotal,
+            'shippingFee' => $shippingFee,
+            'total' => $subtotal + $shippingFee,
         ]);
     }
-}
 
-
-// =========================================================
-// TRƯỜNG HỢP ĐI TỪ GIỎ HÀNG
-// =========================================================
-
-else {
-    $items = $this->getSessionCartItems();
-}
-
-
-// =========================================================
-// TÍNH TẠM TÍNH
-// =========================================================
-
-$subtotal = $items->sum(function ($item) {
-    return $item->GiaBienThe * $item->SoLuong;
-});
-
-
-        $defaultAddress = $addresses->firstWhere('MacDinh', 1)
-            ?? $addresses->first();
-
-        $normalizedCity = Str::lower(
-            Str::ascii(trim($defaultAddress->ThanhPho ?? ''))
-        );
-
-        $shippingFee = $normalizedCity === 'thanh pho ho chi minh'
-            ? 0
-            : 35000;
-
-        $total = $subtotal + $shippingFee;
-        return view('user.products.checkout', compact(
-            'user',
-            'addresses',
-            'danhMucs',
-            'provinces',
-            'items',
-            'subtotal',
-            'shippingFee',
-            'total'
-        ));
-    }
-
-
-
-  public function placeOrder(Request $request, CheckoutOrderLimit $orderLimit)
-{
-    // =========================================================
-    // KIỂM TRA ĐĂNG NHẬP
-    // =========================================================
-
-    if (!session()->has('NguoiDungID')) {
-        return redirect()->route('login');
-    }
-
-    $nguoiDungID = (int) session('NguoiDungID');
-
-
-    // =========================================================
-    // VALIDATE
-    // =========================================================
-
-    $request->validate(
-        [
-            'DiaChiNguoiDungID' => 'required|exists:DiaChiNguoiDung,DiaChiNguoiDungID',
-            'PhuongThucThanhToan' => 'required|in:cod,payos',
-        ],
-        [
-            'DiaChiNguoiDungID.required' => 'Vui lòng chọn địa chỉ giao hàng.',
-            'DiaChiNguoiDungID.exists' => 'Địa chỉ giao hàng không hợp lệ.',
-            'PhuongThucThanhToan.required' => 'Vui lòng chọn phương thức thanh toán.',
-            'PhuongThucThanhToan.in' => 'Phương thức thanh toán không hợp lệ.',
-        ]
-    );
-
-
-    // =========================================================
-    // KIỂM TRA ĐỊA CHỈ CÓ THUỘC VỀ NGƯỜI DÙNG KHÔNG
-    // =========================================================
-
-    $diaChi = DiaChiNguoiDung::query()->from('DiaChiNguoiDung')
-        ->where('DiaChiNguoiDungID', $request->DiaChiNguoiDungID)
-        ->where('NguoiDungID', $nguoiDungID)
-        ->first();
-
-    if (!$diaChi) {
-        return back()
-            ->withInput()
-            ->withErrors([
-                'DiaChiNguoiDungID' => 'Địa chỉ không hợp lệ.'
-            ]);
-    }
-
-
-    // =========================================================
-    // LẤY SẢN PHẨM
-    // =========================================================
-
-    $items = collect();
-
-    // Trường hợp Mua ngay
-    $bienTheID = $request->input('BienTheID');
-
-    // Số lượng mua ngay
-    $soLuongMuaNgay = max(
-        1,
-        (int) $request->input('SoLuong', 1)
-    );
-
-    $usingCart = !$bienTheID;
-
-
-    // =========================================================
-    // TRƯỜNG HỢP MUA NGAY
-    // =========================================================
-
-    if ($bienTheID) {
-
-        $bienThe = BienThe::query()->from('BienThe')
-            ->join(
-                'SanPham',
-                'BienThe.SanPhamID',
-                '=',
-                'SanPham.SanPhamID'
-            )
-            ->leftJoin(
-                'HinhAnhSanPham',
-                function ($join) {
-                    $join->on(
-                        'SanPham.SanPhamID',
-                        '=',
-                        'HinhAnhSanPham.SanPhamID'
-                    )
-                    ->where(
-                        'HinhAnhSanPham.AnhDaiDien',
-                        1
-                    );
-                }
-            )
-            ->where(
-                'BienThe.BienTheID',
-                $bienTheID
-            )
-            ->where(
-                'SanPham.TrangThai',
-                'HoatDong'
-            )
-            ->select(
-                'BienThe.BienTheID',
-                'BienThe.SanPhamID',
-                'BienThe.MauSac',
-                'BienThe.KichThuoc',
-                'BienThe.GiaBienThe',
-                'BienThe.SoLuong as TonKho',
-                'BienThe.SoLuongTamGiu',
-                'SanPham.TenSanPham',
-                'HinhAnhSanPham.DuongDanAnh'
-            )
-            ->first();
-
-
-        if ($bienThe) {
-
-            $items->push(
-                (object) [
-                    'BienTheID' => $bienThe->BienTheID,
-                    'SanPhamID' => $bienThe->SanPhamID,
-                    'TenSanPham' => $bienThe->TenSanPham,
-                    'MauSac' => $bienThe->MauSac,
-                    'KichThuoc' => $bienThe->KichThuoc,
-                    'GiaBienThe' => $bienThe->GiaBienThe,
-                    'SoLuong' => $soLuongMuaNgay,
-                    'TonKho' => $bienThe->TonKho,
-                    'SoLuongTamGiu' => $bienThe->SoLuongTamGiu,
-                    'HinhAnh' => $bienThe->DuongDanAnh,
-                ]
-            );
+    // Bấm "Đặt hàng" phải chọn địa chỉ 
+    public function placeOrder(Request $request)
+    {
+        if (!session()->has('NguoiDungID')) {
+            return redirect()->route('login');
         }
 
+        $nguoiDungID = (int) session('NguoiDungID');
 
-    // =========================================================
-    // TRƯỜNG HỢP ĐẶT TỪ GIỎ HÀNG
-    // =========================================================
-
-    } else {
-        $items = $this->getSessionCartItems();
-    }
-
-
-    // =========================================================
-    // KIỂM TRA GIỎ HÀNG
-    // =========================================================
-
-    if ($items->isEmpty()) {
-
-        return back()
-            ->withInput()
-            ->withErrors([
-                'items' => 'Giỏ hàng trống, không thể đặt hàng.'
-            ]);
-    }
-
-
-    // =========================================================
-    // TÍNH TẠM TÍNH
-    // =========================================================
-
-    $subtotal = $items->sum(
-        function ($item) {
-            return $item->GiaBienThe * $item->SoLuong;
-        }
-    );
-
-
-    // =========================================================
-    // TÍNH PHÍ VẬN CHUYỂN
-    // =========================================================
-
-    $normalizedCity = Str::lower(
-        Str::ascii(
-            trim($diaChi->ThanhPho ?? '')
-        )
-    );
-
-
-    $shippingFee =
-        $normalizedCity === 'thanh pho ho chi minh'
-            ? 0
-            : 35000;
-
-
-    // =========================================================
-    // KIỂM TRA MÃ GIẢM GIÁ
-    // =========================================================
-
-    $soTienGiam = 0;
-    $maGiamGiaID = null;
-
-
-    if ($request->filled('MaCode')) {
-        $today = today()->toDateString();
-        $maCode = strtoupper(trim($request->input('MaCode')));
-
-        $maGiamGia = MaGiamGia::query()->from('magiamgia')
-            ->where('MaCode', $maCode)
-            ->where('TrangThai', 'HoatDong')
-            ->whereDate('NgayBatDau', '<=', $today)
-            ->whereDate('NgayHetHan', '>=', $today)
-            ->first();
-
-        if (!$maGiamGia) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'MaCode' => 'Mã khuyến mãi không hợp lệ, chưa đến hạn hoặc đã hết hạn.',
-                ]);
-        }
-
-        $maDaCap = CapMaGiamGia::query()
-            ->where('NguoiDungID', $nguoiDungID)
-            ->where('MaGiamGiaID', $maGiamGia->MaGiamGiaID)
-            ->first();
-
-        if (!$maDaCap) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'MaCode' => 'Bạn chưa nhận mã khuyến mãi này.',
-                ]);
-        }
-
-        if ((bool) $maDaCap->DaSuDung) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'MaCode' => 'Mã khuyến mãi này đã được sử dụng.',
-                ]);
-        }
-
-        if ($subtotal < $maGiamGia->GiaTriDonHangToiThieu) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'MaCode' => 'Đơn hàng chưa đạt giá trị tối thiểu để sử dụng mã này.',
-                ]);
-        }
-
-        $soTienGiam = round(
-            $subtotal *
-            $maGiamGia->GiaTriGiam /
-            100
-        );
-
-        $maGiamGiaID = $maGiamGia->MaGiamGiaID;
-    }
-
-
-    // =========================================================
-    // TỔNG TIỀN
-    // =========================================================
-
-    $total =
-        $subtotal +
-        $shippingFee -
-        $soTienGiam;
-
-
-    // =========================================================
-    // BẮT ĐẦU TRANSACTION
-    // =========================================================
-
-    DB::beginTransaction();
-
-
-    try {
-
-        // Check limits while holding the customer lock, before applying a coupon or reserving stock.
-        $orderLimit->assertCanCreate($nguoiDungID, $request->PhuongThucThanhToan);
-
-        $maDaCap = null;
-
-        if ($maGiamGiaID !== null) {
-            $maGiamGia = MaGiamGia::query()->from('magiamgia')
-                ->where('MaGiamGiaID', $maGiamGiaID)
-                ->lockForUpdate()
-                ->first();
-
-            $today = today()->toDateString();
-
-            if (
-                !$maGiamGia
-                || $maGiamGia->TrangThai !== 'HoatDong'
-                || $today < substr((string) $maGiamGia->NgayBatDau, 0, 10)
-                || $today > substr((string) $maGiamGia->NgayHetHan, 0, 10)
-                || $subtotal < $maGiamGia->GiaTriDonHangToiThieu
-            ) {
-                throw new \Exception(
-                    'Mã khuyến mãi không còn hợp lệ. Vui lòng kiểm tra lại đơn hàng.'
-                );
-            }
-
-            $maDaCap = CapMaGiamGia::query()
-                ->where('NguoiDungID', $nguoiDungID)
-                ->where('MaGiamGiaID', $maGiamGiaID)
-                ->lockForUpdate()
-                ->first();
-
-            if (!$maDaCap) {
-                throw new \Exception('Bạn chưa nhận mã khuyến mãi này.');
-            }
-
-            if ((bool) $maDaCap->DaSuDung) {
-                throw new \Exception('Mã khuyến mãi này đã được sử dụng.');
-            }
-
-            $soTienGiam = round(
-                $subtotal *
-                $maGiamGia->GiaTriGiam /
-                100
-            );
-            $total = $subtotal + $shippingFee - $soTienGiam;
-        }
-
-        // =====================================================
-        // KIỂM TRA TỒN KHO + KHÓA BIẾN THỂ
-        // SoLuong - SoLuongTamGiu
-        // =====================================================
-
-        foreach ($items->sortBy('BienTheID') as $item) {
-
-            $bienThe = BienThe::query()->from('BienThe')
-                ->where(
-                    'BienTheID',
-                    $item->BienTheID
-                )
-                ->lockForUpdate()
-                ->first();
-
-
-            if (!$bienThe) {
-
-                throw new \Exception(
-                    'Không tìm thấy sản phẩm "' .
-                    $item->TenSanPham .
-                    '".'
-                );
-            }
-
-
-            // Số lượng thực tế có thể bán
-            $soLuongCoTheBan =
-                (int) $bienThe->SoLuong -
-                (int) $bienThe->SoLuongTamGiu;
-
-
-            // =================================================
-            // KHÔNG ĐỦ HÀNG
-            // =================================================
-
-            if ($soLuongCoTheBan < $item->SoLuong) {
-
-                throw new \Exception(
-                    'Sản phẩm "' .
-                    $item->TenSanPham .
-                    '" không đủ số lượng để đặt. ' .
-                    'Số lượng có thể mua hiện tại: ' .
-                    $soLuongCoTheBan .
-                    ', số lượng cần mua: ' .
-                    $item->SoLuong .
-                    '.'
-                );
-            }
-
-
-            // =================================================
-            // CHỈ TĂNG SỐ LƯỢNG TẠM GIỮ
-            //
-            // KHÔNG TRỪ SoLuong
-            // =================================================
-
-            $bienThe->SoLuongTamGiu = (int) $bienThe->SoLuongTamGiu + $item->SoLuong;
-            if (!$bienThe->save()) {
-                throw new \RuntimeException('Không thể tạm giữ tồn kho cho đơn hàng.');
-            }
-        }
-
-
-        // =====================================================
-        // TẠO ĐƠN HÀNG
-        // =====================================================
-
-        $donHangID = DonHang::query()->from('DonHang')
-            ->insertGetId(
-                [
-                    'NguoiDungID' =>
-                        $nguoiDungID,
-
-                    'NguoiTaoDonID' =>
-                        $nguoiDungID,
-
-                    'MaDonHang' =>
-                        '',
-
-                    'TongTien' =>
-                        $total,
-
-                    'TenNguoiNhan' =>
-                        $diaChi->TenNguoiNhan,
-
-                    'SoDienThoaiNguoiNhan' =>
-                        $diaChi->SoDienThoai,
-
-                    'DiaChiNhanHang' =>
-                        $diaChi->DiaChi .
-                        ', ' .
-                        $diaChi->ThanhPho,
-
-                    // Đơn mới → chờ xác nhận
-                    'TrangThai' =>
-                        'Chờ xác nhận',
-
-                    'PhuongThucThanhToan' =>
-                        $request->PhuongThucThanhToan,
-
-                    'ThoiHanThanhToan' =>
-                        $request->PhuongThucThanhToan === 'payos' ? now()->addMinutes(15) : null,
-
-                    'MaGiamGiaID' =>
-                        $maGiamGiaID,
-
-                    'SoTienGiam' =>
-                        $soTienGiam,
-
-                    'TrangThaiThanhToan' =>
-                        'Chưa thanh toán',
-
-                    'NgayTao' =>
-                        now(),
-
-                    'NgayCapNhat' =>
-                        now(),
-                ] + DonHang::shippingAttributes($shippingFee)
-            );
-
-
-        // =====================================================
-        // TẠO MÃ ĐƠN HÀNG
-        // =====================================================
-
-        $maDonHang =
-            'DH' .
-            str_pad(
-                $donHangID,
-                3,
-                '0',
-                STR_PAD_LEFT
-            );
-
-
-        DonHang::query()->from('DonHang')
-            ->where(
-                'DonHangID',
-                $donHangID
-            )
-            ->update(
-                [
-                    'MaDonHang' =>
-                        $maDonHang,
-                    'MaThanhToan' =>
-                        $request->PhuongThucThanhToan === 'payos' ? (string) $donHangID : null,
-                ]
-            );
-
-
-        // =====================================================
-        // TẠO CHI TIẾT ĐƠN HÀNG
-        //
-        // LƯU Ý:
-        // Không trừ SoLuong ở đây.
-        // Vì SoLuongTamGiu đã được tăng ở phía trên.
-        // =====================================================
-
-        foreach ($items as $item) {
-
-            ChiTietDonHang::query()->from('ChiTietDonHang')
-                ->insert(
-                    [
-                        'DonHangID' =>
-                            $donHangID,
-
-                        'BienTheID' =>
-                            $item->BienTheID,
-
-                        'SanPhamID' =>
-                            $item->SanPhamID,
-
-                        'TenSanPham' =>
-                            $item->TenSanPham,
-
-                        'MauSac' =>
-                            $item->MauSac,
-
-                        'KichThuoc' =>
-                            $item->KichThuoc,
-
-                        'HinhAnh' =>
-                            $item->HinhAnh,
-
-                        'SoLuong' =>
-                            $item->SoLuong,
-
-                        'GiaTaiThoiDiemMua' =>
-                            $item->GiaBienThe,
-                    ]
-                );
-        }
-
-
-        if ($maDaCap) {
-            $maDaCap->DaSuDung = 1;
-            $maDaCap->NgaySuDung = now();
-            $maDaCap->save();
-        }
-
-        // =====================================================
-        // HOÀN TẤT TRANSACTION
-        // =====================================================
-
-        DB::commit();
-
-
-    } catch (ValidationException $e) {
-        DB::rollBack();
-
-        return back()->withInput()->withErrors($e->errors());
-    } catch (\Exception $e) {
-
-        // Nếu có lỗi:
-        // hoàn tác cả việc tăng SoLuongTamGiu
-        // và tạo đơn hàng.
-
-        DB::rollBack();
-
-
-        return back()
-            ->withInput()
-            ->withErrors(
-                [
-                    'order' =>
-                        'Đặt hàng thất bại: ' .
-                        $e->getMessage()
-                ]
-            );
-    }
-
-    if ($usingCart) {
-        session()->forget('shopping_cart');
-    }
-
-    if ($request->PhuongThucThanhToan === 'payos') {
-        $donHang = DonHang::query()->from('DonHang')->findOrFail($donHangID);
-
-        try {
-            $expiresAt = Carbon::parse($donHang->ThoiHanThanhToan)->getTimestamp();
-            $paymentLink = app(PayOSService::class)->createPaymentLink(
-                orderCode: (int) $donHang->MaThanhToan,
-                amount: (int) $donHang->TongTien,
-                description: 'Don hang',
-                expiredAt: $expiresAt,
-            );
-
-            $attempt = $request->input('payos_attempt');
-            if (is_string($attempt) && Str::isUuid($attempt)) {
-                $payments = array_filter(
-                    $request->session()->get('payos.checkout', []),
-                    fn ($payment) => $payment['expiresAt'] > now()->timestamp
-                );
-                $payments[$attempt] = ['orderID' => $donHangID, 'expiresAt' => $expiresAt];
-                $request->session()->put('payos.checkout', $payments);
-            }
-
-            return redirect()->away($paymentLink->checkoutUrl);
-        } catch (\Throwable $e) {
-            // Giữ đơn đã lưu và chuyển đến trang xác nhận.
-            report($e);
-        }
-    }
-
-
-    // =========================================================
-    // CHUYỂN SANG TRANG ĐẶT HÀNG THÀNH CÔNG
-    // =========================================================
-
-    return redirect()
-        ->route(
-            'checkout.success',
+        $request->validate(
             [
-                'maDonHang' =>
-                    $maDonHang
+                'DiaChiNguoiDungID' => 'required|exists:DiaChiNguoiDung,DiaChiNguoiDungID',
+                'PhuongThucThanhToan' => 'required|in:cod,payos',
+            ],
+            [
+                'DiaChiNguoiDungID.required' => 'Vui lòng chọn địa chỉ giao hàng.',
+                'DiaChiNguoiDungID.exists' => 'Địa chỉ giao hàng không hợp lệ.',
+                'PhuongThucThanhToan.required' => 'Vui lòng chọn phương thức thanh toán.',
+                'PhuongThucThanhToan.in' => 'Phương thức thanh toán không hợp lệ.',
             ]
         );
-}
 
-private function getSessionCartItems()
-{
-    $cart = session('shopping_cart', []);
+        // Địa chỉ phải là của chính khách này.
+        $diaChi = DiaChiNguoiDung::query()
+            ->where('DiaChiNguoiDungID', $request->DiaChiNguoiDungID)
+            ->where('NguoiDungID', $nguoiDungID)
+            ->first();
 
-    if (!$cart) {
-        return collect();
-    }
+        if (!$diaChi) {
+            return back()->withInput()->withErrors(['DiaChiNguoiDungID' => 'Địa chỉ không hợp lệ.']);
+        }
+        //lấy lại sản phẩm và giá từ cơ sở dữ liệu.
+        $items = $this->checkout->getItems($this->selectedCart($request));
 
-    $variants = BienThe::query()->from('BienThe')
-        ->join(
-            'SanPham',
-            'BienThe.SanPhamID',
-            '=',
-            'SanPham.SanPhamID'
-        )
-        ->leftJoin(
-            'HinhAnhSanPham',
-            function ($join) {
-                $join->on(
-                    'SanPham.SanPhamID',
-                    '=',
-                    'HinhAnhSanPham.SanPhamID'
-                )->where('HinhAnhSanPham.AnhDaiDien', 1);
-            }
-        )
-        ->whereIn('BienThe.BienTheID', array_keys($cart))
-        ->where('SanPham.TrangThai', 'HoatDong')
-        ->select(
-            'BienThe.BienTheID',
-            'BienThe.SanPhamID',
-            'SanPham.TenSanPham',
-            'BienThe.MauSac',
-            'BienThe.KichThuoc',
-            'BienThe.GiaBienThe',
-            'BienThe.SoLuong as TonKho',
-            'BienThe.SoLuongTamGiu',
-            'HinhAnhSanPham.DuongDanAnh as HinhAnh'
-        )
-        ->get()
-        ->keyBy('BienTheID');
-
-    $items = collect();
-
-    foreach ($cart as $bienTheID => $soLuong) {
-        $variant = $variants->get($bienTheID);
-
-        if (!$variant) {
-            continue;
+        if ($items->isEmpty()) {
+            return back()->withInput()->withErrors(['items' => 'Giỏ hàng trống, không thể đặt hàng.']);
+        }
+        // gọi CheckoutService::placeOrder().
+        try {
+            $donHang = $this->checkout->placeOrder(
+                $nguoiDungID,
+                $diaChi,
+                $items,
+                $request->PhuongThucThanhToan,
+                $request->filled('MaCode') ? $request->input('MaCode') : null,
+            );
+        } catch (ValidationException $e) {
+            // Laravel tự quay lại trang thanh toán và hiện lỗi.
+            throw $e;
+        } catch (\Exception $e) {
+            return back()->withInput()->withErrors(['order' => 'Đặt hàng thất bại: ' . $e->getMessage()]);
         }
 
-        $variant->SoLuong = (int) $soLuong;
-        $items->push($variant);
+        // "Mua ngay" không lấy từ giỏ nên giữ nguyên giỏ.
+        if (!$request->input('BienTheID')) {
+            session()->forget('shopping_cart');
+        }
+
+        if ($request->PhuongThucThanhToan === 'payos') {
+            $paymentUrl = $this->checkout->createPaymentUrl($donHang);
+
+            if ($paymentUrl) {
+                $this->rememberPayOSAttempt($request, $donHang);
+
+                return redirect()->away($paymentUrl);
+            }
+        }
+
+        return redirect()->route('checkout.success', ['maDonHang' => $donHang->MaDonHang]);
     }
 
-    return $items;
-}
+    // Trang đặt hàng thành công
+    public function success($maDonHang)
+    {
+        if (!session()->has('NguoiDungID')) {
+            return redirect()->route('login');
+        }
 
-public function success($maDonHang)
-{
-    if (!session()->has('NguoiDungID')) {
-        return redirect()->route('login');
-    }
+        $donHang = DonHang::query()
+            ->where('MaDonHang', $maDonHang)
+            ->where('NguoiDungID', session('NguoiDungID'))
+            ->first();
 
-    $nguoiDungID = session('NguoiDungID');
+        if (!$donHang) {
+            abort(404);
+        }
 
-    $donHang = DonHang::query()->from('DonHang')
-        ->where('MaDonHang', $maDonHang)
-        ->where('NguoiDungID', $nguoiDungID)
-        ->first();
-
-    if (!$donHang) {
-        abort(404);
-    }
-
-    $chiTiet = ChiTietDonHang::query()->from('ChiTietDonHang')
-        ->where('DonHangID', $donHang->DonHangID)
-        ->get();
-
-    $danhMucs = DanhMuc::query()
-        ->where('TrangThai', 'HoatDong')
-        ->get();
-
-    return view('user.products.checkout-success', compact('donHang', 'chiTiet', 'danhMucs'));
-}
-
-
-public function applyCoupon(Request $request)
-{
-    if (!session()->has('NguoiDungID')) {
-        return response()->json(['success' => false, 'message' => 'Vui lòng đăng nhập.']);
-    }
-
-    $request->validate([
-        'MaCode' => 'required|string',
-        'Subtotal' => 'required|numeric',
-    ]);
-
-    $subtotal = (float) $request->Subtotal;
-    $today = today()->toDateString();
-
-    $maCode = strtoupper(trim($request->input('MaCode')));
-
-    $maGiamGia = MaGiamGia::query()->from('magiamgia')
-        ->where('MaCode', $maCode)
-        ->where('TrangThai', 'HoatDong')
-        ->whereDate('NgayBatDau', '<=', $today)
-        ->whereDate('NgayHetHan', '>=', $today)
-        ->first();
-
-    if (!$maGiamGia) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Mã giảm giá không hợp lệ hoặc đã hết hạn.',
+        return view('user.products.checkout-success', [
+            'donHang' => $donHang,
+            'chiTiet' => ChiTietDonHang::query()->where('DonHangID', $donHang->DonHangID)->get(),
+            'danhMucs' => $this->activeCategories(),
         ]);
     }
 
-    $maDaCap = CapMaGiamGia::query()
-        ->where('NguoiDungID', session('NguoiDungID'))
-        ->where('MaGiamGiaID', $maGiamGia->MaGiamGiaID)
-        ->first();
+    // Bấm "Áp dụng" mã giảm giá, trả JSON cho JavaScript
+    public function applyCoupon(Request $request)
+    {
+        if (!session()->has('NguoiDungID')) {
+            return response()->json(['success' => false, 'message' => 'Vui lòng đăng nhập.']);
+        }
 
-    if (!$maDaCap) {
+        $request->validate([
+            'MaCode' => 'required|string',
+            'Subtotal' => 'required|numeric',
+        ]);
+
+        $subtotal = (float) $request->Subtotal;
+        [$maGiamGia, $loi] = $this->checkout->checkCoupon($request->input('MaCode'), (int) session('NguoiDungID'), $subtotal);
+
+        if ($loi) {
+            return response()->json([
+                'success' => false,
+                'message' => match ($loi) {
+                    'khong_hop_le' => 'Mã giảm giá không hợp lệ hoặc đã hết hạn.',
+                    'chua_nhan' => 'Bạn cần nhận mã khuyến mãi trước khi sử dụng.',
+                    'da_dung' => 'Mã khuyến mãi này đã được sử dụng.',
+                    'chua_du_tien' => 'Đơn hàng cần tối thiểu '
+                        . number_format($maGiamGia->GiaTriDonHangToiThieu, 0, ',', '.')
+                        . ' VND để dùng mã này.',
+                },
+            ]);
+        }
+
         return response()->json([
-            'success' => false,
-            'message' => 'Bạn cần nhận mã khuyến mãi trước khi sử dụng.',
+            'success' => true,
+            'message' => 'Áp dụng mã giảm giá thành công!',
+            'MaGiamGiaID' => $maGiamGia->MaGiamGiaID,
+            'MaCode' => $maGiamGia->MaCode,
+            'GiaTriGiam' => $maGiamGia->GiaTriGiam,
+            'SoTienGiam' => $this->checkout->discount($maGiamGia, $subtotal),
         ]);
     }
 
-    if ((bool) $maDaCap->DaSuDung) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Mã khuyến mãi này đã được sử dụng.',
-        ]);
+    // Có BienTheID là "Mua ngay" (chỉ 1 món), không có thì lấy giỏ hàng trong session.
+    private function selectedCart(Request $request): array
+    {
+        $bienTheID = $request->input('BienTheID');
+
+        return $bienTheID
+            ? [(int) $bienTheID => max(1, (int) $request->input('SoLuong', 1))]
+            : session('shopping_cart', []);
     }
 
-    if ($subtotal < $maGiamGia->GiaTriDonHangToiThieu) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Đơn hàng cần tối thiểu ' .
-                number_format($maGiamGia->GiaTriDonHangToiThieu, 0, ',', '.') .
-                ' VND để dùng mã này.',
-        ]);
+    // Nhớ đơn PayOS vừa tạo để xử lý khi khách bấm quay lại trang thanh toán.
+    private function rememberPayOSAttempt(Request $request, DonHang $donHang): void
+    {
+        $attempt = $request->input('payos_attempt');
+
+        if (!is_string($attempt) || !Str::isUuid($attempt)) {
+            return;
+        }
+
+        $payments = array_filter(
+            $request->session()->get('payos.checkout', []),
+            fn ($payment) => $payment['expiresAt'] > now()->timestamp
+        );
+        $payments[$attempt] = [
+            'orderID' => $donHang->DonHangID,
+            'expiresAt' => Carbon::parse($donHang->ThoiHanThanhToan)->getTimestamp(),
+        ];
+        $request->session()->put('payos.checkout', $payments);
     }
 
-    // Tính số tiền giảm (GiaTriGiam là %)
-    $soTienGiam = round($subtotal * $maGiamGia->GiaTriGiam / 100);
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Áp dụng mã giảm giá thành công!',
-        'MaGiamGiaID' => $maGiamGia->MaGiamGiaID,
-        'MaCode' => $maGiamGia->MaCode,
-        'GiaTriGiam' => $maGiamGia->GiaTriGiam,
-        'SoTienGiam' => $soTienGiam,
-    ]);
-}
-
-
-
-
+    private function activeCategories()
+    {
+        return DanhMuc::query()->where('TrangThai', 'HoatDong')->get();
+    }
 }

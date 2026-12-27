@@ -177,7 +177,7 @@ class CartController extends Controller
             'conLai' => $soLuongCoTheBan,
         ]);
     }
-        //xóa món khỏi giỏ  
+    
     public function remove(Request $request)
     {
         $validated = $request->validate([
@@ -194,6 +194,7 @@ class CartController extends Controller
             ], 404);
         }
 
+//Xóa món khách vừa bấm rồi lưu lại giỏ.
         unset($cart[$bienTheID]);
         session()->put('shopping_cart', $cart);
 

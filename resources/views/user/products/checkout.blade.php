@@ -55,7 +55,11 @@
 
                 @if($addresses->count() > 0)
 
-                    <a href="{{ route('address.create') }}">
+                    <a href="{{ route('address.create', [
+                        'return_to' => 'checkout',
+                        'BienTheID' => request('BienTheID'),
+                        'SoLuong' => request('SoLuong'),
+                    ]) }}">
                         Thêm địa chỉ mới
                     </a>
 

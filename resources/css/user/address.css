@@ -201,6 +201,15 @@
 
 /* KHUNG FORM */
 
+.address-form-alert {
+    width: 340px;
+    margin: 0 auto 16px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
 .address-form-card {
     width: 340px;
     height: 350px;
