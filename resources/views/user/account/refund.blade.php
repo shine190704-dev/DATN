@@ -431,7 +431,16 @@
                                 </span>
                             </button>
                             <input type="hidden" name="ChiTiets[{{ $index }}][ChiTietDonHangID]" value="{{ $item->ChiTietDonHangID }}" disabled>
-                            <input type="hidden" name="ChiTiets[{{ $index }}][SoLuongDoiTra]" value="1" disabled>
+                            {{-- Mua từ 2 cái trở lên thì cho chọn số lượng, mua 1 cái thì gửi luôn 1 --}}
+                            @if($item->SoLuong > 1)
+                                <label class="refund-product-quantity">
+                                    Số lượng đổi trả
+                                    <input type="number" name="ChiTiets[{{ $index }}][SoLuongDoiTra]"
+                                        value="1" min="1" max="{{ $item->SoLuong }}" required disabled>
+                                </label>
+                            @else
+                                <input type="hidden" name="ChiTiets[{{ $index }}][SoLuongDoiTra]" value="1" disabled>
+                            @endif
                         </div>
                     @endforeach
                 </template>

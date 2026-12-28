@@ -3,23 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\SanPham;
-use App\Models\BienThe;
-use App\Models\HinhAnhSanPham;
-use App\Models\DanhMuc;
-use App\Models\ThuongHieu;
 use App\Models\NguoiDung;
-use App\Services\ProductSku;
+use App\Models\SanPham;
+use App\Services\ProductService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+// Kiểm tra quyền và dữ liệu, sau đó gọi ProductService xử lý nghiệp vụ.
 class ProductController extends Controller
 {
-    public function __construct(private ProductSku $sku) {}
+    public function __construct(private ProductService $products) {}
 
     // =========================================
     // KIỂM TRA QUYỀN QUẢN LÝ SẢN PHẨM
@@ -63,147 +57,9 @@ class ProductController extends Controller
             ? (string) $supplier
             : '';
 
-        $statistics = [
-            'total' => SanPham::count(),
-            'active' => SanPham::where('TrangThai', 'HoatDong')->count(),
-            'stopped' => SanPham::where('TrangThai', 'NgungHoatDong')->count(),
-            'variants' => BienThe::count(),
-        ];
+        $data = $this->products->list($keyword, $category, $status, $supplier);
 
-        $products = SanPham::query()
-            ->leftJoin(
-                'danhmuc as dm',
-                'sanpham.DanhMucID',
-                '=',
-                'dm.DanhMucID'
-            )
-            ->leftJoin(
-                'thuonghieu as th',
-                'sanpham.ThuongHieuID',
-                '=',
-                'th.ThuongHieuID'
-            )
-            ->select(
-                'sanpham.*',
-                'dm.TenDanhMuc',
-                'th.TenThuongHieu'
-            )
-
-            // Tìm kiếm theo tên hoặc mã SKU
-            ->when($keyword !== '', function ($query) use ($keyword) {
-                $query->where(function ($q) use ($keyword) {
-                    $q->where(
-                        'sanpham.TenSanPham',
-                        'like',
-                        "%{$keyword}%"
-                    )
-                    ->orWhere(
-                        'sanpham.MaSKU',
-                        'like',
-                        "%{$keyword}%"
-                    );
-                });
-            })
-
-            // Lọc danh mục
-            ->when($category !== '', function ($query) use ($category) {
-                $query->where('sanpham.DanhMucID', $category);
-            })
-
-            // Lọc nhà cung cấp.
-            ->when($supplier !== '', function ($query) use ($supplier) {
-                $query->where('sanpham.NhaCungCapID', $supplier);
-            })
-
-            // Lọc trạng thái kinh doanh
-            ->when(
-                in_array($status, [
-                    'HoatDong',
-                    'ChuaMoBan',
-                    'NgungHoatDong'
-                ]),
-                function ($query) use ($status) {
-                    $query->where('sanpham.TrangThai', $status);
-                }
-            )
-
-            ->orderByDesc('sanpham.SanPhamID')
-            ->paginate(10)
-            ->withQueryString();
-
-        // Lấy biến thể của các sản phẩm trên trang hiện tại
-        $productIds = $products->pluck('SanPhamID');
-
-        $variants = BienThe::query()
-            ->whereIn('bienthe.SanPhamID', $productIds)
-            ->select('bienthe.*')
-            ->orderBy('bienthe.BienTheID')
-            ->get()
-            ->groupBy('SanPhamID');
-
-        // Lấy ảnh đại diện
-        $images = HinhAnhSanPham::query()
-            ->whereIn('SanPhamID', $productIds)
-            ->orderByDesc('AnhDaiDien')
-            ->orderBy('HinhAnhSanPhamID')
-            ->get()
-            ->groupBy('SanPhamID');
-
-        foreach ($products as $product) {
-
-            $product->variants = $variants->get(
-                $product->SanPhamID,
-                collect()
-            );
-
-            $product->HinhAnh = $images
-                ->get($product->SanPhamID, collect())
-                ->first()?->DuongDanAnh;
-
-            $product->SoBienThe = $product->variants->count();
-
-            $product->GiaThapNhat =
-                $product->variants->min('GiaBienThe')
-                ?? $product->Gia;
-
-            $product->GiaCaoNhat =
-                $product->variants->max('GiaBienThe')
-                ?? $product->Gia;
-        }
-
-        // Danh mục
-        $categories = DanhMuc::query()
-            ->orderBy('TenDanhMuc')
-            ->get()
-            ->reject(function (DanhMuc $category): bool {
-                return mb_strtolower(
-                    trim($category->TenDanhMuc),
-                    'UTF-8'
-                ) === 'khuyến mãi';
-            })
-            ->values();
-
-        // Thương hiệu
-        $brands = ThuongHieu::query()
-            ->orderBy('TenThuongHieu')
-            ->get();
-
-        // Nhà cung cấp
-        $suppliers = DB::table('nhacungcap')
-            ->orderBy('TenNhaCungCap')
-            ->get();
-
-        return view('admin.product', compact(
-            'products',
-            'categories',
-            'brands',
-            'suppliers',
-            'keyword',
-            'category',
-            'status',
-            'supplier',
-            'statistics'
-        ));
+        return view('admin.product', $data + compact('keyword', 'category', 'status', 'supplier'));
     }
 
     // =========================================
@@ -212,19 +68,12 @@ class ProductController extends Controller
     private function validateProduct(Request $request)
     {
         $validated = $request->validate([
-
             'TenSanPham' => 'required|string|max:200',
-
             'MoTa' => 'nullable|string',
-
             'ChatLieu' => 'nullable|string|max:100',
-
             'DanhMucID' => 'required|integer|exists:danhmuc,DanhMucID',
-
             'ThuongHieuID' => 'required|integer|exists:thuonghieu,ThuongHieuID',
-
             'NhaCungCapID' => 'required|integer|exists:nhacungcap,NhaCungCapID',
-
             'TrangThai' => [
                 'required',
                 Rule::in([
@@ -233,60 +82,27 @@ class ProductController extends Controller
                     'NgungHoatDong'
                 ])
             ],
-
             'variants' => 'required|array|min:1',
-
             'variants.*.BienTheID' => 'nullable|integer|distinct',
-
             'variants.*.KichThuoc' => 'required|string|max:50',
-
             'variants.*.MauSac' => 'required|string|max:50',
-
-            'variants.*.GiaBienThe' =>
-                'required|integer|min:0|max:999999999999',
-
+            'variants.*.GiaBienThe' => 'required|integer|min:0|max:999999999999',
             'images' => 'nullable|array|max:10',
-
-            'images.*' =>
-                'required|image|mimes:jpg,jpeg,png,webp|max:5120',
-
+            'images.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
             'deleted_images' => 'nullable|array',
-
             'deleted_images.*' => 'integer|distinct',
-
             'AnhDaiDienID' => 'nullable|integer',
-
         ], [
-
-            'TenSanPham.required' =>
-                'Vui lòng nhập tên sản phẩm.',
-
-            'DanhMucID.required' =>
-                'Vui lòng chọn danh mục.',
-
-            'ThuongHieuID.required' =>
-                'Vui lòng chọn thương hiệu.',
-
-            'NhaCungCapID.required' =>
-                'Vui lòng chọn nhà cung cấp.',
-
-            'variants.required' =>
-                'Sản phẩm phải có ít nhất một biến thể.',
-
-            'variants.*.KichThuoc.required' =>
-                'Vui lòng nhập kích thước.',
-
-            'variants.*.MauSac.required' =>
-                'Vui lòng nhập màu sắc.',
-
-            'variants.*.GiaBienThe.required' =>
-                'Vui lòng nhập giá bán biến thể.',
-
-            'images.*.image' =>
-                'File tải lên phải là hình ảnh.',
-
-            'images.*.max' =>
-                'Mỗi hình ảnh không được vượt quá 5MB.'
+            'TenSanPham.required' => 'Vui lòng nhập tên sản phẩm.',
+            'DanhMucID.required' => 'Vui lòng chọn danh mục.',
+            'ThuongHieuID.required' => 'Vui lòng chọn thương hiệu.',
+            'NhaCungCapID.required' => 'Vui lòng chọn nhà cung cấp.',
+            'variants.required' => 'Sản phẩm phải có ít nhất một biến thể.',
+            'variants.*.KichThuoc.required' => 'Vui lòng nhập kích thước.',
+            'variants.*.MauSac.required' => 'Vui lòng nhập màu sắc.',
+            'variants.*.GiaBienThe.required' => 'Vui lòng nhập giá bán biến thể.',
+            'images.*.image' => 'File tải lên phải là hình ảnh.',
+            'images.*.max' => 'Mỗi hình ảnh không được vượt quá 5MB.'
         ]);
 
         // Kiểm tra trùng màu sắc và kích thước
@@ -324,130 +140,6 @@ class ProductController extends Controller
     }
 
     // =========================================
-    // LƯU HÌNH ẢNH
-    // =========================================
-    private function saveImages(
-        Request $request,
-        $productId,
-        array &$uploadedFiles
-    ) {
-        if (!$request->hasFile('images')) {
-            return;
-        }
-
-        $directory = public_path('images');
-
-        if (!is_dir($directory)) {
-            mkdir($directory, 0755, true);
-        }
-
-        $hasRepresentative = HinhAnhSanPham::query()
-            ->where('SanPhamID', $productId)
-            ->where('AnhDaiDien', 1)
-            ->exists();
-
-        foreach ($request->file('images') as $image) {
-
-            $fileName = 'product_' .
-                Str::uuid() . '.' .
-                $image->extension();
-
-            $image->move($directory, $fileName);
-
-            $uploadedFiles[] = $directory .
-                DIRECTORY_SEPARATOR . $fileName;
-
-            HinhAnhSanPham::create([
-                'SanPhamID' => $productId,
-                'DuongDanAnh' => $fileName,
-                'AnhDaiDien' => $hasRepresentative ? 0 : 1,
-                'NgayTao' => now(),
-            ]);
-
-            $hasRepresentative = true;
-        }
-    }
-
-    // =========================================
-    // ĐẢM BẢO CHỈ CÓ MỘT ẢNH ĐẠI DIỆN
-    // =========================================
-    private function normalizeRepresentative(
-        $productId,
-        $imageId = null
-    ) {
-        $query = HinhAnhSanPham::query()
-            ->where('SanPhamID', $productId);
-
-        if ($imageId) {
-
-            $selectedImage = (clone $query)
-                ->where('HinhAnhSanPhamID', $imageId)
-                ->first();
-
-            if (!$selectedImage) {
-                throw ValidationException::withMessages([
-                    'AnhDaiDienID' =>
-                        'Ảnh đại diện không thuộc sản phẩm.'
-                ]);
-            }
-
-        } else {
-
-            $selectedImage = (clone $query)
-                ->orderByDesc('AnhDaiDien')
-                ->orderBy('HinhAnhSanPhamID')
-                ->first();
-        }
-
-        if (!$selectedImage) {
-            return;
-        }
-
-        foreach ($query->orderBy('HinhAnhSanPhamID')->lockForUpdate()->get() as $image) {
-            $image->update(['AnhDaiDien' => (int) ($image->getKey() === $selectedImage->getKey())]);
-        }
-    }
-
-    // =========================================
-    // KIỂM TRA ĐIỀU KIỆN MỞ BÁN
-    // =========================================
-    private function validatePublishing(SanPham $product)
-    {
-        if ($product->TrangThai !== 'HoatDong') {
-            return;
-        }
-
-        $hasImage = HinhAnhSanPham::query()
-            ->where('SanPhamID', $product->SanPhamID)
-            ->where('AnhDaiDien', 1)
-            ->exists();
-
-        if (!$hasImage) {
-            throw ValidationException::withMessages([
-                'images' =>
-                    'Sản phẩm đang bán phải có ảnh đại diện.'
-            ]);
-        }
-
-        $categoryActive = DanhMuc::query()
-            ->where('DanhMucID', $product->DanhMucID)
-            ->where('TrangThai', 'HoatDong')
-            ->exists();
-
-        $brandActive = ThuongHieu::query()
-            ->where('ThuongHieuID', $product->ThuongHieuID)
-            ->where('TrangThai', 'HoatDong')
-            ->exists();
-
-        if (!$categoryActive || !$brandActive) {
-            throw ValidationException::withMessages([
-                'TrangThai' =>
-                    'Danh mục và thương hiệu phải đang hoạt động.'
-            ]);
-        }
-    }
-
-    // =========================================
     // THÊM SẢN PHẨM
     // =========================================
     public function store(Request $request)
@@ -455,120 +147,26 @@ class ProductController extends Controller
         $this->authorizeProductManager();
 
         // Mặc định sản phẩm mới chưa mở bán
-        $request->merge([
-            'TrangThai' => $request->input(
-                'TrangThai',
-                'ChuaMoBan'
-            )
-        ]);
+        $request->merge(['TrangThai' => $request->input('TrangThai', 'ChuaMoBan')]);
 
         $validated = $this->validateProduct($request);
 
-        $uploadedFiles = [];
-
         try {
-
-            DB::transaction(function () use (
-                $request,
-                $validated,
-                &$uploadedFiles
-            ) {
-                $product = SanPham::create([
-
-                    'TenSanPham' => trim($validated['TenSanPham']),
-
-                    'MoTa' => $validated['MoTa'] ?? null,
-
-                    'ChatLieu' => $validated['ChatLieu'] ?? null,
-
-                    'Gia' => collect($validated['variants'])
-                        ->min('GiaBienThe'),
-
-                    'MaSKU' => $this->sku->forProduct(
-                        $validated['ThuongHieuID']
-                    ),
-
-                    'NoiBat' => 0,
-
-                    'DaBan' => 0,
-
-                    'TrangThai' => $validated['TrangThai'],
-
-                    'NgayMoBan' => $validated['TrangThai'] === 'HoatDong'
-                        ? now()
-                        : null,
-
-                    'DanhMucID' => $validated['DanhMucID'],
-
-                    'ThuongHieuID' => $validated['ThuongHieuID'],
-
-                    'NhaCungCapID' => $validated['NhaCungCapID'],
-
-                    'NgayTao' => now(),
-
-                    'NgayCapNhat' => now(),
-                ]);
-
-                // Tạo các biến thể
-                foreach ($validated['variants'] as $variant) {
-
-                    BienThe::create([
-
-                        'SanPhamID' => $product->SanPhamID,
-
-                        'MaSKU' => $this->sku->forVariant(
-                            $product->MaSKU,
-                            $variant['MauSac'],
-                            $variant['KichThuoc']
-                        ),
-
-                        'MauSac' => trim($variant['MauSac']),
-
-                        'KichThuoc' => trim($variant['KichThuoc']),
-
-                        'GiaBienThe' => $variant['GiaBienThe'],
-
-                        'SoLuong' => 0,
-
-                        'SoLuongTamGiu' => 0,
-
-                        'LuongTonKhoThap' => 5,
-                    ]);
-                }
-
-                $this->saveImages(
-                    $request,
-                    $product->SanPhamID,
-                    $uploadedFiles
-                );
-
-                $this->normalizeRepresentative(
-                    $product->SanPhamID
-                );
-
-                $this->validatePublishing($product);
-            });
-
+            $this->products->create($validated);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
-
-            $this->cleanupUploadedFiles($uploadedFiles);
-
-            if ($e instanceof ValidationException) {
-                throw $e;
-            }
-
             report($e);
 
             return response()->json([
                 'success' => false,
-                'message' =>
-                    'Không thể thêm sản phẩm. Vui lòng thử lại.'
+                'message' => 'Không thể thêm sản phẩm. Vui lòng thử lại.',
             ], 500);
         }
 
         return response()->json([
             'success' => true,
-            'message' => 'Thêm sản phẩm thành công.'
+            'message' => 'Thêm sản phẩm thành công.',
         ]);
     }
 
@@ -579,27 +177,9 @@ class ProductController extends Controller
     {
         $this->authorizeProductManager();
 
-        $product = SanPham::findOrFail($id);
-
-        $variants = BienThe::query()
-            ->where('SanPhamID', $id)
-            ->with('lastImportDetail')
-            ->orderBy('BienTheID')
-            ->get();
-
-        $images = HinhAnhSanPham::query()
-            ->where('SanPhamID', $id)
-            ->orderByDesc('AnhDaiDien')
-            ->orderBy('HinhAnhSanPhamID')
-            ->get();
-
         return response()->json([
             'success' => true,
-            'data' => [
-                'product' => $product,
-                'variants' => $variants,
-                'images' => $images,
-            ]
+            'data' => $this->products->details($id),
         ]);
     }
 
@@ -614,270 +194,24 @@ class ProductController extends Controller
 
         $validated = $this->validateProduct($request);
 
-        $uploadedFiles = [];
-
         try {
-
-            DB::transaction(function () use (
-                $request,
-                $validated,
-                $id,
-                &$uploadedFiles
-            ) {
-
-                $product = SanPham::query()
-                    ->lockForUpdate()
-                    ->findOrFail($id);
-
-                $ngayMoBan = $product->NgayMoBan;
-
-                if ($ngayMoBan === null && $validated['TrangThai'] === 'HoatDong') {
-                    $ngayMoBan = now();
-                }
-
-                // Cập nhật thông tin chung
-                $product->update([
-
-                    'TenSanPham' => trim($validated['TenSanPham']),
-
-                    'MoTa' => $validated['MoTa'] ?? null,
-
-                    'ChatLieu' => $validated['ChatLieu'] ?? null,
-
-                    'Gia' => collect($validated['variants'])
-                        ->min('GiaBienThe'),
-
-                    'TrangThai' => $validated['TrangThai'],
-
-                    'NgayMoBan' => $ngayMoBan,
-
-                    'DanhMucID' => $validated['DanhMucID'],
-
-                    'ThuongHieuID' => $validated['ThuongHieuID'],
-
-                    'NhaCungCapID' => $validated['NhaCungCapID'],
-
-                    'NgayCapNhat' => now(),
-                ]);
-
-                // Lấy biến thể hiện tại
-                $oldVariants = BienThe::query()
-                    ->where('SanPhamID', $id)
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('BienTheID');
-
-                $retainedIds = [];
-
-                foreach ($validated['variants'] as $item) {
-
-                    $variantId = $item['BienTheID'] ?? null;
-
-                    // Cập nhật biến thể cũ
-                    if ($variantId) {
-
-                        $variant = $oldVariants->get($variantId);
-
-                        if (!$variant) {
-                            throw ValidationException::withMessages([
-                                'variants' =>
-                                    'Biến thể không thuộc sản phẩm.'
-                            ]);
-                        }
-
-                        $identityChanged =
-                            trim($variant->MauSac) !==
-                                trim($item['MauSac'])
-                            ||
-                            trim($variant->KichThuoc) !==
-                                trim($item['KichThuoc']);
-
-                        if (
-                            $identityChanged
-                            && !$this->canDeleteVariant($variant)
-                        ) {
-                            throw ValidationException::withMessages([
-                                'variants' =>
-                                    'Không thể đổi màu hoặc kích thước '
-                                    . 'của biến thể đang có tồn kho '
-                                    . 'hoặc lịch sử giao dịch.'
-                            ]);
-                        }
-
-                        $variant->update([
-
-                            'MauSac' => trim($item['MauSac']),
-
-                            'KichThuoc' => trim($item['KichThuoc']),
-
-                            'GiaBienThe' => $item['GiaBienThe'],
-
-                        ]);
-
-                        $retainedIds[] = $variant->BienTheID;
-
-                    } else {
-
-                        // Thêm biến thể mới
-                        $variant = BienThe::create([
-
-                            'SanPhamID' => $id,
-
-                            'MaSKU' => $this->sku->forVariant(
-                                $product->MaSKU,
-                                $item['MauSac'],
-                                $item['KichThuoc']
-                            ),
-
-                            'MauSac' => trim($item['MauSac']),
-
-                            'KichThuoc' => trim($item['KichThuoc']),
-
-                            'GiaBienThe' => $item['GiaBienThe'],
-
-                            'SoLuong' => 0,
-
-                            'SoLuongTamGiu' => 0,
-
-                            'LuongTonKhoThap' => 5,
-                        ]);
-
-                        $retainedIds[] = $variant->BienTheID;
-                    }
-                }
-
-                // Xóa những biến thể đã bỏ khỏi form
-                foreach ($oldVariants as $oldVariant) {
-
-                    if (
-                        !in_array(
-                            $oldVariant->BienTheID,
-                            $retainedIds
-                        )
-                    ) {
-
-                        if (!$this->canDeleteVariant($oldVariant)) {
-
-                            throw ValidationException::withMessages([
-                                'variants' =>
-                                    'Không thể xóa biến thể '
-                                    . $oldVariant->MaSKU
-                                    . ' vì còn tồn kho hoặc '
-                                    . 'có lịch sử giao dịch.'
-                            ]);
-                        }
-
-                        $oldVariant->delete();
-                    }
-                }
-
-                // Xóa bản ghi ảnh được chọn
-                $deletedImages =
-                    $validated['deleted_images'] ?? [];
-
-                if (!empty($deletedImages)) {
-
-                    HinhAnhSanPham::query()
-                        ->where('SanPhamID', $id)
-                        ->whereIn(
-                            'HinhAnhSanPhamID',
-                            $deletedImages
-                        )
-                        ->get()->each->delete();
-                }
-
-                // Thêm hình ảnh mới
-                $this->saveImages(
-                    $request,
-                    $id,
-                    $uploadedFiles
-                );
-
-                // Cập nhật ảnh đại diện
-                $this->normalizeRepresentative(
-                    $id,
-                    $validated['AnhDaiDienID'] ?? null
-                );
-
-                $this->validatePublishing($product);
-            });
-
+            $this->products->update($id, $validated);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
-
-            $this->cleanupUploadedFiles($uploadedFiles);
-
-            if ($e instanceof ValidationException) {
-                throw $e;
-            }
-
             report($e);
 
             return response()->json([
                 'success' => false,
-                'message' =>
-                    'Không thể cập nhật sản phẩm. Vui lòng thử lại.'
+                'message' => 'Không thể cập nhật sản phẩm. Vui lòng thử lại.',
             ], 500);
         }
 
         return response()->json([
             'success' => true,
-            'message' => 'Cập nhật sản phẩm thành công.'
+            'message' => 'Cập nhật sản phẩm thành công.',
         ]);
     }
-
-    // =========================================
-    // KIỂM TRA DỮ LIỆU LIÊN QUAN
-    // =========================================
-    private function hasReference(
-        string $table,
-        string $column,
-        $id
-    ) {
-        if (
-            !Schema::hasTable($table)
-            || !Schema::hasColumn($table, $column)
-        ) {
-            return false;
-        }
-
-        return DB::table($table)
-            ->where($column, $id)
-            ->exists();
-    }
-
-    // =========================================
-// KIỂM TRA CÓ THỂ XÓA BIẾN THỂ KHÔNG
-// =========================================
-private function canDeleteVariant(BienThe $variant)
-{
-    // Kiểm tra tồn kho
-    if (
-        $variant->SoLuong > 0
-        || $variant->SoLuongTamGiu > 0
-    ) {
-        return false;
-    }
-
-    // Kiểm tra lịch sử bán hàng
-    if ($this->hasReference(
-        'chitietdonhang',
-        'BienTheID',
-        $variant->BienTheID
-    )) {
-        return false;
-    }
-
-    // Kiểm tra lịch sử nhập hàng
-    if ($this->hasReference(
-        'chitietphieunhaphang',
-        'BienTheID',
-        $variant->BienTheID
-    )) {
-        return false;
-    }
-
-    return true;
-}
 
     // =========================================
     // XÓA SẢN PHẨM
@@ -889,94 +223,21 @@ private function canDeleteVariant(BienThe $variant)
         SanPham::findOrFail($id);
 
         try {
-
-            DB::transaction(function () use ($id) {
-
-                $product = SanPham::query()
-                    ->lockForUpdate()
-                    ->findOrFail($id);
-
-                $variants = BienThe::query()
-                    ->where('SanPhamID', $id)
-                    ->lockForUpdate()
-                    ->get();
-
-                // Kiểm tra tồn kho và giao dịch
-                foreach ($variants as $variant) {
-
-                    if (!$this->canDeleteVariant($variant)) {
-
-                        throw ValidationException::withMessages([
-                            'product' =>
-                                'Sản phẩm còn tồn kho hoặc có '
-                                . 'lịch sử giao dịch. '
-                                . 'Vui lòng chuyển sang Ngừng bán.'
-                        ]);
-                    }
-                }
-
-                // Kiểm tra sản phẩm đã bán
-                if (
-                    $product->DaBan > 0
-                    || $this->hasReference(
-                        'chitietdonhang',
-                        'SanPhamID',
-                        $id
-                    )
-                    || $this->hasReference(
-                        'danhgia',
-                        'SanPhamID',
-                        $id
-                    )
-                ) {
-
-                    throw ValidationException::withMessages([
-                        'product' =>
-                            'Sản phẩm đã phát sinh giao dịch '
-                            . 'hoặc đánh giá, không thể xóa.'
-                    ]);
-                }
-
-                // Xóa khỏi danh sách yêu thích
-                DB::table('danhsachyeuthich')
-                    ->where('SanPhamID', $id)
-                    ->delete();
-
-                // Database tự xóa biến thể và bản ghi hình ảnh
-                // thông qua ON DELETE CASCADE
-                $product->delete();
-            });
-
+            $this->products->delete($id);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
-
-            if ($e instanceof ValidationException) {
-                throw $e;
-            }
-
             report($e);
 
             return response()->json([
                 'success' => false,
-                'message' =>
-                    'Không thể xóa sản phẩm do lỗi hoặc ràng buộc dữ liệu.'
+                'message' => 'Không thể xóa sản phẩm do lỗi hoặc ràng buộc dữ liệu.',
             ], 422);
         }
 
         return response()->json([
             'success' => true,
-            'message' => 'Xóa sản phẩm thành công.'
+            'message' => 'Xóa sản phẩm thành công.',
         ]);
-    }
-
-    // =========================================
-    // DỌN FILE ẢNH KHI LƯU THẤT BẠI
-    // =========================================
-    private function cleanupUploadedFiles(array $files)
-    {
-        foreach ($files as $file) {
-            if (is_file($file)) {
-                @unlink($file);
-            }
-        }
     }
 }

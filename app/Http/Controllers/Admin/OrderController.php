@@ -94,7 +94,7 @@ class OrderController extends Controller
 
         return view('admin.order', $data + ['provinces' => self::PROVINCES]);
     }
-
+        //  Xem chi tiết
     public function show($id)
     {
         $this->authorizeOrderManager();
@@ -140,7 +140,7 @@ class OrderController extends Controller
         ]);
         return response()->json(['success' => true, 'data' => $edit->save($id, $data, $adminId, (bool) $data['preview'])]);
     }
-
+    ///Đổi trạng thái đơn hàng
     public function updateStatus(
         Request $request,
         $id,
@@ -292,7 +292,7 @@ class OrderController extends Controller
             'data' => $this->queries->replacementOptions(),
         ]);
     }
-
+        ///Tạo đơn hàng
     public function store(Request $request, CreateAdminOrder $createOrder)
     {
         // Lấy ID Admin hoặc nhân viên đang đăng nhập
@@ -304,7 +304,7 @@ class OrderController extends Controller
 
         $data = $request->validate([
             'LoaiDonHang' => ['sometimes', Rule::in([DonHang::TYPE_PURCHASE, DonHang::TYPE_EXCHANGE])],
-            'YeuCauDoiTraID' => [Rule::requiredIf($exchange), Rule::prohibitedIf(!$exchange), 'integer', 'min:1'],
+            'YeuCauDoiTraID' => [Rule::requiredIf($exchange), Rule::prohibitedIf(!$exchange), 'integer', 'min:1'],  //phai có mã yêu cầu đổi trả
             'NguoiDungID' => ['nullable', 'integer', 'min:1'],
             'TenNguoiNhan' => [Rule::excludeIf($exchange), 'required', 'string', 'max:150'],
             'SoDienThoaiNguoiNhan' => [Rule::excludeIf($exchange), 'required', 'regex:/^0[0-9]{9}$/'],

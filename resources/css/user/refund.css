@@ -295,6 +295,32 @@
     font-weight: 400;
 }
 
+/* Ô số lượng, chỉ hiện khi sản phẩm được chọn */
+.refund-product .refund-product-quantity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 0 8px 8px 66px;
+    color: #2F7A62;
+    font-size: 12px;
+}
+
+.refund-product[data-selected="false"] .refund-product-quantity {
+    display: none;
+}
+
+.refund-product-quantity input {
+    width: 64px;
+    height: 30px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #2F7A62;
+    font: inherit;
+    text-align: center;
+}
+
 .refund-product-image {
     flex: none;
     width: 48px;

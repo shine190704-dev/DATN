@@ -55,7 +55,7 @@ class RefundController extends Controller
         $video = null;
 
         try {
-            foreach ($data['AnhMinhChung'] as $file) {
+            foreach ($data['AnhMinhChung'] as $file) {  //lưu anh và video 
                 $images[] = $this->saveFile($file);
             }
 
@@ -155,14 +155,15 @@ class RefundController extends Controller
         return str_contains(Str::lower($text), Str::lower($search));
     }
 
-    // Đơn được đổi trả: của khách này, đã giao chưa quá 7 ngày và chưa gửi yêu cầu lần nào
+    // Kiểm tra Đơn được đổi trả: của khách này, 
+    //đã giao chưa quá 7 ngày và chưa gửi yêu cầu lần nào
     private function eligibleOrders(int $userId)
     {
         return DonHang::query()
             ->where('NguoiDungID', $userId)
-            ->where('LoaiDonHang', DonHang::TYPE_PURCHASE)
-            ->whereIn('TrangThai', [...self::DELIVERED_STATUSES, ...self::COMPLETED_STATUSES])
-            ->whereNotIn('DonHangID', YeuCauDoiTra::query()->select('DonHangID'))
+            ->where('LoaiDonHang', DonHang::TYPE_PURCHASE)  //đã mua hàng
+            ->whereIn('TrangThai', [...self::DELIVERED_STATUSES, ...self::COMPLETED_STATUSES])  //trạng thái đã hoan thành
+            ->whereNotIn('DonHangID', YeuCauDoiTra::query()->select('DonHangID'))// không trong yc đổi trả
             ->with('chiTiets')
             ->orderByDesc('DonHangID')
             ->get()

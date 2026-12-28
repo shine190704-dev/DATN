@@ -132,6 +132,14 @@
                 event.preventDefault();
                 productError.hidden = false;
                 productList.querySelector('[data-refund-select]')?.focus();
+                return;
+            }
+
+            // Số lượng để trống, bằng 0 hoặc nhiều hơn số đã mua thì báo ngay tại ô đó
+            const wrongQuantity = productList.querySelector('.refund-product-quantity input:invalid');
+            if (wrongQuantity) {
+                event.preventDefault();
+                wrongQuantity.reportValidity();
             }
         });
     }

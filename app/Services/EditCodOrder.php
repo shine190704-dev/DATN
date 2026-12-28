@@ -101,6 +101,7 @@ class EditCodOrder
 
             $discount = (int) $order->SoTienGiam;
             $removeCode = (bool) ($data['removePromotion'] ?? false);
+            $claim = null;
             if ($order->MaGiamGiaID) {
                 $promotion = DB::table('magiamgia')->where('MaGiamGiaID', $order->MaGiamGiaID)->lockForUpdate()->first();
                 $claim = DB::table('capmagiamgia')->where('MaGiamGiaID', $order->MaGiamGiaID)

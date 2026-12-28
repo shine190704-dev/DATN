@@ -58,7 +58,7 @@ class OverviewService
      * Đơn tính vào ngày hoàn thành, hoàn tiền trừ vào ngày hoàn tất.
      */
     public function doanhThu(): int
-    {
+    {   //sum(TongTien - PhiVanChuyen)  −  sum(SoTienHoan)
         return (int) $this->donTinhDoanhThu()->sum(DB::raw('TongTien - PhiVanChuyen'))
             - (int) $this->hoanTien()->sum('SoTienHoan');
     }
