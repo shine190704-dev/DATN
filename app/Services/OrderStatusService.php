@@ -114,7 +114,7 @@ class OrderStatusService
 
         return $cancelled;
     }
-
+        //DUYỆT ĐƠN HÀNG gọi nó từ hàm updateStatus().
     public function change(
         int $donHangID,
         string $newStatus,
@@ -199,7 +199,7 @@ class OrderStatusService
             $verifyPayment = $paymentMethod === 'payos'
                 ? fn () => $this->allowsPayOSTransition($order, $targetStatus)
                 : null;
-            if (!$this->stock->updateForStatus(
+            if (!$this->stock->updateForStatus( // gọi StockService kiểm tra kho.
                 $donHangID,
                 $currentStatus,
                 $targetStatus,
@@ -455,7 +455,7 @@ class OrderStatusService
                 || ($current === 'DaXacNhan' && $replacement && in_array($role, ['Admin', 'NhanVien'], true));
         }
 
-        if ($current === 'MoiTao' && $target === 'DaXacNhan') {
+        if ($current === 'MoiTao' && $target === 'DaXacNhan') {  //chỉ duyệt được đơn đang Chờ xác nhận
             return in_array($role, ['Admin', 'NhanVien'], true);
         }
 

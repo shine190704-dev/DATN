@@ -120,7 +120,7 @@ class EditCodOrder
                 } else {
                     $oldSubtotal = (int) $items->sum(fn ($item) => $item->SoLuong * $item->GiaTaiThoiDiemMua);
                     if ($subtotal < (int) $promotion->GiaTriDonHangToiThieu) {
-                        $this->invalid('Đơn chưa đạt giá trị tối thiểu dùng mã. Hãy liên hệ khách và chọn bỏ mã nếu khách đồng ý.');
+                        $this->invalid('Đơn chưa đạt giá trị tối thiểu dùng mã.');
                     }
                     if ($subtotal !== $oldSubtotal && (int) round($oldSubtotal * $promotion->GiaTriGiam / 100) !== $discount) {
                         $this->invalid('Thông tin mã giảm giá đã thay đổi. Hãy đối soát trước khi chỉnh sửa sản phẩm.');

@@ -566,7 +566,7 @@
                 @if(session('AdminVaiTro') === 'Admin')
                     <label id="editCodPromotion" class="order-edit-promotion" hidden>
                         <input form="editCodForm" type="checkbox" name="removePromotion">
-                        Khách đồng ý bỏ mã giảm giá và trả mã về tài khoản
+                        Bỏ mã giảm giá và hoàn về tài khoản khách hàng
                     </label>
                 @endif
 

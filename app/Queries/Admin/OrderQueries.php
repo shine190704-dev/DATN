@@ -62,7 +62,7 @@ class OrderQueries
     )
     {
     }
-
+    //Hiển thị danh sách, lọc, tìm kiếm
     public function list(mixed $paymentMethod, mixed $status, mixed $search): array
     {
         // Tổng quan tính trên tất cả đơn hàng, kể cả đơn online chưa thanh toán.
@@ -80,7 +80,7 @@ class OrderQueries
 
         $query = DonHang::query()->from('donhang as dh');
         $methodColumn = "LOWER(TRIM(COALESCE(dh.PhuongThucThanhToan, '')))";
-        if (in_array($paymentMethod, ['cod', 'doihang'], true)) {
+        if (in_array($paymentMethod, ['cod', 'doihang'], true)) {  //lọc theo phương thức thanh toán
             $query->whereRaw("$methodColumn = ?", [$paymentMethod]);
         } elseif ($paymentMethod === 'online') {
             $query->whereRaw("$methodColumn NOT IN (?, ?, ?)", ['', 'cod', 'doihang']);
@@ -161,7 +161,7 @@ class OrderQueries
 
         return compact('orders', 'counts', 'statistics', 'status', 'activeTab', 'keyword', 'filters', 'paymentMethod');
     }
-
+    //HIỂN THỊ CHI TIẾT ĐƠN HÀNG
     public function details(int|string $id): ?array
     {
         // Lấy thông tin đơn hàng
@@ -222,7 +222,7 @@ class OrderQueries
                 return $item;
             });
 
-        $this->returnStatuses->attach(collect([$order]), $items);
+        $this->returnStatuses->attach(collect([$order]), $items); //gắn trạng thái đổi trả cho đơn hàng và chi tiết đơn hàng
 
         // Tổng tiền sản phẩm
         $subtotal = $items->sum('ThanhTien');
@@ -301,7 +301,7 @@ class OrderQueries
             'actions' => $actions,
         ];
     }
-
+    //Lấy danh sách các yêu cầu đổi hàng có thể tạo đơn thay thế
     public function searchCustomers(string $keyword): Collection
     {
         $fullName = DB::connection()->getDriverName() === 'sqlite'

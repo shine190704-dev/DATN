@@ -26,10 +26,10 @@ class CreateAdminOrder
                 'DiaChi' => 'Địa chỉ đầy đủ không được vượt quá 225 ký tự.',
             ]);
         }
-
+        //Tính phí vận chuyển: miễn phí cho đơn đổi hàng hoặc COD tại TP.HCM, còn lại 35k.
         $city = Str::lower(Str::ascii(trim($data['ThanhPho'] ?? '')));
         $shippingFee = $exchange || $city === 'thanh pho ho chi minh' ? 0 : 35000;
-        $originalId = $exchange ? $this->workflow->originalId((int) $data['YeuCauDoiTraID']) : null;
+        $originalId = $exchange ? $this->workflow->originalId((int) $data['YeuCauDoiTraID']) : null;// Lấy ID đơn gốc từ yêu cầu đổi hàng nếu là đơn thay thế.
 
         return DB::transaction(function () use ($data, $adminId, $address, $shippingFee, $exchange, $originalId): array {
             $refund = null;
@@ -41,7 +41,8 @@ class CreateAdminOrder
                 $data['SoDienThoaiNguoiNhan'] = $original->SoDienThoaiNguoiNhan;
                 $address = $original->DiaChiNhanHang;
             }
-
+            //Kiểm tra tài khoản khách hàng có hay chưa, để tạo đơn cho khách hàng đã đăng ký. 
+            //Nếu không có thì bỏ qua, để Admin nhập thông tin người nhận.
             $customerId = $data['NguoiDungID'] ?? null;
             if ($customerId !== null) {
                 $customer = NguoiDung::where('NguoiDungID', $customerId)
@@ -56,7 +57,7 @@ class CreateAdminOrder
                     ]);
                 }
             }
-
+            //Gọi hàm reserveItems để kiểm tra tồn kho và tạm giữ biến thể, tính tổng tiền sản phẩm
             [$details, $subtotal] = $this->reserveItems($data['items'], $returned, $exchange);
             $total = $exchange ? 0 : $subtotal + $shippingFee;
 
@@ -65,7 +66,7 @@ class CreateAdminOrder
                     'items' => 'Tổng tiền vượt giới hạn cho phép.',
                 ]);
             }
-
+            // Lưu đơn hàng và chi tiết đơn hàng
             $id = DB::table('donhang')->insertGetId([
                 'NguoiDungID' => $customerId,
                 'NguoiTaoDonID' => $adminId,
@@ -121,7 +122,7 @@ class CreateAdminOrder
             ];
         }, 3);
     }
-
+        //Kiểm trả điều kiện tạo đơn thay thế, khóa đơn gốc và yêu cầu đổi trả, kiểm tra số lượng hàng thực nhận.
     private function lockExchange(array $data, int $originalId): array
     {
         // Khóa đơn gốc trước rồi khóa yêu cầu để tuần tự hóa các lần tạo đơn thay thế.
