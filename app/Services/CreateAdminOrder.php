@@ -10,12 +10,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+// Tạo đơn bên admin, gồm 2 loại: đơn mua hộ khách (COD) và đơn đổi hàng (0đ).
 class CreateAdminOrder
 {
     public function __construct(private readonly ReturnWorkflow $workflow)
     {
     }
 
+    // Tạo đơn: kiểm tra khách, giữ hàng, lưu đơn, ghi nhật ký. Lỗi ở bước nào thì hủy hết.
     public function create(array $data, int $adminId): array
     {
         $exchange = ($data['LoaiDonHang'] ?? null) === DonHang::TYPE_EXCHANGE;
@@ -26,14 +28,15 @@ class CreateAdminOrder
                 'DiaChi' => 'Địa chỉ đầy đủ không được vượt quá 225 ký tự.',
             ]);
         }
-        //Tính phí vận chuyển: miễn phí cho đơn đổi hàng hoặc COD tại TP.HCM, còn lại 35k.
+        // Phí ship: đơn đổi hàng và TP.HCM miễn phí, nơi khác 35.000đ
         $city = Str::lower(Str::ascii(trim($data['ThanhPho'] ?? '')));
         $shippingFee = $exchange || $city === 'thanh pho ho chi minh' ? 0 : 35000;
-        $originalId = $exchange ? $this->workflow->originalId((int) $data['YeuCauDoiTraID']) : null;// Lấy ID đơn gốc từ yêu cầu đổi hàng nếu là đơn thay thế.
+        $originalId = $exchange ? $this->workflow->originalId((int) $data['YeuCauDoiTraID']) : null;
 
         return DB::transaction(function () use ($data, $adminId, $address, $shippingFee, $exchange, $originalId): array {
             $refund = null;
             $returned = collect();
+            // Đơn đổi hàng: lấy khách hàng và địa chỉ từ đơn gốc
             if ($exchange) {
                 [$original, $refund, $returned] = $this->lockExchange($data, $originalId);
                 $data['NguoiDungID'] = $original->NguoiDungID;
@@ -41,8 +44,7 @@ class CreateAdminOrder
                 $data['SoDienThoaiNguoiNhan'] = $original->SoDienThoaiNguoiNhan;
                 $address = $original->DiaChiNhanHang;
             }
-            //Kiểm tra tài khoản khách hàng có hay chưa, để tạo đơn cho khách hàng đã đăng ký. 
-            //Nếu không có thì bỏ qua, để Admin nhập thông tin người nhận.
+            // Có chọn tài khoản khách thì phải còn hoạt động. Khách không có tài khoản thì bỏ qua.
             $customerId = $data['NguoiDungID'] ?? null;
             if ($customerId !== null) {
                 $customer = NguoiDung::where('NguoiDungID', $customerId)
@@ -57,7 +59,7 @@ class CreateAdminOrder
                     ]);
                 }
             }
-            //Gọi hàm reserveItems để kiểm tra tồn kho và tạm giữ biến thể, tính tổng tiền sản phẩm
+            // Kiểm tra kho, tạm giữ hàng và tính tiền
             [$details, $subtotal] = $this->reserveItems($data['items'], $returned, $exchange);
             $total = $exchange ? 0 : $subtotal + $shippingFee;
 
@@ -66,7 +68,7 @@ class CreateAdminOrder
                     'items' => 'Tổng tiền vượt giới hạn cho phép.',
                 ]);
             }
-            // Lưu đơn hàng và chi tiết đơn hàng
+            // Lưu đơn ở trạng thái Chờ xác nhận
             $id = DB::table('donhang')->insertGetId([
                 'NguoiDungID' => $customerId,
                 'NguoiTaoDonID' => $adminId,
@@ -95,7 +97,7 @@ class CreateAdminOrder
 
             DB::table('chitietdonhang')->insert($details);
 
-            // Ghi nhật ký cùng giao dịch với đơn, chi tiết và số lượng tạm giữ.
+            // Ghi nhật ký
             if ($exchange || SystemLogService::supportsDetails()) {
                 $savedOrder = DonHang::query()->findOrFail($id);
                 if (!SystemLogService::ghiNhatKy(
@@ -122,10 +124,10 @@ class CreateAdminOrder
             ];
         }, 3);
     }
-        //Kiểm trả điều kiện tạo đơn thay thế, khóa đơn gốc và yêu cầu đổi trả, kiểm tra số lượng hàng thực nhận.
+
+    // Kiểm tra đơn đổi hàng: yêu cầu đã nhận hàng, chưa có đơn đổi, đúng sản phẩm và số lượng khách trả
     private function lockExchange(array $data, int $originalId): array
     {
-        // Khóa đơn gốc trước rồi khóa yêu cầu để tuần tự hóa các lần tạo đơn thay thế.
         [$original, $refund] = $this->workflow->lockContext((int) $data['YeuCauDoiTraID'], $originalId);
         if ($original->isExchange()
             || !$original->NguoiDungID
@@ -150,11 +152,12 @@ class CreateAdminOrder
         return [$original, $refund, $returned];
     }
 
+    // Kiểm tra từng sản phẩm còn bán, còn hàng, rồi tạm giữ hàng và tính tiền
     private function reserveItems(array $selection, Collection $returned, bool $exchange): array
     {
         $items = collect($selection)->sortBy('BienTheID');
 
-        // Giữ khóa biến thể tới khi lưu đơn để kiểm tra và tạm giữ cùng một lượng tồn.
+        // Khóa biến thể để hai đơn không giữ cùng một món
         $variants = DB::table('bienthe')->whereIn('BienTheID', $items->pluck('BienTheID'))
             ->orderBy('BienTheID')->lockForUpdate()->get()->keyBy('BienTheID');
         if ($exchange && $returned->contains(function ($line) use ($variants) {
@@ -183,6 +186,7 @@ class CreateAdminOrder
             }
 
             $quantity = (int) $item['SoLuong'];
+            // Số còn bán được = tồn kho - tạm giữ
             $available = (int) $variant->SoLuong - (int) $variant->SoLuongTamGiu;
             if ($quantity > $available) {
                 throw ValidationException::withMessages([
@@ -214,6 +218,7 @@ class CreateAdminOrder
                 'GiaTaiThoiDiemMua' => $exchange ? 0 : $price,
             ];
 
+            // TẠM GIỮ HÀNG: chỉ tăng số tạm giữ, chưa trừ tồn kho. Đến khi đang giao mới trừ kho.
             DB::table('bienthe')->where('BienTheID', $variant->BienTheID)
                 ->update(['SoLuongTamGiu' => (int) $variant->SoLuongTamGiu + $quantity]);
         }

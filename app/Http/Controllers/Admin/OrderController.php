@@ -13,8 +13,11 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
+// Quản lý đơn hàng: kiểm tra quyền và dữ liệu, rồi gọi đúng file xử lý.
+// Xem -> OrderQueries, tạo đơn -> CreateAdminOrder, sửa đơn -> EditCodOrder, đổi trạng thái -> OrderStatusService.
 class OrderController extends Controller
 {
+    // Danh sách tỉnh/thành để chọn địa chỉ
     private const PROVINCES = [
         'Tỉnh Lai Châu',
         'Tỉnh Điện Biên',
@@ -56,8 +59,7 @@ class OrderController extends Controller
     {
     }
 
-    // Cả Admin và Nhân viên được dùng trang đơn hàng, gồm tạo đơn mua và đơn thay thế.
-    // ID người tạo lấy từ tài khoản quản trị đã xác minh trong CSDL, thay vì dữ liệu gửi từ form.
+    // Kiểm tra quyền: phải là Admin hoặc nhân viên đang hoạt động. Trả về ID người đang thao tác.
     private function authorizeOrderManager(): int
     {
         $adminId = session('AdminNguoiDungID');
@@ -82,6 +84,7 @@ class OrderController extends Controller
         return (int) $admin->NguoiDungID;
     }
 
+    // Danh sách đơn hàng, có tìm kiếm và lọc
     public function index(Request $request)
     {
         $this->authorizeOrderManager();
@@ -94,7 +97,8 @@ class OrderController extends Controller
 
         return view('admin.order', $data + ['provinces' => self::PROVINCES]);
     }
-        //  Xem chi tiết
+
+    // Xem chi tiết một đơn hàng (popup)
     public function show($id)
     {
         $this->authorizeOrderManager();
@@ -110,6 +114,7 @@ class OrderController extends Controller
         return response()->json(['success' => true, 'data' => $data]);
     }
 
+    // Sửa đơn COD: người nhận, địa chỉ, sản phẩm, bỏ mã giảm giá. Chỉ Admin được sửa.
     public function editCod(Request $request, int $id, EditCodOrder $edit)
     {
         $adminId = $this->authorizeOrderManager();
@@ -140,7 +145,8 @@ class OrderController extends Controller
         ]);
         return response()->json(['success' => true, 'data' => $edit->save($id, $data, $adminId, (bool) $data['preview'])]);
     }
-    ///Đổi trạng thái đơn hàng
+
+    // Đổi trạng thái đơn: xác nhận, đang giao, đã giao, hủy
     public function updateStatus(
         Request $request,
         $id,
@@ -148,7 +154,6 @@ class OrderController extends Controller
     ) {
         $adminId = $this->authorizeOrderManager();
 
-        // Kiểm tra dữ liệu
         $validated = $request->validate([
             'TrangThai' => [
                 'required',
@@ -172,7 +177,6 @@ class OrderController extends Controller
                 'Ghi chú không được vượt quá 100 ký tự.',
         ]);
 
-        // Kiểm tra đơn hàng tồn tại
         $order = DonHang::where('DonHangID', $id)->visibleToAdmin()->first();
 
         if (!$order) {
@@ -182,14 +186,13 @@ class OrderController extends Controller
             ], 404);
         }
 
-        // Xác định người thực hiện
         $actor = session('AdminVaiTro') === 'Admin'
             ? 'admin'
             : 'nhan_vien';
 
         try {
 
-            // Gọi service xử lý nghiệp vụ
+            // Service kiểm tra thứ tự trạng thái, trừ kho và lưu đơn
             $success = $orderStatusService->change(
                 (int) $id,
                 $validated['TrangThai'],
@@ -241,6 +244,7 @@ class OrderController extends Controller
         }
     }
 
+    // Tìm khách hàng khi tạo đơn
     public function searchCustomers(Request $request)
     {
         $this->authorizeOrderManager();
@@ -253,6 +257,7 @@ class OrderController extends Controller
         ]);
     }
 
+    // Tìm sản phẩm khi tạo hoặc sửa đơn
     public function searchProducts(Request $request)
     {
         $this->authorizeOrderManager();
@@ -265,6 +270,7 @@ class OrderController extends Controller
         ]);
     }
 
+    // Lấy lại mã bảo mật của form khi trang mở quá lâu
     public function csrfToken(Request $request)
     {
         if (!$request->session()->has('AdminNguoiDungID')) {
@@ -282,6 +288,7 @@ class OrderController extends Controller
         ])->header('Cache-Control', 'no-store, private');
     }
 
+    // Danh sách yêu cầu đổi hàng được phép tạo đơn đổi
     public function replacementOptions()
     {
         $this->authorizeOrderManager();
@@ -292,19 +299,19 @@ class OrderController extends Controller
             'data' => $this->queries->replacementOptions(),
         ]);
     }
-        ///Tạo đơn hàng
+
+    // Tạo đơn mua hộ khách hoặc đơn đổi hàng
     public function store(Request $request, CreateAdminOrder $createOrder)
     {
-        // Lấy ID Admin hoặc nhân viên đang đăng nhập
         $adminId = $this->authorizeOrderManager();
 
-        // Đơn thay thế có loại DoiHang và bắt buộc liên kết với một yêu cầu đổi trả.
+        // Đơn đổi hàng phải gắn với một yêu cầu đổi trả
         $exchange = $request->input('LoaiDonHang') === DonHang::TYPE_EXCHANGE;
         abort_if($exchange && !DonHang::supportsReplacement(), 503, 'Cần áp dụng cấu trúc đơn thay thế trước khi xử lý tiếp.');
 
         $data = $request->validate([
             'LoaiDonHang' => ['sometimes', Rule::in([DonHang::TYPE_PURCHASE, DonHang::TYPE_EXCHANGE])],
-            'YeuCauDoiTraID' => [Rule::requiredIf($exchange), Rule::prohibitedIf(!$exchange), 'integer', 'min:1'],  //phai có mã yêu cầu đổi trả
+            'YeuCauDoiTraID' => [Rule::requiredIf($exchange), Rule::prohibitedIf(!$exchange), 'integer', 'min:1'],
             'NguoiDungID' => ['nullable', 'integer', 'min:1'],
             'TenNguoiNhan' => [Rule::excludeIf($exchange), 'required', 'string', 'max:150'],
             'SoDienThoaiNguoiNhan' => [Rule::excludeIf($exchange), 'required', 'regex:/^0[0-9]{9}$/'],

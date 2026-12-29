@@ -9,13 +9,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+// Sửa đơn COD chưa giao và chưa thanh toán. Chỉ Admin được dùng.
 class EditCodOrder
 {
+    // Báo lỗi cho người dùng
     private function invalid(string $message): never
     {
         throw ValidationException::withMessages(['order' => $message]);
     }
 
+    // Sửa đơn: kiểm tra điều kiện, tính lại tiền, chỉnh kho, lưu đơn, ghi nhật ký.
+    // $preview = true là chỉ xem trước tổng tiền, chưa lưu.
     public function save(int $id, array $data, int $actorId, bool $preview = false): array
     {
         return DB::transaction(function () use ($id, $data, $actorId, $preview) {
@@ -24,6 +28,7 @@ class EditCodOrder
             if (!$admin || $admin->VaiTro !== 'Admin' || $admin->TrangThai !== 'HoatDong') {
                 abort(403, 'Tài khoản không còn quyền chỉnh sửa đơn hàng.');
             }
+            // Phải là đơn COD, chưa giao và chưa thanh toán
             $confirmed = in_array($order->TrangThai, ['DaXacNhan', 'Đã xác nhận'], true);
             if ($order->isExchange() || strtolower(trim((string) $order->PhuongThucThanhToan)) !== 'cod'
                 || !in_array($order->TrangThai, ['MoiTao', 'ChoXacNhan', 'Chờ xác nhận', 'DaXacNhan', 'Đã xác nhận'], true)
@@ -36,7 +41,7 @@ class EditCodOrder
                 || $items->pluck('BienTheID')->unique()->count() !== $items->count()) {
                 $this->invalid('Chi tiết đơn hàng cũ chưa đủ dữ liệu biến thể để chỉnh sửa.');
             }
-            // Nhận biết đơn cũ đã trừ kho ở bước xác nhận để điều chỉnh đúng loại tồn.
+            // $held = true: đơn đang tạm giữ hàng. false: đơn cũ đã trừ kho từ lúc xác nhận.
             $held = !$confirmed || DB::table('lichsudonhang')->where('DonHangID', $id)
                 ->where('TrangThaiMoi', 'GiuKhoCODDenKhiGiao')->exists();
             if ($confirmed && !$held && !DB::table('lichsudonhang')->where('DonHangID', $id)
@@ -56,6 +61,7 @@ class EditCodOrder
                 $this->invalid('Có biến thể không còn tồn tại.');
             }
 
+            // Tính lại tiền: sản phẩm có sẵn giữ giá lúc mua, sản phẩm mới thêm lấy giá hiện tại
             $subtotal = 0;
             $newLines = [];
             foreach ($selected as $variantId => $selection) {
@@ -64,7 +70,7 @@ class EditCodOrder
                 $quantity = (int) $selection['SoLuong'];
                 $product = DB::table('sanpham')->where('SanPhamID', $variant->SanPhamID)->first();
                 if ($previous) {
-                    // Hàng ngừng bán vẫn được giữ nguyên, giảm hoặc xóa khỏi đơn.
+                    // Sản phẩm ngừng bán: được giảm hoặc xóa, không được tăng
                     if ($quantity > (int) $previous->SoLuong && $product?->TrangThai !== 'HoatDong') {
                         $this->invalid($previous->TenSanPham . ' đã ngừng bán, không thể tăng số lượng.');
                     }
@@ -83,6 +89,7 @@ class EditCodOrder
                 $subtotal += $price * $quantity;
             }
 
+            // Kiểm tra kho cho phần tăng thêm. Ví dụ sửa từ 2 lên 5 thì kho phải còn 3.
             foreach ($ids as $variantId) {
                 $variant = $variants->get($variantId);
                 $difference = (int) ($selected->get($variantId)['SoLuong'] ?? 0) - (int) ($old->get($variantId)?->SoLuong ?? 0);
@@ -90,7 +97,6 @@ class EditCodOrder
                 $available = max(0, (int) $variant->SoLuong - $reserved);
                 $name = $old->get($variantId)?->TenSanPham ?? $newLines[$variantId]['TenSanPham'];
                 $name .= " ({$variant->MauSac} / {$variant->KichThuoc})";
-                // Chỉ kiểm tra tồn khi lấy thêm hàng để đơn vẫn sửa được thông tin nhận.
                 if ($difference > 0 && $difference > $available) {
                     $this->invalid("$name không đủ tồn kho, chỉ có thể lấy thêm $available sản phẩm.");
                 }
@@ -98,7 +104,8 @@ class EditCodOrder
                     $this->invalid("Số lượng tạm giữ của $name không khớp, cần đối soát kho trước khi chỉnh sửa.");
                 }
             }
-            //Loại bỏ mã giảm giá nếu đơn chưa đạt giá trị tối thiểu dùng mã, hoặc nếu tổng tiền thay đổi dẫn đến giá trị giảm khác.
+
+            // Mã giảm giá: admin bỏ mã thì tiền giảm = 0, giữ mã thì tính lại tiền giảm theo tổng tiền mới
             $discount = (int) $order->SoTienGiam;
             $removeCode = (bool) ($data['removePromotion'] ?? false);
             $claim = null;
@@ -130,6 +137,7 @@ class EditCodOrder
                     }
                 }
             }
+            // Phí ship: TP.HCM miễn phí, nơi khác 35.000đ
             $fee = Str::lower(Str::ascii(trim($data['ThanhPho']))) === 'thanh pho ho chi minh' ? 0 : 35000;
             $address = trim($data['DiaChi']) . ', ' . $data['ThanhPho'];
             if (Str::length($address) > 225 || $discount > $subtotal || $subtotal + $fee - $discount > 999999999999) {
@@ -137,6 +145,7 @@ class EditCodOrder
             }
             $result = ['subtotal' => $subtotal, 'shippingFee' => $fee, 'discount' => $discount,
                 'total' => $subtotal + $fee - $discount];
+            // Mã kiểm tra: nếu đơn thay đổi sau khi xem trước thì phải xem lại tổng tiền mới được lưu
             $token = hash('sha256', json_encode([
                 $order->getAttributes(), $items->map->getAttributes()->all(), $newLines, $data['items'],
                 $data['TenNguoiNhan'], $data['SoDienThoaiNguoiNhan'], $address, $removeCode, $result,
@@ -149,6 +158,8 @@ class EditCodOrder
             }
 
             $before = $order->getAttributes() + ['SanPhams' => $items->map->getAttributes()->all()];
+            // CHỈNH KHO theo số lượng tăng hoặc giảm: đơn đang giữ hàng thì sửa số tạm giữ,
+            // đơn cũ đã trừ kho thì sửa thẳng tồn kho.
             foreach ($ids as $variantId) {
                 $variant = $variants->get($variantId);
                 $difference = (int) ($selected->get($variantId)['SoLuong'] ?? 0) - (int) ($old->get($variantId)?->SoLuong ?? 0);
@@ -156,6 +167,7 @@ class EditCodOrder
                     ? ['SoLuongTamGiu' => (int) $variant->SoLuongTamGiu + $difference]
                     : ['SoLuong' => (int) $variant->SoLuong - $difference]);
             }
+            // Lưu số lượng mới, xóa sản phẩm bị bỏ, thêm sản phẩm mới
             foreach ($items as $item) {
                 if ($selected->has($item->BienTheID)) {
                     $item->SoLuong = (int) $selected->get($item->BienTheID)['SoLuong'];
@@ -166,7 +178,8 @@ class EditCodOrder
             }
             if ($newLines) {
                 DB::table('chitietdonhang')->insert(array_values($newLines));
-            }//TRẢ LẠI MÃ GIẢM GIÁ NẾU ĐƠN KHÔNG CÒN ĐẠT GIÁ TRỊ TỐI THIỂU 
+            }
+            // HOÀN MÃ GIẢM GIÁ cho khách khi admin chọn bỏ mã khỏi đơn
             if ($removeCode && $order->MaGiamGiaID) {
                 DB::table('capmagiamgia')->where('CapMaGiamGiaID', $claim->CapMaGiamGiaID)->update(['DaSuDung' => 0, 'NgaySuDung' => null]);
                 $order->MaGiamGiaID = null;
@@ -176,7 +189,7 @@ class EditCodOrder
                 'NgayCapNhat' => now()] + DonHang::shippingAttributes($fee))->save();
             $after = $order->getAttributes() + ['SanPhams' => ChiTietDonHang::query()->where('DonHangID', $id)
                 ->orderBy('ChiTietDonHangID')->get()->map->getAttributes()->all()];
-            // Nhật ký chỉ báo thông tin nhận hàng có đổi, không lưu nội dung liên hệ.
+            // Ghi nhật ký. Thông tin người nhận chỉ ghi "có thay đổi", không lưu nội dung.
             foreach (['TenNguoiNhan', 'SoDienThoaiNguoiNhan', 'DiaChiNhanHang'] as $field) {
                 if ((string) $before[$field] !== (string) $after[$field]) {
                     $after['ThongTinRiengDaDoi'] = true;

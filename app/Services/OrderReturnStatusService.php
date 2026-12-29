@@ -8,11 +8,14 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
+// Gắn nhãn đổi trả lên đơn hàng, ví dụ: Đang đổi hàng, Đã hoàn tiền một phần.
+// Chỉ để hiển thị, không đổi trạng thái đơn, không đụng tới kho hay tiền. Admin và khách dùng chung.
 class OrderReturnStatusService
 {
-    // Chỉ dựng thông tin hiển thị; trạng thái giao hàng và lịch sử mua vẫn thuộc đơn gốc.
+    // gắn nhãn vào từng đơn và từng sản phẩm trong đơn
     public function attach(Collection $orders, Collection $items): void
     {
+        // Lấy các yêu cầu đổi trả của những đơn này, bỏ qua đơn đổi hàng
         $originalIds = $orders->reject(fn ($order) => $order->isExchange())->pluck('DonHangID');
         $returns = $originalIds->isEmpty() ? collect() : DB::table('chitietyeucaudoitra as ct')
             ->join('yeucaudoitra as yc', 'yc.YeuCauDoiTraID', '=', 'ct.YeuCauDoiTraID')
@@ -23,10 +26,12 @@ class OrderReturnStatusService
             ->select('ct.ChiTietDonHangID', 'ct.SoLuongDoiTra', 'ct.SoLuongDaNhan', 'yc.LoaiYeuCau', 'yc.TrangThai')
             ->get()->groupBy('ChiTietDonHangID');
 
+        // Gắn nhãn cho từng sản phẩm
         foreach ($items as $item) {
             $item->returnStatuses = $this->itemStatuses($returns->get($item->ChiTietDonHangID, collect()));
         }
 
+        // Gộp nhãn của các sản phẩm thành nhãn của cả đơn
         $itemsByOrder = $items->groupBy('DonHangID');
         foreach ($orders as $order) {
             $orderItems = $itemsByOrder->get($order->DonHangID, collect());
@@ -35,6 +40,7 @@ class OrderReturnStatusService
                 ->groupBy('label')->map(function ($statuses) use ($totalQuantity) {
                     $summary = $statuses->first();
                     $summary['quantity'] = (int) $statuses->sum('quantity');
+                    // Mua 3 mà chỉ trả 1 thì thêm chữ "một phần"
                     if ($summary['quantity'] < $totalQuantity) {
                         $summary['label'] .= ' một phần';
                     }
@@ -43,7 +49,7 @@ class OrderReturnStatusService
         }
     }
 
-    // Mã các đơn đã hoàn tiền xong, dùng cho thống kê và bộ lọc trong danh sách đơn hàng.
+    // Tìm các đơn đã hoàn tiền, dùng cho ô thống kê và bộ lọc của admin
     public function refundedOrderIds(): Builder
     {
         return DB::table('chitietyeucaudoitra as ct')
@@ -56,7 +62,7 @@ class OrderReturnStatusService
             ->select('yc.DonHangID');
     }
 
-    // Nhãn hoàn tiền của đơn trong danh sách, không có thì hiện trạng thái đơn như bình thường.
+    // Lấy nhãn "Đã hoàn tiền" cho danh sách đơn của admin, chưa hoàn tiền thì trả về null
     public function refundLabel(DonHang $order): ?string
     {
         $refunded = collect($order->returnStatuses)
@@ -65,16 +71,18 @@ class OrderReturnStatusService
         return $refunded['label'] ?? null;
     }
 
+    // Tạo nhãn cho một sản phẩm: "Đang" hoặc "Đã" + "đổi hàng" hoặc "hoàn tiền"
     private function itemStatuses(Collection $returns): array
     {
         return $returns->map(function ($line) {
             $status = YeuCauDoiTra::canonicalStatus($line->TrangThai);
+            // Yêu cầu chờ xử lý, bị từ chối hoặc đã hủy thì không hiện nhãn
             if (!in_array($status, [YeuCauDoiTra::STATUS_APPROVED, YeuCauDoiTra::STATUS_RECEIVED, YeuCauDoiTra::STATUS_COMPLETED], true)) {
                 return null;
             }
 
             $completed = $status === YeuCauDoiTra::STATUS_COMPLETED;
-            // Khi đã nhận hàng trả về, dùng số lượng thực nhận, không dùng số khách đề nghị.
+            // Chưa nhận hàng thì lấy số khách yêu cầu, đã nhận thì lấy số thực nhận
             $quantity = (int) ($status === YeuCauDoiTra::STATUS_APPROVED ? $line->SoLuongDoiTra : $line->SoLuongDaNhan);
             if ($quantity <= 0) {
                 return null;

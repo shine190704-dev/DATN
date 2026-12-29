@@ -14,14 +14,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
+// Các hàm dùng chung cho đổi trả: kiểm tra kho, tính tiền hoàn, cập nhật số đã bán.
+// Được gọi từ RefundService, CreateAdminOrder, OrderStatusService và OrderQueries.
 class ReturnWorkflow
 {
+    // Lấy ID đơn gốc của yêu cầu đổi trả
     public function originalId(int $id): int
     {
         return (int) YeuCauDoiTra::query()->whereKey($id)->value('DonHangID');
     }
 
-    // Các luồng ghi luôn khóa đơn gốc trước, rồi đến yêu cầu đổi trả để dùng cùng thứ tự khóa.
+    // Khóa đơn gốc và yêu cầu đổi trả để hai người không xử lý cùng lúc
     public function lockContext(int $id, ?int $originalId = null): array
     {
         $originalId ??= $this->originalId($id);
@@ -32,6 +35,7 @@ class ReturnWorkflow
         return [$original, $refund];
     }
 
+    // Nếu có hàng nhập lại kho thì phải có nhật ký lúc nhận hàng
     private function receiptHasAudit(YeuCauDoiTra $refund, Collection $lines): bool
     {
         return !$lines->contains(fn ($line) => (int) $line->SoLuongNhapLai > 0)
@@ -40,17 +44,20 @@ class ReturnWorkflow
                 ->where('DoiTuong', $this->code($refund))->exists();
     }
 
+    // Tạo mã yêu cầu, ví dụ: 1 -> YC001
     public function code(YeuCauDoiTra $refund): string
     {
         return 'YC' . str_pad((string) $refund->getKey(), 3, '0', STR_PAD_LEFT);
     }
 
+    // Cộng số lượng theo từng biến thể, ví dụ: biến thể 5 cần đổi 2 con
     public function exchangeQuantities(Collection $lines, string $quantityField = 'SoLuongDaNhan'): array
     {
         return $lines->groupBy('chiTietDonHang.BienTheID')->map(fn ($group) => (int) $group->sum($quantityField))
             ->sortKeys()->all();
     }
-    //Kiểm tra số lượng tồn kho khả dụng của các biến thể được yêu cầu đổi trả
+
+    // KIỂM TRA KHO: từng sản phẩm còn đủ hàng để đổi cho khách không
     public function stockForExchange(YeuCauDoiTra $refund, Collection $lines, string $quantityField, bool $lock = false): array
     {
         $variants = BienThe::query()->whereKey($lines->pluck('chiTietDonHang.BienTheID')->filter()->unique()->all())->orderBy('BienTheID')
@@ -70,6 +77,7 @@ class ReturnWorkflow
             }
 
             $variant = $variants->get($line->chiTietDonHang->BienTheID);
+            // Số còn dùng được = tồn kho - tạm giữ
             $available = (int) $variant->SoLuong - (int) $variant->SoLuongTamGiu;
             $quantity = $demand[$variant->getKey()];
 
@@ -83,16 +91,19 @@ class ReturnWorkflow
         })->all();
     }
 
+    // Tất cả sản phẩm đều đủ hàng để đổi
     public function hasEnoughStock(array $stock): bool
     {
         return $stock !== [] && !collect($stock)->contains(fn ($line) => !($line['DuTon'] ?? false));
     }
 
+    // Có ít nhất một sản phẩm bị thiếu hàng
     public function hasStockShortage(array $stock): bool
     {
         return collect($stock)->contains(fn ($line) => $line !== null && !$line['DuTon']);
     }
 
+    // Lấy các sản phẩm khách muốn đổi trả
     public function refundLines(YeuCauDoiTra $refund, bool $lock = false): Collection
     {
         return $refund->chiTiets()->with([
@@ -100,13 +111,13 @@ class ReturnWorkflow
         ])->orderBy('ChiTietYeuCauDoiTraID')->when($lock, fn ($q) => $q->lockForUpdate())->get();
     }
 
-    // Bước tạo đơn thay thế hoặc hoàn tiền chỉ xét các dòng đã ghi nhận số lượng thực nhận.
+    // Chỉ lấy các sản phẩm cửa hàng đã thực nhận
     public function receivedLines(YeuCauDoiTra $refund, bool $lock = false): Collection
     {
         return $this->refundLines($refund, $lock)->filter(fn ($line) => (int) $line->SoLuongDaNhan > 0)->values();
     }
 
-    // Xác minh đơn gốc, khách hàng và dòng thực nhận thuộc cùng một yêu cầu, rồi đối chiếu lịch sử đã xử lý.
+    // Kiểm tra trước khi hoàn tiền hoặc đổi hàng: đúng khách, đơn đã hoàn thành, đúng sản phẩm và số lượng
     public function verifyReceived(DonHang $original, YeuCauDoiTra $refund, Collection $lines, bool $lock = false): void
     {
         if ($original->isExchange() || (int) $original->NguoiDungID !== (int) $refund->NguoiDungID) {
@@ -125,6 +136,7 @@ class ReturnWorkflow
             $this->invalid('Yêu cầu cũ chưa có nhật ký nhập kho. Cần đối soát trước khi xử lý tiếp.');
         }
 
+        // Cộng các lần đổi trả trước, tổng không được vượt số đã mua. Ví dụ mua 3, đã trả 2 thì chỉ còn trả được 1.
         $processed = DB::table('chitietyeucaudoitra as ct')
             ->join('yeucaudoitra as yc', 'yc.YeuCauDoiTraID', '=', 'ct.YeuCauDoiTraID')
             ->where('yc.YeuCauDoiTraID', '<>', $refund->getKey())
@@ -140,7 +152,9 @@ class ReturnWorkflow
             }
         }
     }
-    //tính lại tiền hoàn hàng cho khách   ( giá lúc mua x số lượng) - giảm giá theo tỷ lệ
+
+    // TÍNH TIỀN HOÀN = (giá lúc mua x số lượng thực nhận) - phần giảm giá theo tỷ lệ. Không hoàn phí ship.
+    // Ví dụ: mua 2 con giá 200.000đ, giảm 10%, trả 1 con thì hoàn 200.000 - 20.000 = 180.000đ.
     public function quote(DonHang $original, Collection $lines, bool $lock = false): array
     {
         $items = ChiTietDonHang::query()->where('DonHangID', $original->getKey())->orderBy('ChiTietDonHangID')
@@ -151,7 +165,7 @@ class ReturnWorkflow
             $this->invalid('Tổng tiền và giảm giá của đơn gốc chưa khớp. Cần đối soát trước khi hoàn tiền.');
         }
 
-        // Phân bổ theo giá trị trước giảm, làm tròn theo tổng lũy kế để không thất thoát một đồng.
+        // Chia tiền giảm giá cho từng sản phẩm theo giá trị, làm tròn sao cho tổng không lệch đồng nào
         $discountThrough = fn (int $amount) => $gross === 0 ? 0
             : BigInteger::of($discount)->multipliedBy($amount)->quotient($gross)->toInt();
         $received = $lines->keyBy('ChiTietDonHangID');
@@ -169,9 +183,11 @@ class ReturnWorkflow
 
         return $amounts;
     }
-    // Xác minh số lượng đã bán của các biến thể theo đơn gốc trước khi trừ đi khi hoàn tiền hoặc đổi hàng.
+
+    // CẬP NHẬT SỐ ĐÃ BÁN: trừ số của hàng khách trả, đổi hàng thì cộng số của hàng giao mới
     public function applySales(Collection $returned, array $replacementProducts = [], array $replacementVariants = []): void
     {
+        // Đếm số lượng cần trừ theo sản phẩm và biến thể
         $deductProducts = [];
         $deductVariants = [];
         foreach ($returned as $line) {
@@ -185,6 +201,7 @@ class ReturnWorkflow
             ->lockForUpdate()->get()->keyBy('BienTheID');
         $products = SanPham::query()->whereKey(array_keys($deductProducts + $replacementProducts))->orderBy('SanPhamID')
             ->lockForUpdate()->get()->keyBy('SanPhamID');
+        // Số đã bán phải đủ để trừ, không đủ thì báo lỗi
         $netVariants = NetSales::byVariant()->whereIn('BienTheID', array_keys($deductVariants))->pluck('SoLuongDaBan', 'BienTheID');
         foreach ($returned as $line) {
             $item = $line->chiTietDonHang;
@@ -199,7 +216,8 @@ class ReturnWorkflow
             $decrease = $deductProducts[$id] ?? 0;
             if (!$product || (int) $product->DaBan < $decrease) {
                 $this->invalid('Số đã bán của sản phẩm không đủ. Cần đối soát dữ liệu.');
-            }  //trừ số lượng đã bán của sản phẩm theo đơn gốc, cộng lại số lượng đã bán của sản phẩm thay thế nếu có
+            }
+            // Ví dụ trả hàng: 10 - 1 = 9. Đổi hàng: 10 - 1 + 1 = 10.
             $product->DaBan = (int) $product->DaBan - $decrease + ($replacementProducts[$id] ?? 0);
             if (!$product->save()) {
                 throw new RuntimeException('Không thể cập nhật số lượng đã bán.');
@@ -207,6 +225,7 @@ class ReturnWorkflow
         }
     }
 
+    // Chuyển yêu cầu sang Hoàn thành
     public function finish(YeuCauDoiTra $refund): void
     {
         $refund->TrangThai = YeuCauDoiTra::STATUS_COMPLETED;
@@ -216,6 +235,7 @@ class ReturnWorkflow
         }
     }
 
+    // Báo lỗi đổi trả cho người dùng
     public function invalid(string $message): never
     {
         throw ValidationException::withMessages(['DoiTra' => $message]);

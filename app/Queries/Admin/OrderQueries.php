@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+// Lấy dữ liệu đơn hàng để hiển thị, không thay đổi gì trong cơ sở dữ liệu.
 class OrderQueries
 {
     private const STATUS_NEW = 'MoiTao';
@@ -22,6 +23,7 @@ class OrderQueries
 
     private const AWAITING_CONFIRMATION_STATUSES = ['ChoXacNhan', 'Chờ xác nhận'];
 
+    // Mỗi tab gồm những trạng thái nào
     private const STATUS_GROUPS = [
         'new' => [self::STATUS_NEW, ...self::AWAITING_CONFIRMATION_STATUSES],
 
@@ -62,10 +64,11 @@ class OrderQueries
     )
     {
     }
-    //Hiển thị danh sách, lọc, tìm kiếm
+
+    // Danh sách đơn: thống kê, lọc theo thanh toán và trạng thái, tìm kiếm, phân trang
     public function list(mixed $paymentMethod, mixed $status, mixed $search): array
     {
-        // Tổng quan tính trên tất cả đơn hàng, kể cả đơn online chưa thanh toán.
+        // Các ô thống kê tính trên tất cả đơn, không phụ thuộc bộ lọc
         $statisticsQuery = DonHang::query();
         $statistics = [
             'total' => (clone $statisticsQuery)->count(),
@@ -81,7 +84,8 @@ class OrderQueries
 
         $query = DonHang::query()->from('donhang as dh');
         $methodColumn = "LOWER(TRIM(COALESCE(dh.PhuongThucThanhToan, '')))";
-        if ($paymentMethod === 'cod') {  //lọc theo phương thức thanh toán
+        // Lọc theo cách thanh toán
+        if ($paymentMethod === 'cod') {
             $query->whereRaw("$methodColumn = ?", [$paymentMethod]);
         } elseif ($paymentMethod === 'online') {
             $query->whereRaw("$methodColumn NOT IN (?, ?, ?)", ['', 'cod', 'doihang']);
@@ -89,7 +93,6 @@ class OrderQueries
 
         $countQuery = clone $query;
 
-        // Lấy thông tin đơn hàng và khách hàng
         $query
             ->leftJoin(
                 'nguoidung as nd',
@@ -104,7 +107,7 @@ class OrderQueries
                 'nd.Email'
             );
 
-        // Lọc trạng thái
+        // Lọc theo tab đang chọn, gồm cả đơn đổi hàng và đơn đã hoàn tiền
         $statusGroups = self::STATUS_GROUPS + self::NEW_ORDER_FILTERS;
         if ($status === 'created') {
             $status = 'new';
@@ -115,17 +118,18 @@ class OrderQueries
         }
 
         $activeTab = isset(self::NEW_ORDER_FILTERS[$status]) ? 'new' : $status;
-        if ($status === 'exchange') { //lọc đơn đổi hàng
+        if ($status === 'exchange') {
             $query->where('dh.LoaiDonHang', DonHang::TYPE_EXCHANGE);
-        } elseif ($status === 'refunded') { //lọc đơn đã hoàn tiền
+        } elseif ($status === 'refunded') {
             $query->whereIn('dh.DonHangID', $this->returnStatuses->refundedOrderIds());
         } elseif ($status !== 'all') {
             $query->whereIn('dh.TrangThai', $statusGroups[$status]);
         }
 
+        // Ẩn đơn online chưa thanh toán
         $query->visibleToAdmin('dh', $activeTab !== 'new');
 
-        // Tìm kiếm đơn hàng
+        // Tìm theo mã đơn, người nhận, số điện thoại, tên hoặc email khách
         $keyword = is_string($search) ? trim($search) : '';
 
         if ($keyword !== '') {
@@ -148,7 +152,6 @@ class OrderQueries
             'payment_method' => $paymentMethod,
         ], fn (string $value) => $value !== '');
 
-        // Sắp xếp và phân trang
         $orders = $query
             ->orderByDesc('dh.NgayTao')
             ->orderByDesc('dh.DonHangID')
@@ -162,7 +165,7 @@ class OrderQueries
             $order->refundLabel = $this->returnStatuses->refundLabel($order);
         }
 
-        // Thống kê số lượng đơn hàng
+        // Đếm số đơn trên từng tab
         $counts = ['all' => (clone $countQuery)->visibleToAdmin('dh')->count()];
 
         foreach (self::STATUS_GROUPS as $key => $statuses) {
@@ -173,10 +176,10 @@ class OrderQueries
 
         return compact('orders', 'counts', 'statistics', 'status', 'activeTab', 'keyword', 'filters', 'paymentMethod');
     }
-    //HIỂN THỊ CHI TIẾT ĐƠN HÀNG
+
+    // Chi tiết một đơn: khách hàng, sản phẩm, tiền và các nút được bấm
     public function details(int|string $id): ?array
     {
-        // Lấy thông tin đơn hàng
         $order = DonHang::query()->from('donhang as dh')
             ->leftJoin(
                 'nguoidung as nd',
@@ -198,12 +201,10 @@ class OrderQueries
             return null;
         }
 
-        // Tên khách hàng
         $order->TenKhachHang = trim(
             ($order->Ho ?? '') . ' ' . ($order->Ten ?? '')
         ) ?: $order->TenNguoiNhan;
 
-        // Lấy thông tin người tạo đơn hàng
         $creator = NguoiDung::where(
             'NguoiDungID',
             $order->NguoiTaoDonID
@@ -215,13 +216,12 @@ class OrderQueries
 
         $order->VaiTroNguoiTao = $creator?->VaiTro;
 
-        // Xác định đơn hàng có được đặt hộ hay không
+        // Đơn đặt hộ: người tạo đơn không phải là khách
         $order->DatHo =
             $order->NguoiDungID === null ||
             (int) $order->NguoiDungID !==
             (int) $order->NguoiTaoDonID;
 
-        // Lấy danh sách sản phẩm
         $items = ChiTietDonHang::where('DonHangID', $id)
             ->orderBy('ChiTietDonHangID')
             ->get()
@@ -234,20 +234,17 @@ class OrderQueries
                 return $item;
             });
 
-        $this->returnStatuses->attach(collect([$order]), $items); //gắn trạng thái đổi trả cho đơn hàng và chi tiết đơn hàng
+        // Gắn tình trạng đổi trả vào đơn
+        $this->returnStatuses->attach(collect([$order]), $items);
 
-        // Tổng tiền sản phẩm
         $subtotal = $items->sum('ThanhTien');
 
-        // Số tiền giảm giá
         $discount = isset($order->SoTienGiam)
             ? (float) $order->SoTienGiam
             : null;
 
-        // Phí vận chuyển
         $shippingFee = $order->shippingFee((int) $subtotal);
 
-        // Kiểm tra phương thức thanh toán
         $paymentMethod = strtolower(trim((string) $order->PhuongThucThanhToan));
         $isCOD = $paymentMethod === 'cod';
         $isPayOS = $paymentMethod === 'payos';
@@ -258,7 +255,7 @@ class OrderQueries
             true
         );
 
-        // Xác định thao tác được phép
+        // Đơn đang ở trạng thái nào thì hiện nút tương ứng
         $actions = [];
 
         if (in_array(
@@ -267,12 +264,12 @@ class OrderQueries
             true
         )) {
 
-            // COD hoặc Online đã thanh toán
+            // Được xác nhận: đơn đổi hàng, COD, hoặc online đã thanh toán
             if ($order->isExchange() || $isCOD || $isPaid) {
                 $actions[] = self::STATUS_CONFIRMED;
             }
 
-            // COD hoặc Online chưa thanh toán
+            // Được hủy: đơn đổi hàng, COD, hoặc online chưa thanh toán
             $canCancel = $isPayOS
                 ? in_array($order->TrangThaiThanhToan, DonHang::UNPAID_STATUSES, true)
                 : !$isPaid;
@@ -313,14 +310,14 @@ class OrderQueries
             'actions' => $actions,
         ];
     }
-    //Lấy danh sách các yêu cầu đổi hàng có thể tạo đơn thay thế
+
+    // Tìm khách hàng đang hoạt động theo email, số điện thoại hoặc tên
     public function searchCustomers(string $keyword): Collection
     {
         $fullName = DB::connection()->getDriverName() === 'sqlite'
             ? "Ho || ' ' || Ten"
             : "CONCAT(Ho, ' ', Ten)";
 
-        // Chỉ tìm khách hàng đang hoạt động
         return NguoiDung::where('VaiTro', 'KhachHang')
             ->where('TrangThai', 'HoatDong')
             ->where(function ($q) use ($keyword, $fullName) {
@@ -340,9 +337,10 @@ class OrderQueries
             ]);
     }
 
+    // Tìm sản phẩm đang bán, còn hàng, có giá và có ảnh
     public function searchProducts(string $keyword): Collection
     {
-        // Tồn kho khả dụng
+        // Số còn bán được = tồn kho - tạm giữ
         $available =
             'CAST(bt.SoLuong AS SIGNED) -
              COALESCE(bt.SoLuongTamGiu, 0)';
@@ -356,10 +354,8 @@ class OrderQueries
                 'bt.SanPhamID'
             )
 
-            // Chỉ lấy sản phẩm đang mở bán
             ->where('sp.TrangThai', 'HoatDong')
 
-            // Chỉ hiển thị sản phẩm có ảnh đại diện để có thể lưu đơn hàng
             ->whereExists(function ($q) {
                 $q->selectRaw('1')
                     ->from('hinhanhsanpham as ha')
@@ -369,13 +365,10 @@ class OrderQueries
                     ->where('ha.DuongDanAnh', '!=', '');
             })
 
-            // Giá bán phải hợp lệ
             ->where('bt.GiaBienThe', '>', 0)
 
-            // Chỉ lấy sản phẩm còn hàng
             ->whereRaw("($available) > 0")
 
-            // Tìm kiếm theo tên sản phẩm hoặc SKU
             ->when($keyword !== '', function ($q) use ($keyword) {
 
                 $q->where(function ($q) use ($keyword) {
@@ -414,7 +407,6 @@ class OrderQueries
                 "GREATEST($available, 0) as SoLuongCoTheBan"
             )
 
-            // Lấy ảnh đại diện sản phẩm
             ->selectSub(function ($q) {
 
                 $q->from('hinhanhsanpham as ha')
@@ -435,10 +427,9 @@ class OrderQueries
             ->get();
     }
 
+    // Các yêu cầu đổi hàng được tạo đơn đổi: đã nhận hàng, chưa có đơn đổi và kho còn đủ
     public function replacementOptions(): Collection
     {
-        // Popup chỉ liệt kê yêu cầu đổi hàng đã nhận hàng và chưa có đơn thay thế còn hiệu lực.
-        // Khi tạo đơn, service kiểm tra lại các điều kiện trong giao dịch.
         $options = YeuCauDoiTra::query()->where('LoaiYeuCau', 'DoiHang')
             ->whereIn('TrangThai', YeuCauDoiTra::STATUS_VALUES[YeuCauDoiTra::STATUS_RECEIVED])
             ->whereDoesntHave('donThayTheHieuLuc')->with('chiTiets.chiTietDonHang')->orderByDesc('YeuCauDoiTraID')->get();
@@ -459,7 +450,7 @@ class OrderQueries
                 return null;
             }
 
-            // Thông tin nhận hàng lấy từ đơn gốc. Giá lúc mua và số lượng thực nhận dùng để đối chiếu trên popup.
+            // Tên, số điện thoại, địa chỉ lấy từ đơn gốc
             return [
                 'id' => $refund->getKey(), 'code' => $this->workflow->code($refund), 'orderCode' => $original->MaDonHang,
                 'name' => $original->TenNguoiNhan, 'phone' => $original->SoDienThoaiNguoiNhan,

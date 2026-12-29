@@ -15,8 +15,11 @@ use Illuminate\Validation\ValidationException;
 use PayOS\Models\V2\PaymentRequests\PaymentLink;
 use PayOS\Models\V2\PaymentRequests\PaymentLinkStatus;
 
+// Đổi trạng thái đơn hàng. Admin, nhân viên, khách hàng và hệ thống đều dùng chung.
+// Thứ tự: Chờ xác nhận -> Đã xác nhận -> Đang giao -> Đã giao -> Hoàn thành.
 class OrderStatusService
 {
+    // Tài khoản "Hệ thống" dùng cho các việc tự động
     private const SYSTEM_EMAIL = 'order-auto-completion@internal.invalid';
     private const SYSTEM_ROLE = 'HeThong';
     private const SYSTEM_STATUS = 'VoHieuHoa';
@@ -37,6 +40,7 @@ class OrderStatusService
 
     public function __construct(private StockService $stock) {}
 
+    // Tự động hoàn thành đơn đã giao quá 7 ngày mà khách chưa bấm nhận hàng
     public function autoCompleteDeliveredOrders(): int
     {
         $cutoff = now()->subDays(7);
@@ -74,6 +78,7 @@ class OrderStatusService
         return $completed;
     }
 
+    // Tự động hủy đơn PayOS quá 15 phút chưa thanh toán
     public function autoCancelExpiredPayOSOrders(): int
     {
         $now = now();
@@ -114,7 +119,9 @@ class OrderStatusService
 
         return $cancelled;
     }
-        //DUYỆT ĐƠN HÀNG gọi nó từ hàm updateStatus().
+
+    // HÀM CHÍNH: đổi trạng thái đơn (xác nhận, đang giao, đã giao, hoàn thành, hủy).
+    // Trả về false nếu không được đổi. Lỗi ở bước nào thì hủy hết.
     public function change(
         int $donHangID,
         string $newStatus,
@@ -131,6 +138,7 @@ class OrderStatusService
             return false;
         }
 
+        // Xem có phải đơn đổi hàng không
         $hint = DonHang::query()->find($donHangID);
         $replacement = $hint?->isExchange() ?? false;
         $workflow = app(ReturnWorkflow::class);
@@ -148,9 +156,10 @@ class OrderStatusService
             $originalId
         ): bool {
             if ($replacement) {
-                // Luôn khóa đơn gốc và yêu cầu trước khi khóa đơn thay thế.
+                // Đơn đổi hàng: khóa thêm đơn gốc và yêu cầu đổi trả
                 [$original, $refund] = $workflow->lockContext((int) $hint->YeuCauDoiTraID, $originalId);
             }
+            // Khóa đơn để hai người không xử lý cùng lúc
             $order = DonHang::query()
                 ->where('DonHangID', $donHangID)
                 ->lockForUpdate()
@@ -188,7 +197,7 @@ class OrderStatusService
                 $workflow->verifyReceived($original, $refund, $returned, true);
             }
 
-            // 3. Cập nhật kho.
+            // 3. CẬP NHẬT KHO: đang giao thì trừ kho, hủy đơn thì trả lại hàng (xem StockService)
             $quantities = $this->stock->orderQuantities($donHangID);
             if ($quantities === null || (
                 !$quantities['products'] && in_array($targetStatus, ['DaXacNhan', 'DangGiao', 'DaHuy', 'HoanThanh'], true)
@@ -199,7 +208,7 @@ class OrderStatusService
             $verifyPayment = $paymentMethod === 'payos'
                 ? fn () => $this->allowsPayOSTransition($order, $targetStatus)
                 : null;
-            if (!$this->stock->updateForStatus( // gọi StockService kiểm tra kho.
+            if (!$this->stock->updateForStatus(
                 $donHangID,
                 $currentStatus,
                 $targetStatus,
@@ -218,7 +227,7 @@ class OrderStatusService
                 }
 
                 if ($replacement) {
-                    // Cân đối số bán của hàng trả và hàng thay thế khi đơn hoàn tất.
+                    // Đơn đổi hàng: trừ số đã bán của hàng trả, cộng số đã bán của hàng đổi
                     if ((int) $returned->sum('SoLuongDaNhan') !== array_sum($quantities['products'])) {
                         $workflow->invalid('Số lượng giao thay thế không khớp số lượng thực nhận.');
                     }
@@ -238,7 +247,7 @@ class OrderStatusService
         });
     }
 
-    // Đối chiếu vai trò với tài khoản đã khóa. Khách hàng chỉ đổi được đơn của mình.
+    // Kiểm tra người thao tác: đúng vai trò, đang hoạt động, khách chỉ được đổi đơn của mình
     private function isActorAllowed(DonHang $order, string $actor, string $role, int $nguoiDungID): bool
     {
         $user = NguoiDung::query()
@@ -266,7 +275,6 @@ class OrderStatusService
             return false;
         }
 
-        // Khách hàng chỉ có thể đổi trạng thái đơn thuộc chính tài khoản của mình.
         if ($role === 'KhachHang' && (int) $order->NguoiDungID !== $nguoiDungID) {
             return false;
         }
@@ -274,6 +282,7 @@ class OrderStatusService
         return true;
     }
 
+    // Kiểm tra trạng thái có được đổi không: đúng thứ tự và đúng tình trạng thanh toán
     private function canChangeStatus(
         DonHang $order,
         ?string $currentStatus,
@@ -301,6 +310,7 @@ class OrderStatusService
             return false;
         }
 
+        // Đơn online phải trả tiền rồi mới được xác nhận
         if (
             $targetStatus === 'DaXacNhan' &&
             !$replacement &&
@@ -310,6 +320,7 @@ class OrderStatusService
             return false;
         }
 
+        // Đơn đã thanh toán thì không được hủy
         if (
             $targetStatus === 'DaHuy' &&
             ($paymentMethod !== 'cod' || $currentStatus === 'DaXacNhan') &&
@@ -321,6 +332,7 @@ class OrderStatusService
         return true;
     }
 
+    // Lưu trạng thái mới và lịch sử đơn hàng
     private function saveStatus(
         DonHang $order,
         string $targetStatus,
@@ -344,6 +356,7 @@ class OrderStatusService
             $order->TrangThaiThanhToan = DonHang::CANCELLED_PAYMENT;
         }
 
+        // Đơn COD hoàn thành thì chuyển sang đã thanh toán
         if (
             $targetStatus === 'HoanThanh' &&
             strtolower(trim((string) $order->PhuongThucThanhToan)) === 'cod' &&
@@ -357,6 +370,7 @@ class OrderStatusService
             throw new \RuntimeException('Không thể cập nhật trạng thái đơn hàng.');
         }
 
+        // HOÀN MÃ GIẢM GIÁ khi hủy đơn
         if ($targetStatus === 'DaHuy') {
             $this->releaseCoupon($order);
         }
@@ -370,6 +384,7 @@ class OrderStatusService
             'NguoiThayDoiID' => $nguoiDungID,
         ]);
 
+        // Đánh dấu đơn vẫn đang giữ hàng, đến khi giao mới trừ kho
         if ($targetStatus === 'DaXacNhan' && ($paymentMethod === 'cod' || $replacement)) {
             LichSuDonHang::query()->insert([
                 'TrangThaiCu' => $oldStatus,
@@ -382,7 +397,7 @@ class OrderStatusService
         }
     }
 
-    // Chỉ ghi nhật ký hệ thống cho thao tác của Admin và Nhân viên.
+    // Ghi nhật ký hệ thống, chỉ ghi khi Admin hoặc nhân viên thao tác
     private function logStaffAction(DonHang $order, string $targetStatus, string $role, array $before, int $nguoiDungID): void
     {
         $donHangID = (int) $order->DonHangID;
@@ -404,6 +419,7 @@ class OrderStatusService
         }
     }
 
+    // Đổi tên vai trò về một kiểu, ví dụ: admin -> Admin
     private function normalizeActorRole(string $actor): ?string
     {
         $roles = [
@@ -419,6 +435,7 @@ class OrderStatusService
         return $roles[$actor] ?? null;
     }
 
+    // Đổi tên trạng thái về một kiểu, ví dụ: Chờ xác nhận -> MoiTao
     private function normalizeStatus(string $status): ?string
     {
         $statuses = [
@@ -441,37 +458,43 @@ class OrderStatusService
         return $statuses[trim($status)] ?? null;
     }
 
-    // Quyền chuyển trạng thái còn phụ thuộc trạng thái hiện tại, phương thức thanh toán và loại đơn.
-    // Admin và Nhân viên xử lý các bước giao hàng. Khách hàng hoặc tác vụ hệ thống hoàn thành sau khi đã giao.
+    // Quy định ai được đổi từ trạng thái nào sang trạng thái nào.
+    // Admin và nhân viên: xác nhận, đang giao, đã giao, hủy. Khách: hủy, hoàn thành.
     private function isAllowedTransition(string $current, string $target, string $role, string $paymentMethod, bool $replacement): bool
     {
         if ($current === $target) {
             return false;
         }
 
+        // Hủy: chỉ khi đơn chưa giao
         if ($target === 'DaHuy') {
             return ($current === 'MoiTao' && in_array($role, ['Admin', 'NhanVien', 'KhachHang', self::SYSTEM_ROLE], true))
                 || ($current === 'DaXacNhan' && $paymentMethod === 'cod' && in_array($role, ['Admin', 'NhanVien', 'KhachHang'], true))
                 || ($current === 'DaXacNhan' && $replacement && in_array($role, ['Admin', 'NhanVien'], true));
         }
 
-        if ($current === 'MoiTao' && $target === 'DaXacNhan') {  //chỉ duyệt được đơn đang Chờ xác nhận
+        // Chờ xác nhận -> Đã xác nhận
+        if ($current === 'MoiTao' && $target === 'DaXacNhan') {
             return in_array($role, ['Admin', 'NhanVien'], true);
         }
 
+        // Đã xác nhận -> Đang giao
         if ($current === 'DaXacNhan' && $target === 'DangGiao') {
             return in_array($role, ['Admin', 'NhanVien'], true);
         }
 
+        // Đang giao -> Đã giao
         if ($current === 'DangGiao' && $target === 'DaGiao') {
             return in_array($role, ['Admin', 'NhanVien'], true);
         }
 
+        // Đã giao -> Hoàn thành
         return $current === 'DaGiao'
             && $target === 'HoanThanh'
             && in_array($role, ['KhachHang', self::SYSTEM_ROLE], true);
     }
 
+    // Lấy tài khoản "Hệ thống", chưa có thì tạo mới
     private function ensureSystemUser(): int
     {
         return DB::transaction(function (): int {
@@ -513,6 +536,7 @@ class OrderStatusService
         }, 3);
     }
 
+    // Đơn đã giao quá 7 ngày chưa
     private function isDeliveryConfirmationExpired(int $donHangID): bool
     {
         $deliveredAt = DB::table('lichsudonhang as lsh')
@@ -527,6 +551,7 @@ class OrderStatusService
             && Carbon::parse($deliveredAt)->lte(now()->subDays(7));
     }
 
+    // Hệ thống chỉ được làm 2 việc: hoàn thành đơn quá 7 ngày và hủy đơn PayOS hết hạn
     private function isAllowedSystemTransition(
         DonHang $order,
         string $currentStatus,
@@ -546,6 +571,7 @@ class OrderStatusService
             $this->isPayOSPaymentDeadlineExpired($order);
     }
 
+    // Đơn PayOS đã hết hạn thanh toán chưa
     private function isPayOSPaymentDeadlineExpired(DonHang $order): bool
     {
         $deadline = $order->payOSPaymentDeadline();
@@ -553,11 +579,13 @@ class OrderStatusService
         return $deadline !== null && $deadline->lessThanOrEqualTo(now());
     }
 
+    // Đơn đã thanh toán chưa
     private function isPaid(?string $paymentStatus): bool
     {
         return in_array($paymentStatus, self::PAID_STATUSES, true);
     }
 
+    // Hỏi lại PayOS trước khi đổi trạng thái: xác nhận thì phải trả đủ tiền, hủy thì phải chưa trả đồng nào
     private function allowsPayOSTransition(DonHang $order, string $targetStatus): bool
     {
         $orderCode = filter_var($order->MaThanhToan, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -594,6 +622,7 @@ class OrderStatusService
                 return false;
             }
 
+            // Đóng trang thanh toán để khách không trả tiền cho đơn đã hủy
             $closedLink = $payOS->cancelPaymentLink($link->id);
 
             return $closedLink->status === PaymentLinkStatus::CANCELLED
@@ -608,12 +637,13 @@ class OrderStatusService
         }
     }
 
+    // PayOS chưa nhận đồng nào
     private function hasNoPayOSFunds(PaymentLink $link): bool
     {
         return $link->amountPaid === 0 && $link->amountRemaining === $link->amount && $link->transactions === [];
     }
 
-    // Gọi khi đơn đã được khóa và payOS xác nhận trả đủ.
+    // TRỪ KHO đơn PayOS ngay khi khách trả đủ tiền
     public function deductPaidPayOSStock(DonHang $order): bool
     {
         $status = $this->normalizeStatus((string) $order->TrangThai);
@@ -624,7 +654,7 @@ class OrderStatusService
         return $this->stock->deductPaidOrder($order);
     }
 
-    // Đơn bị hủy thì trả lại mã giảm giá để khách dùng cho đơn khác.
+    // HOÀN MÃ GIẢM GIÁ: đổi mã về chưa dùng để khách dùng cho đơn khác
     private function releaseCoupon(DonHang $order): void
     {
         if ($order->MaGiamGiaID) {
