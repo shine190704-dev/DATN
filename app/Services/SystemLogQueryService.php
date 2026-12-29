@@ -59,20 +59,12 @@ class SystemLogQueryService
 
     private function filterDates(Builder $query, array $filters): void
     {
-        $period = $filters['thoi_gian'] ?? null;
-        $today = CarbonImmutable::today();
-
-        if ($period === 'custom') {
-            $query->whereBetween('NgayTao', [
-                CarbonImmutable::parse($filters['tu_ngay'])->startOfDay(),
-                CarbonImmutable::parse($filters['den_ngay'])->endOfDay(),
-            ]);
-        } elseif ($period === 'today' || $period === 'yesterday') {
-            $day = $period === 'today' ? $today : $today->subDay();
-            $query->whereBetween('NgayTao', [$day, $day->endOfDay()]);
-        } elseif (in_array($period, ['7', '30', '90'], true)) {
-            // Hôm nay đã tính là một ngày trong khoảng được chọn.
-            $query->where('NgayTao', '>=', $today->subDays((int) $period - 1));
+        // Có thể chọn một trong hai ngày, ngày kết thúc được tính hết ngày.
+        if (filled($filters['tu_ngay'] ?? null)) {
+            $query->where('NgayTao', '>=', CarbonImmutable::parse($filters['tu_ngay']));
+        }
+        if (filled($filters['den_ngay'] ?? null)) {
+            $query->where('NgayTao', '<', CarbonImmutable::parse($filters['den_ngay'])->addDay());
         }
     }
 

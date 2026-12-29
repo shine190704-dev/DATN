@@ -74,13 +74,14 @@ class OrderQueries
             'online' => (clone $statisticsQuery)->whereRaw("LOWER(TRIM(COALESCE(PhuongThucThanhToan, ''))) = ?", ['payos'])
                 ->where(fn ($query) => $query->whereNull('LoaiDonHang')->orWhere('LoaiDonHang', DonHang::TYPE_PURCHASE))->count(),
             'exchange' => (clone $statisticsQuery)->where('LoaiDonHang', DonHang::TYPE_EXCHANGE)->count(),
+            'refunded' => (clone $statisticsQuery)->whereIn('DonHangID', $this->returnStatuses->refundedOrderIds())->count(),
         ];
 
-        $paymentMethod = in_array($paymentMethod, ['cod', 'online', 'doihang'], true) ? $paymentMethod : '';
+        $paymentMethod = in_array($paymentMethod, ['cod', 'online'], true) ? $paymentMethod : '';
 
         $query = DonHang::query()->from('donhang as dh');
         $methodColumn = "LOWER(TRIM(COALESCE(dh.PhuongThucThanhToan, '')))";
-        if (in_array($paymentMethod, ['cod', 'doihang'], true)) {  //lọc theo phương thức thanh toán
+        if ($paymentMethod === 'cod') {  //lọc theo phương thức thanh toán
             $query->whereRaw("$methodColumn = ?", [$paymentMethod]);
         } elseif ($paymentMethod === 'online') {
             $query->whereRaw("$methodColumn NOT IN (?, ?, ?)", ['', 'cod', 'doihang']);
@@ -109,12 +110,16 @@ class OrderQueries
             $status = 'new';
         }
 
-        if (!is_string($status) || !isset($statusGroups[$status])) {
+        if (!is_string($status) || (!isset($statusGroups[$status]) && !in_array($status, ['exchange', 'refunded'], true))) {
             $status = 'all';
         }
 
         $activeTab = isset(self::NEW_ORDER_FILTERS[$status]) ? 'new' : $status;
-        if ($status !== 'all') {
+        if ($status === 'exchange') { //lọc đơn đổi hàng
+            $query->where('dh.LoaiDonHang', DonHang::TYPE_EXCHANGE);
+        } elseif ($status === 'refunded') { //lọc đơn đã hoàn tiền
+            $query->whereIn('dh.DonHangID', $this->returnStatuses->refundedOrderIds());
+        } elseif ($status !== 'all') {
             $query->whereIn('dh.TrangThai', $statusGroups[$status]);
         }
 
@@ -149,6 +154,13 @@ class OrderQueries
             ->orderByDesc('dh.DonHangID')
             ->paginate(10)
             ->appends(['status' => $status, ...$filters]);
+
+        // Đơn đã hoàn tiền thì danh sách hiện nhãn hoàn tiền thay cho trạng thái đơn
+        $items = ChiTietDonHang::whereIn('DonHangID', $orders->pluck('DonHangID'))->get();
+        $this->returnStatuses->attach($orders->getCollection(), $items);
+        foreach ($orders as $order) {
+            $order->refundLabel = $this->returnStatuses->refundLabel($order);
+        }
 
         // Thống kê số lượng đơn hàng
         $counts = ['all' => (clone $countQuery)->visibleToAdmin('dh')->count()];

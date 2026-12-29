@@ -21,38 +21,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const statusFilter = document.getElementById('reviewStatusFilter');
 
-    const timeFilter = document.getElementById('reviewTimeFilter');
-
-    const customDate = document.getElementById('reviewCustomDate');
-
     const fromDate = document.getElementById('reviewFromDate');
 
     const toDate = document.getElementById('reviewToDate');
 
-
-    // Hiển thị hoặc ẩn khoảng thời gian tùy chọn
-    function toggleCustomDate() {
-
-        const isCustom = timeFilter.value === 'custom';
-
-        customDate.hidden = !isCustom;
-
-        fromDate.disabled = !isCustom;
-        toDate.disabled = !isCustom;
-
-        fromDate.required = isCustom;
-        toDate.required = isCustom;
-
-        if (!isCustom) {
-
-            fromDate.value = '';
-            toDate.value = '';
-
-            toDate.min = '';
-            toDate.setCustomValidity('');
-
-        }
-    }
 
     // Tự động lọc khi thay đổi trạng thái
     statusFilter.addEventListener('change', function () {
@@ -60,88 +32,20 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
 
-    // Kiểm tra khoảng thời gian
-    function validateDateRange() {
+    // Báo lỗi ngay trên ô ngày nếu chọn ngược khoảng thời gian
+    function checkDateRange() {
 
-        toDate.setCustomValidity('');
+        const isWrong = fromDate.value && toDate.value && fromDate.value > toDate.value;
 
-        if (timeFilter.value !== 'custom') {
-            return true;
-        }
-
-        if (!fromDate.value || !toDate.value) {
-            return false;
-        }
-
-        if (fromDate.value > toDate.value) {
-
-            toDate.setCustomValidity(
-                'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.'
-            );
-
-            return false;
-        }
-
-        return true;
-    }
-
-
-    // Tự động lọc khi thay đổi thời gian
-    timeFilter.addEventListener('change', function () {
-
-        toggleCustomDate();
-
-        // Nếu chọn khoảng thời gian tùy chỉnh
-        // thì chờ người dùng nhấn nút Áp dụng
-        if (timeFilter.value !== 'custom') {
-
-            filterForm.requestSubmit();
-
-        }
-
-    });
-
-
-    // Thay đổi ngày bắt đầu
-    fromDate.addEventListener('change', function () {
-
-        toDate.min = fromDate.value;
-
-        validateDateRange();
-
-    });
-
-
-    // Thay đổi ngày kết thúc
-    toDate.addEventListener('change', function () {
-
-        validateDateRange();
-
-    });
-
-
-    // Kiểm tra trước khi gửi bộ lọc
-    filterForm.addEventListener('submit', function (event) {
-
-        if (!validateDateRange()) {
-
-            event.preventDefault();
-
-            filterForm.reportValidity();
-
-        }
-
-    });
-
-
-    // Khởi tạo bộ lọc khi tải trang
-    toggleCustomDate();
-
-    if (fromDate.value) {
-
-        toDate.min = fromDate.value;
+        toDate.setCustomValidity(
+            isWrong ? 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.' : ''
+        );
 
     }
+
+    fromDate.addEventListener('change', checkDateRange);
+
+    toDate.addEventListener('change', checkDateRange);
 
 
     /* =====================================================

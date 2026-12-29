@@ -19,9 +19,10 @@ class SystemLogController extends Controller
             'search' => 'nullable|string|max:200',
             'phan_he' => 'nullable|string|max:100',
             'hanh_dong' => 'nullable|string|max:100',
-            'thoi_gian' => 'nullable|in:today,yesterday,7,30,90,custom',
-            'tu_ngay' => 'required_if:thoi_gian,custom|nullable|date_format:Y-m-d|before_or_equal:today',
-            'den_ngay' => 'required_if:thoi_gian,custom|nullable|date_format:Y-m-d|after_or_equal:tu_ngay|before_or_equal:today',
+            'tu_ngay' => 'nullable|date_format:Y-m-d',
+            'den_ngay' => 'nullable|date_format:Y-m-d|after_or_equal:tu_ngay',
+        ], [
+            'den_ngay.after_or_equal' => 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.',
         ]);
 
         return view('admin.system-log', $logs->getPageData($filters))->with('filters', $filters);

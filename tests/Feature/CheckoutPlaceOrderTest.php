@@ -22,8 +22,8 @@ class CheckoutPlaceOrderTest extends TestCase
         $this->createTables();
 
         DB::table('nguoidung')->insert([
-            ['NguoiDungID' => 1, 'Ho' => 'Nguyễn', 'Ten' => 'An', 'Email' => 'a@example.com'],
-            ['NguoiDungID' => 2, 'Ho' => 'Trần', 'Ten' => 'Bình', 'Email' => 'b@example.com'],
+            ['NguoiDungID' => 1, 'Ho' => 'Nguyễn', 'Ten' => 'An', 'Email' => 'a@example.com', 'TrangThai' => 'HoatDong'],
+            ['NguoiDungID' => 2, 'Ho' => 'Trần', 'Ten' => 'Bình', 'Email' => 'b@example.com', 'TrangThai' => 'HoatDong'],
         ]);
         DB::table('diachinguoidung')->insert([
             $this->address(1, 1, 'Thành phố Hồ Chí Minh', 1),
@@ -397,7 +397,7 @@ class CheckoutPlaceOrderTest extends TestCase
     private function createTables(): void
     {
         $tables = [
-            'nguoidung' => ['NguoiDungID', ['Ho', 'Ten', 'Email', 'SoDienThoai'], []],
+            'nguoidung' => ['NguoiDungID', ['Ho', 'Ten', 'Email', 'SoDienThoai', 'TrangThai'], []],
             'diachinguoidung' => ['DiaChiNguoiDungID', ['TenNguoiNhan', 'SoDienThoai', 'DiaChi', 'ThanhPho', 'NgayTao', 'NgayCapNhat'], ['NguoiDungID', 'MacDinh']],
             'danhmuc' => ['DanhMucID', ['TenDanhMuc', 'TrangThai'], []],
             'sanpham' => ['SanPhamID', ['TenSanPham', 'TrangThai'], []],

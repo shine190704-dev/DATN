@@ -296,8 +296,8 @@
 
 .refund-status.completed,
 .refund-status[data-status="HoanThanh"] {
-    background: var(--refund-green-dark);
-    color: #fff;
+    background: #BFE5D2;
+    color: #31745B;
 }
 
 .refund-status.rejected,
@@ -798,13 +798,6 @@
     color: var(--refund-green-dark);
 }
 
-.refund-complete-inline .refund-complete-note {
-    flex: 1 1 100%;
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.45;
-}
-
 .refund-complete-inline button {
     margin: 0 auto;
     min-height: 34px;
@@ -985,6 +978,13 @@
 
 .refund-convert-dialog {
     max-width: 450px;
+}
+
+/* Tiêu đề ở giữa, chừa bên trái bằng chỗ của nút đóng bên phải. */
+.refund-convert-dialog .refund-modal-title {
+    flex: 1;
+    padding-left: 32px;
+    text-align: center;
 }
 
 .refund-convert-dialog .refund-modal-close {

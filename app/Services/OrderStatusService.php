@@ -370,10 +370,10 @@ class OrderStatusService
             'NguoiThayDoiID' => $nguoiDungID,
         ]);
 
-        if ($targetStatus === 'DaXacNhan' && $paymentMethod === 'cod' && !$replacement) {
+        if ($targetStatus === 'DaXacNhan' && ($paymentMethod === 'cod' || $replacement)) {
             LichSuDonHang::query()->insert([
                 'TrangThaiCu' => $oldStatus,
-                'TrangThaiMoi' => StockService::COD_HELD_UNTIL_SHIPPING,
+                'TrangThaiMoi' => StockService::HELD_UNTIL_SHIPPING,
                 'GhiChu' => 'Giữ hàng đến khi giao đơn vị vận chuyển.',
                 'NgayCapNhat' => now(),
                 'DonHangID' => $order->DonHangID,

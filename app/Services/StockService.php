@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
 // Xử lý kho của đơn hàng: trừ kho, trả hàng tạm giữ và cộng số lượng đã bán.
 class StockService
 {
-    public const COD_HELD_UNTIL_SHIPPING = 'GiuKhoCODDenKhiGiao';
+    // Dùng cho đơn COD và đơn đổi hàng. Giữ nguyên giá trị cũ vì đã lưu trong lịch sử đơn.
+    public const HELD_UNTIL_SHIPPING = 'GiuKhoCODDenKhiGiao';
     private const PAYOS_DEDUCTED = 'DaTruTonKhoPayOS';
 
     private const SHIPPED_STATUSES = [
@@ -30,17 +31,18 @@ class StockService
         array $variants,
         ?\Closure $verifyPayment = null
     ): bool {
-        $isCod = $paymentMethod === 'cod' && !$replacement;
-        // Dấu mốc này giúp phân biệt đơn COD mới với đơn cũ đã trừ kho khi xác nhận.
-        $codHeld = $isCod && LichSuDonHang::hasStatus($orderID, [self::COD_HELD_UNTIL_SHIPPING]);
+        // Đơn COD và đơn đổi hàng đều trừ kho khi bắt đầu giao.
+        $deductWhenShipping = $paymentMethod === 'cod' || $replacement;
+        // Dấu mốc này giúp phân biệt đơn mới với đơn cũ đã trừ kho khi xác nhận.
+        $held = $deductWhenShipping && LichSuDonHang::hasStatus($orderID, [self::HELD_UNTIL_SHIPPING]);
 
-        // COD được xác nhận: chỉ kiểm tra đủ hàng, chưa trừ kho.
-        if ($targetStatus === 'DaXacNhan' && $isCod) {
+        // COD hoặc đơn đổi được xác nhận: chỉ kiểm tra đủ hàng, chưa trừ kho.
+        if ($targetStatus === 'DaXacNhan' && $deductWhenShipping) {
             return $this->hasReservedStock($variants);
         }
 
-        // COD bắt đầu giao: trừ kho và bỏ phần tạm giữ.
-        if ($targetStatus === 'DangGiao' && $codHeld) {
+        // COD hoặc đơn đổi bắt đầu giao: trừ kho và bỏ phần tạm giữ.
+        if ($targetStatus === 'DangGiao' && $held) {
             return $this->adjustStock($variants, -1, -1);
         }
 
@@ -48,16 +50,16 @@ class StockService
             return true;
         }
 
-        $deducted = !$codHeld && $this->hasStockDeduction($orderID);
+        $deducted = !$held && $this->hasStockDeduction($orderID);
 
-        // Đơn PayOS hoặc đơn đổi hàng được xác nhận: trừ kho nếu chưa trừ.
+        // Đơn PayOS được xác nhận: trừ kho nếu chưa trừ.
         if ($targetStatus === 'DaXacNhan') {
             return $this->adjustStock($variants, $deducted ? 0 : -1, $deducted ? 0 : -1, $verifyPayment);
         }
 
         // Hủy đơn: đã trừ kho thì cộng lại kho, chưa trừ thì chỉ bỏ phần tạm giữ.
         if (
-            ($currentStatus === 'DaXacNhan' && !$deducted && !$codHeld) ||
+            ($currentStatus === 'DaXacNhan' && !$deducted && !$held) ||
             LichSuDonHang::hasStatus($orderID, [...self::SHIPPED_STATUSES, 'DaHuy', 'Đã hủy'])
         ) {
             return false;

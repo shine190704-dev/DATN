@@ -50,7 +50,7 @@ class ReturnWorkflow
         return $lines->groupBy('chiTietDonHang.BienTheID')->map(fn ($group) => (int) $group->sum($quantityField))
             ->sortKeys()->all();
     }
-
+    //Kiểm tra số lượng tồn kho khả dụng của các biến thể được yêu cầu đổi trả
     public function stockForExchange(YeuCauDoiTra $refund, Collection $lines, string $quantityField, bool $lock = false): array
     {
         $variants = BienThe::query()->whereKey($lines->pluck('chiTietDonHang.BienTheID')->filter()->unique()->all())->orderBy('BienTheID')
@@ -140,7 +140,7 @@ class ReturnWorkflow
             }
         }
     }
-
+    //tính lại tiền hoàn hàng cho khách   ( giá lúc mua x số lượng) - giảm giá theo tỷ lệ
     public function quote(DonHang $original, Collection $lines, bool $lock = false): array
     {
         $items = ChiTietDonHang::query()->where('DonHangID', $original->getKey())->orderBy('ChiTietDonHangID')
@@ -169,7 +169,7 @@ class ReturnWorkflow
 
         return $amounts;
     }
-
+    // Xác minh số lượng đã bán của các biến thể theo đơn gốc trước khi trừ đi khi hoàn tiền hoặc đổi hàng.
     public function applySales(Collection $returned, array $replacementProducts = [], array $replacementVariants = []): void
     {
         $deductProducts = [];
@@ -199,7 +199,7 @@ class ReturnWorkflow
             $decrease = $deductProducts[$id] ?? 0;
             if (!$product || (int) $product->DaBan < $decrease) {
                 $this->invalid('Số đã bán của sản phẩm không đủ. Cần đối soát dữ liệu.');
-            }
+            }  //trừ số lượng đã bán của sản phẩm theo đơn gốc, cộng lại số lượng đã bán của sản phẩm thay thế nếu có
             $product->DaBan = (int) $product->DaBan - $decrease + ($replacementProducts[$id] ?? 0);
             if (!$product->save()) {
                 throw new RuntimeException('Không thể cập nhật số lượng đã bán.');

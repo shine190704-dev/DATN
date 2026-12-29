@@ -79,7 +79,7 @@
 /* ---------- THỐNG KÊ ---------- */
 .order-statistics {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 16px;
     margin: 0 5px 24px;
 }
@@ -360,6 +360,12 @@
 .order-status-completed {
     background: #BFE5D2;
     color: #31745B;
+}
+
+/* Đã hoàn tiền */
+.order-status-refunded {
+    background: #E3F3EC;
+    color: #286C55;
 }
 
 /* Đã hủy */

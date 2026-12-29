@@ -27,13 +27,16 @@ Route::prefix('admin')
             ->whereNumber('id')
             ->name('refund.reject');
 
+        // Xác nhận đã nhận hàng trả về, nhập lại kho hàng còn bán được
         Route::post('/refund/{id}/receive', [RefundController::class, 'receive'])
             ->whereNumber('id')
             ->name('refund.receive');
 
+        // Không đủ hàng để đổi: chuyển yêu cầu sang trả hàng hoàn tiền
         Route::post('/refund/{id}/convert-to-return', [RefundController::class, 'convertToReturn'])
             ->whereNumber('id')->name('refund.convert');
 
+        // Xác nhận đã hoàn tiền: trừ đã bán, trừ doanh thu và hoàn thành yêu cầu
         Route::post('/refund/{id}/complete-return', [RefundController::class, 'completeReturn'])
             ->whereNumber('id')->name('refund.completeReturn');
     });

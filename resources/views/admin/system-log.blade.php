@@ -49,35 +49,19 @@
                     @endforeach
                 </select>
             </div>
-            @php
-                $period = $filters['thoi_gian'] ?? '';
-            @endphp
-            <div class="system-log-filter">
-                <select name="thoi_gian" id="filterThoiGian" aria-label="Thời gian">
-                    <option value="">Thời gian</option>
-                    <option value="today" @selected($period === 'today')>Hôm nay</option>
-                    <option value="yesterday" @selected($period === 'yesterday')>Hôm qua</option>
-                    @foreach(['7', '30', '90'] as $days)
-                        <option value="{{ $days }}" @selected($period === $days)>{{ $days }} ngày gần đây</option>
-                    @endforeach
-                    <option value="custom" @selected($period === 'custom')>Tùy chọn thời gian</option>
-                </select>
-            </div>
-        </div>
-
-        {{-- Chỉ gửi hai mốc ngày khi người dùng chọn khoảng thời gian tùy chỉnh. --}}
-        <div id="systemLogCustomDate" class="system-log-custom-date" @if($period !== 'custom') hidden @endif>
-            <div class="system-log-date-field">
-                <label for="filterTuNgay">Từ ngày</label>
+            {{-- Lọc theo ngày, chọn được trong 90 ngày gần nhất. --}}
+            <div class="system-log-date-filter" role="group" aria-label="Lọc theo thời gian">
+                <label for="filterTuNgay">Từ</label>
                 <input type="date" name="tu_ngay" id="filterTuNgay" value="{{ $filters['tu_ngay'] ?? '' }}"
-                       max="{{ now()->toDateString() }}" @disabled($period !== 'custom') @required($period === 'custom')>
-            </div>
-            <div class="system-log-date-field">
-                <label for="filterDenNgay">Đến ngày</label>
+                       min="{{ now()->subDays(90)->toDateString() }}" max="{{ now()->toDateString() }}">
+                <label for="filterDenNgay">đến</label>
                 <input type="date" name="den_ngay" id="filterDenNgay" value="{{ $filters['den_ngay'] ?? '' }}"
-                       max="{{ now()->toDateString() }}" @disabled($period !== 'custom') @required($period === 'custom')>
+                       min="{{ now()->subDays(90)->toDateString() }}" max="{{ now()->toDateString() }}">
+                <button type="submit" class="system-log-apply-btn">Lọc</button>
+                @if(array_filter($filters))
+                    <a href="{{ route('admin.system-log.index') }}" class="system-log-clear">Xóa lọc</a>
+                @endif
             </div>
-            <button type="submit" class="system-log-apply-btn">Áp dụng</button>
         </div>
     </form>
 

@@ -138,6 +138,78 @@ class ReviewControllerTest extends TestCase
             ->assertDontSee('Nội dung này đã bị ẩn');
     }
 
+    public function test_admin_can_hide_and_show_a_review_and_each_change_is_logged(): void
+    {
+        Schema::create('nhatkyhethong', function (Blueprint $table): void {
+            $table->increments('NhatKyID');
+            foreach (['PhanHe', 'HanhDong', 'DoiTuong', 'MoTa', 'Bang', 'DuLieuCu', 'DuLieuMoi'] as $column) {
+                $table->text($column)->nullable();
+            }
+            $table->dateTime('NgayTao')->nullable();
+            $table->unsignedInteger('NguoiThaoTacID')->nullable();
+            $table->unsignedInteger('DoiTuongID')->nullable();
+        });
+        $this->createUser(1);
+        $this->createUser(9);
+        DB::table('nguoidung')->where('NguoiDungID', 9)->update(['VaiTro' => 'Admin']);
+        $orderId = $this->createOrder(1, 'HoanThanh');
+        $this->createProduct(1);
+        DB::table('danhgia')->insert([
+            'DanhGiaID' => 5, 'NguoiDungID' => 1, 'SanPhamID' => 1, 'DonHangID' => $orderId,
+            'DiemDanhGia' => 2, 'BinhLuan' => 'Không ổn', 'TrangThai' => 'HienThi', 'NgayTao' => now(),
+        ]);
+        $this->withSession(['AdminNguoiDungID' => 9, 'AdminVaiTro' => 'Admin']);
+        $change = fn (string $status, int $id = 5) => $this->patchJson(
+            route('admin.review.updateStatus', $id), ['TrangThai' => $status]
+        );
+
+        $change('DaAn')->assertOk()->assertExactJson([
+            'success' => true, 'message' => 'Đã ẩn đánh giá thành công.', 'TrangThai' => 'DaAn',
+        ]);
+        $this->assertSame('DaAn', DB::table('danhgia')->value('TrangThai'));
+        $this->assertNotNull(DB::table('danhgia')->value('NgayCapNhat'));
+
+        $change('DaAn')->assertOk()->assertJsonPath('message', 'Trạng thái đánh giá không thay đổi.');
+        $change('HienThi')->assertOk()->assertJsonPath('message', 'Đã hiện lại đánh giá thành công.');
+        $this->assertSame('HienThi', DB::table('danhgia')->value('TrangThai'));
+
+        // Chỉ ghi nhật ký khi trạng thái thật sự thay đổi
+        $this->assertSame(['Ẩn đánh giá #5.', 'Hiện đánh giá #5.'], DB::table('nhatkyhethong')->pluck('MoTa')->all());
+        $this->assertSame([9, 9], DB::table('nhatkyhethong')->pluck('NguoiThaoTacID')->map(fn ($id) => (int) $id)->all());
+
+        $change('SaiTrangThai')->assertUnprocessable()->assertJsonPath('message', 'Trạng thái đánh giá không hợp lệ.');
+        $change('DaAn', 999)->assertNotFound()->assertExactJson([
+            'success' => false, 'message' => 'Không tìm thấy đánh giá.',
+        ]);
+    }
+
+    public function test_admin_can_filter_reviews_by_date_range(): void
+    {
+        foreach ([1, 2, 3, 9] as $id) {
+            $this->createUser($id);
+        }
+        DB::table('nguoidung')->where('NguoiDungID', 9)->update(['VaiTro' => 'Admin']);
+        $this->createProduct(1);
+        foreach ([1 => '2026-11-30 23:59:59', 2 => '2026-12-05 00:00:00', 3 => '2026-12-05 23:59:59'] as $id => $time) {
+            DB::table('danhgia')->insert([
+                'DanhGiaID' => $id, 'NguoiDungID' => $id, 'SanPhamID' => 1, 'DonHangID' => $this->createOrder($id, 'HoanThanh'),
+                'DiemDanhGia' => 5, 'BinhLuan' => 'Đẹp', 'TrangThai' => 'HienThi', 'NgayTao' => $time,
+            ]);
+        }
+        $this->withSession(['AdminNguoiDungID' => 9, 'AdminVaiTro' => 'Admin']);
+        $ids = fn (array $filters) => $this->get(route('admin.review.index', $filters))->assertOk()
+            ->viewData('reviews')->pluck('DanhGiaID')->all();
+
+        $this->assertSame([3, 2, 1], $ids([]));
+        $this->assertSame([3, 2], $ids(['tu_ngay' => '2026-12-01']));
+        $this->assertSame([1], $ids(['den_ngay' => '2026-11-30']));
+        $this->assertSame([3, 2], $ids(['tu_ngay' => '2026-12-05', 'den_ngay' => '2026-12-05']));
+        $this->assertSame([], $ids(['tu_ngay' => '2026-12-01', 'trang_thai' => 'DaAn']));
+
+        $this->get(route('admin.review.index', ['tu_ngay' => '2026-12-05', 'den_ngay' => '2026-12-01']))
+            ->assertSessionHasErrors(['den_ngay' => 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.']);
+    }
+
     public function test_unique_review_migration_uses_customer_product_and_order_ids(): void
     {
         Schema::drop('danhgia');
@@ -183,6 +255,8 @@ class ReviewControllerTest extends TestCase
             $table->increments('NguoiDungID');
             $table->string('Ho');
             $table->string('Ten');
+            $table->string('TrangThai')->default('HoatDong');
+            $table->string('VaiTro')->default('KhachHang');
         });
 
         Schema::create('danhmuc', function (Blueprint $table): void {

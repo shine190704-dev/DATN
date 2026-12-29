@@ -95,6 +95,10 @@
             <div class="order-stat-info"><span>Đơn đổi hàng</span><strong>{{ number_format($statistics['exchange'], 0, ',', '.') }}</strong></div>
             <div class="order-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h15m-3-3 3 3-3 3M20 16H5m3-3-3 3 3 3"/></svg></div>
         </div>
+        <div class="order-stat-card">
+            <div class="order-stat-info"><span>Đơn hoàn tiền</span><strong>{{ number_format($statistics['refunded'], 0, ',', '.') }}</strong></div>
+            <div class="order-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 8v5h-5M20 13a8 8 0 1 0-2.2 5.5"/><path d="M12 7v10m3-8.5h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9"/></svg></div>
+        </div>
     </div>
 
     {{-- ========================================
@@ -162,7 +166,6 @@
             <option value="">Phương thức thanh toán</option>
             <option value="cod" @selected($paymentMethod === 'cod')>COD</option>
             <option value="online" @selected($paymentMethod === 'online')>Online</option>
-            <option value="doihang" @selected($paymentMethod === 'doihang')>Đổi hàng</option>
         </select>
 
         <select name="status" aria-label="Trạng thái đơn hàng">
@@ -177,6 +180,8 @@
                     {{ $label }}
                 </option>
             @endforeach
+            <option value="exchange" @selected($status === 'exchange')>Đổi hàng</option>
+            <option value="refunded" @selected($status === 'refunded')>Đã hoàn tiền</option>
         </select>
 
     </form>
@@ -275,9 +280,10 @@
 
                         {{-- Trạng thái --}}
                         <td>
-                            <span class="order-status order-status-{{ $statusKey }}">
+                            <span class="order-status order-status-{{ $order->refundLabel ? 'refunded' : $statusKey }}">
 
-                                {{ $tabs[$statusKey]
+                                {{ $order->refundLabel
+                                    ?? $tabs[$statusKey]
                                     ?? $order->TrangThai }}
 
                             </span>

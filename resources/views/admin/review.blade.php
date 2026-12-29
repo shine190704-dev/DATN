@@ -76,118 +76,23 @@
                 </select>
             </div>
 
-            {{-- LỌC THỜI GIAN --}}
+            {{-- LỌC THEO NGÀY ĐÁNH GIÁ --}}
 
-            <div class="review-filter">
+            <div class="review-date-filter" role="group" aria-label="Lọc theo ngày đánh giá">
 
-                <select
-                    name="thoi_gian"
-                    id="reviewTimeFilter"
-                >
+                <label for="reviewFromDate">Từ</label>
+                <input type="date" name="tu_ngay" id="reviewFromDate" value="{{ $tuNgay }}">
 
-                    <option value="">
-                        Thời gian
-                    </option>
+                <label for="reviewToDate">đến</label>
+                <input type="date" name="den_ngay" id="reviewToDate" value="{{ $denNgay }}">
 
-                    <option
-                        value="today"
-                        @selected($thoiGian === 'today')
-                    >
-                        Hôm nay
-                    </option>
+                <button type="submit" class="review-apply-button">Lọc</button>
 
-                    <option
-                        value="yesterday"
-                        @selected($thoiGian === 'yesterday')
-                    >
-                        Hôm qua
-                    </option>
-
-                    <option
-                        value="7days"
-                        @selected($thoiGian === '7days')
-                    >
-                        7 ngày gần đây
-                    </option>
-
-                    <option
-                        value="30days"
-                        @selected($thoiGian === '30days')
-                    >
-                        30 ngày gần đây
-                    </option>
-
-                    <option
-                        value="90days"
-                        @selected($thoiGian === '90days')
-                    >
-                        90 ngày gần đây
-                    </option>
-
-                    <option
-                        value="custom"
-                        @selected($thoiGian === 'custom')
-                    >
-                        Tùy chọn thời gian
-                    </option>
-
-                </select>
+                @if($search !== '' || $trangThai || $tuNgay || $denNgay)
+                    <a href="{{ route('admin.review.index') }}" class="review-filter-clear">Xóa lọc</a>
+                @endif
 
             </div>
-
-        </div>
-
-
-        {{-- =================================================
-             KHOẢNG THỜI GIAN TÙY CHỌN
-        ================================================== --}}
-
-        <div
-            class="review-custom-date"
-            id="reviewCustomDate"
-            @if($thoiGian !== 'custom') hidden @endif
-        >
-
-            <div class="review-date-field">
-
-                <label for="reviewFromDate">
-                    Từ ngày
-                </label>
-
-                <input
-                    type="date"
-                    name="tu_ngay"
-                    id="reviewFromDate"
-                    value="{{ $tuNgay }}"
-                    @disabled($thoiGian !== 'custom')
-                >
-
-            </div>
-
-
-            <div class="review-date-field">
-
-                <label for="reviewToDate">
-                    Đến ngày
-                </label>
-
-                <input
-                    type="date"
-                    name="den_ngay"
-                    id="reviewToDate"
-                    value="{{ $denNgay }}"
-                    @disabled($thoiGian !== 'custom')
-                >
-
-            </div>
-
-
-            <button
-                type="submit"
-                class="review-apply-button"
-            >
-                Áp dụng
-            </button>
 
         </div>
 

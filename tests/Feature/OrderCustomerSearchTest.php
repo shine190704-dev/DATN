@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -28,6 +29,9 @@ class OrderCustomerSearchTest extends TestCase
             $table->string('TrangThai');
             $table->date('NgaySinh')->nullable();
             $table->dateTime('NgayTao')->nullable();
+            $table->dateTime('NgayCapNhat')->nullable();
+            $table->string('MaDatLaiMatKhau')->nullable();
+            $table->dateTime('ThoiGianHetHanMaDatLaiMatKhau')->nullable();
         });
 
         DB::table('nguoidung')->insert([
@@ -95,6 +99,60 @@ class OrderCustomerSearchTest extends TestCase
             ->assertOk()->assertSee('không được sau')->assertSee('Khách hàng mới');
         $this->get(route('admin.customer.index', ['tu_ngay' => 'abc']))->assertOk()->assertSee('Ngày đăng ký không hợp lệ.');
         $this->get(route('admin.customer.index', ['tu_ngay' => ['x']]))->assertOk()->assertSee('Ngày đăng ký không hợp lệ.');
+    }
+
+    public function test_customer_list_can_be_searched_by_phone(): void
+    {
+        // SQLite dùng khi test chưa có hàm CONCAT_WS của MySQL.
+        DB::connection()->getPdo()->sqliteCreateFunction('CONCAT_WS', fn ($glue, ...$parts) => implode($glue, $parts));
+        $this->withoutVite()->withSession(['AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin']);
+        $ids = fn (string $search) => $this->get(route('admin.customer.index', ['search' => $search]))
+            ->assertOk()->viewData('customers')->pluck('NguoiDungID')->all();
+
+        foreach (['0911111111', '0911', '0911 111 111', '0911.111.111', '0911-111-111'] as $phone) {
+            $this->assertSame([2], $ids($phone), $phone);
+        }
+        $this->assertSame([], $ids('0999999999'));
+        $this->assertSame([], $ids('0900000000')); // Số của Admin không hiện trong danh sách khách hàng
+        $this->assertSame([2], $ids('Van An'));
+        $this->assertSame([3], $ids('KH003'));
+    }
+
+    public function test_locked_customer_is_logged_out_on_the_next_request(): void
+    {
+        Route::middleware('web')->any('/thu-khoa', fn () => 'vao duoc');
+        Route::middleware('web')->get('/admin/thu-khoa', fn () => 'vao duoc');
+        Route::middleware('web')->get('/thu-payos', fn () => 'vao duoc')->name('payos.return');
+        Route::getRoutes()->refreshNameLookups();
+        $session = [
+            'NguoiDungID' => 2, 'Ho' => 'Nguyen Van', 'VaiTro' => 'KhachHang', 'shopping_cart' => [1 => 1],
+            'AdminNguoiDungID' => 1, 'AdminVaiTro' => 'Admin',
+        ];
+
+        // Khách đang hoạt động và khách chưa đăng nhập dùng bình thường.
+        $this->get('/thu-khoa')->assertOk();
+        $this->withSession($session)->get('/thu-khoa')->assertOk()->assertSessionHas('NguoiDungID', 2);
+
+        // Admin khóa bằng chức năng thật.
+        $this->patchJson(route('admin.customer.updateStatus', 2), ['TrangThai' => 'DaKhoa'])->assertOk();
+
+        // Trang quản trị và trang payOS trả về không bị chặn.
+        $this->get('/admin/thu-khoa')->assertOk()->assertSessionHas('NguoiDungID', 2);
+        $this->get('/thu-payos')->assertOk()->assertSessionHas('NguoiDungID', 2);
+
+        // Mở trang thì về đăng nhập, phiên Admin trên cùng trình duyệt vẫn còn.
+        $this->get('/thu-khoa')->assertRedirect(route('login'))
+            ->assertSessionHas('error', 'Tài khoản của bạn đã bị khóa hoặc không còn hoạt động.')
+            ->assertSessionMissing('NguoiDungID')->assertSessionMissing('Ho')->assertSessionMissing('shopping_cart')
+            ->assertSessionHas('AdminNguoiDungID', 1);
+        $this->get('/thu-khoa')->assertOk();
+
+        // Thao tác bằng JavaScript nhận thông báo dạng JSON.
+        $this->withSession($session)->postJson('/thu-khoa')->assertUnauthorized()
+            ->assertJsonPath('success', false)->assertSessionMissing('NguoiDungID');
+
+        // Tài khoản không còn tồn tại cũng bị đăng xuất.
+        $this->withSession(['NguoiDungID' => 999])->get('/thu-khoa')->assertRedirect(route('login'));
     }
 
     public function test_order_customer_search_finds_active_customers_by_name(): void

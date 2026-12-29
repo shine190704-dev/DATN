@@ -1209,6 +1209,21 @@ class OrderStatusServiceTest extends TestCase
             $table->integer('SoLuong');
         });
 
+        Schema::create('yeucaudoitra', function (Blueprint $table): void {
+            $table->increments('YeuCauDoiTraID');
+            $table->unsignedInteger('DonHangID');
+            $table->string('LoaiYeuCau', 30);
+            $table->string('TrangThai', 30);
+        });
+
+        Schema::create('chitietyeucaudoitra', function (Blueprint $table): void {
+            $table->increments('ChiTietYeuCauDoiTraID');
+            $table->unsignedInteger('YeuCauDoiTraID');
+            $table->unsignedInteger('ChiTietDonHangID');
+            $table->unsignedInteger('SoLuongDoiTra');
+            $table->unsignedInteger('SoLuongDaNhan')->default(0);
+        });
+
         Schema::create('lichsudonhang', function (Blueprint $table): void {
             $table->increments('LichSuDonHangID');
             $table->string('TrangThaiCu')->nullable();

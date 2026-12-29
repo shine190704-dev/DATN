@@ -25,7 +25,7 @@ class CategoryController extends Controller
             ->when($keyword !== '', function ($query) use ($keyword) {
                 $query->where(function ($q) use ($keyword) {
                     $q->where('TenDanhMuc', 'like', "%{$keyword}%");
-
+                    // Nếu từ khóa là số, tìm theo ID danh mục.
                     if (ctype_digit($keyword)) {
                         $q->orWhere('DanhMucID', (int) $keyword);
                     }
@@ -36,7 +36,7 @@ class CategoryController extends Controller
 
         return view('admin.category', compact('categories', 'keyword'));
     }
-
+    //them danh mục mới
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -68,7 +68,7 @@ class CategoryController extends Controller
             ->route('admin.category.index')
             ->with('success', 'Thêm danh mục thành công.');
     }
-
+    //Sua danh mục
     public function update(Request $request, int $id)
     {
         $category = DanhMuc::findOrFail($id);
@@ -105,7 +105,7 @@ class CategoryController extends Controller
             ->route('admin.category.index')
             ->with('success', 'Cập nhật danh mục thành công.');
     }
-
+        //Xóa danh mục
     public function destroy(int $id)
     {
         $category = DanhMuc::findOrFail($id);

@@ -130,7 +130,7 @@
                         $used = (int) ($stats->LuotDaDung ?? 0);
                         $quantity = (int) $promotion->SoLuongPhatHanh;
 
-                        $statusInfo = $promotionStatuses->get($promotion->MaGiamGiaID);
+                        $statusKey = $promotionStatuses->get($promotion->MaGiamGiaID);
                         $start = \Carbon\Carbon::parse($promotion->NgayBatDau)->startOfDay();
                         $end = \Carbon\Carbon::parse($promotion->NgayHetHan)->startOfDay();
                     @endphp
@@ -169,8 +169,8 @@
                         <td>{{ $used }}</td>
 
                         <td>
-                            <span class="promotion-status {{ $statusInfo['class'] }}">
-                                {{ $statusInfo['label'] }}
+                            <span class="promotion-status promotion-status-{{ $statusKey }}">
+                                {{ $statusFilters[$statusKey] }}
                             </span>
                         </td>
 

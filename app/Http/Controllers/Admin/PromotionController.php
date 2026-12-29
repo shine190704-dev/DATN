@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\MaGiamGia;
 use App\Models\CapMaGiamGia;
-use App\Models\SanPham;
 use App\Services\SystemLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,21 +12,12 @@ use Illuminate\Validation\Rule;
 
 class PromotionController extends Controller
 {
-    private const STATUS_FILTERS = [
-        '' => 'Tất cả trạng thái',
+    private const STATUSES = [
         'active' => 'Đang hoạt động',
         'upcoming' => 'Sắp diễn ra',
         'expired' => 'Hết hạn',
         'exhausted' => 'Hết lượt nhận',
         'paused' => 'Tạm dừng',
-    ];
-
-    private const STATUS_PRESENTATION = [
-        'active' => ['label' => 'Đang hoạt động', 'class' => 'promotion-status-active'],
-        'upcoming' => ['label' => 'Sắp diễn ra', 'class' => 'promotion-status-upcoming'],
-        'expired' => ['label' => 'Hết hạn', 'class' => 'promotion-status-expired'],
-        'exhausted' => ['label' => 'Hết lượt nhận', 'class' => 'promotion-status-exhausted'],
-        'paused' => ['label' => 'Tạm dừng', 'class' => 'promotion-status-paused'],
     ];
 
     /**
@@ -36,68 +26,45 @@ class PromotionController extends Controller
     public function index(Request $request)
     {
         $keyword = trim($request->input('search', ''));
+        $statusFilters = ['' => 'Tất cả trạng thái'] + self::STATUSES;
         $status = $request->input('status', '');
-        $status = is_string($status) && array_key_exists($status, self::STATUS_FILTERS)
-            ? $status
-            : '';
+        $status = is_string($status) && isset($statusFilters[$status]) ? $status : '';
 
-        $allPromotions = MaGiamGia::query()
-            ->orderByDesc('MaGiamGiaID')
-            ->get();
+        $allPromotions = MaGiamGia::orderByDesc('MaGiamGiaID')->get();
 
         // Đếm số lượt mã đã được cấp và số lượt đã sử dụng.
         $promotionStats = CapMaGiamGia::query()
-            ->selectRaw('MaGiamGiaID, COUNT(*) as LuotNhan')
-            ->selectRaw('SUM(CASE WHEN DaSuDung = 1 THEN 1 ELSE 0 END) as LuotDaDung')
+            ->selectRaw('MaGiamGiaID, COUNT(*) as LuotNhan, SUM(DaSuDung) as LuotDaDung')
             ->groupBy('MaGiamGiaID')
             ->get()
             ->keyBy('MaGiamGiaID');
 
-        $today = now()->toDateString();
-        $promotionStatuses = $allPromotions->mapWithKeys(function ($promotion) use ($promotionStats, $today) {
-            $stats = $promotionStats->get($promotion->MaGiamGiaID);
-            $issued = (int) ($stats->LuotNhan ?? 0);
-            $start = Carbon::parse($promotion->NgayBatDau)->toDateString();
-            $end = Carbon::parse($promotion->NgayHetHan)->toDateString();
+        // Trạng thái của từng mã, ví dụ: [5 => 'active', 4 => 'expired'].
+        $promotionStatuses = $allPromotions->mapWithKeys(fn ($promotion) => [
+            $promotion->MaGiamGiaID => $this->statusOf(
+                $promotion,
+                (int) $promotionStats->get($promotion->MaGiamGiaID)?->LuotNhan
+            ),
+        ]);
 
-            $key = match (true) {
-                $promotion->TrangThai !== 'HoatDong' => 'paused',
-                $today < $start => 'upcoming',
-                $today > $end => 'expired',
-                $issued >= (int) $promotion->SoLuongPhatHanh => 'exhausted',
-                default => 'active',
-            };
-
-            return [$promotion->MaGiamGiaID => [
-                'key' => $key,
-                ...self::STATUS_PRESENTATION[$key],
-            ]];
-        });
-
-        $promotions = $allPromotions->filter(function ($promotion) use ($keyword, $status, $promotionStatuses) {
-            $matchesKeyword = $keyword === ''
-                || str_contains(mb_strtolower((string) $promotion->MaCode), mb_strtolower($keyword))
-                || (ctype_digit($keyword) && (int) $promotion->MaGiamGiaID === (int) $keyword);
-
-            return $matchesKeyword
-                && ($status === '' || $promotionStatuses[$promotion->MaGiamGiaID]['key'] === $status);
-        })->values();
+        $promotions = $allPromotions
+            ->when($keyword !== '', fn ($list) => $list->filter(
+                fn ($promotion) => mb_stripos($promotion->MaCode, $keyword) !== false
+                    || (ctype_digit($keyword) && $promotion->MaGiamGiaID === (int) $keyword)
+            ))
+            ->when($status !== '', fn ($list) => $list->filter(
+                fn ($promotion) => $promotionStatuses[$promotion->MaGiamGiaID] === $status
+            ))
+            ->values();
 
         $statistics = [
             'total' => $allPromotions->count(),
-            'active' => $promotionStatuses->where('key', 'active')->count(),
+            'active' => $promotionStatuses->filter(fn ($key) => $key === 'active')->count(),
             'used' => (int) $promotionStats->sum('LuotDaDung'),
         ];
-        $statusFilters = self::STATUS_FILTERS;
 
         return view('admin.promotion', compact(
-            'promotions',
-            'promotionStats',
-            'promotionStatuses',
-            'statusFilters',
-            'status',
-            'statistics',
-            'keyword'
+            'promotions', 'promotionStats', 'promotionStatuses', 'statusFilters', 'status', 'statistics', 'keyword'
         ));
     }
 
@@ -106,43 +73,101 @@ class PromotionController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $promotion = MaGiamGia::create($this->promotionData($request) + ['SoLuongDaCap' => 0]);
+
+        SystemLogService::ghiNhatKy(
+            'KhuyenMai', 'Them', "KhuyenMai #{$promotion->getKey()}",
+            "Thêm mã khuyến mãi {$promotion->MaCode}.", null,
+            (int) $promotion->getKey(), 'magiamgia', null, $promotion->getAttributes()
+        );
+
+        return $this->backToList('success', 'Tạo mã khuyến mãi thành công.');
+    }
+
+    /**
+     * Cập nhật mã khuyến mãi.
+     */
+    public function update(Request $request, int $id)
+    {
+        $promotion = MaGiamGia::findOrFail($id);
+        $data = $this->promotionData($request, $promotion);
+
+        // Không cho giảm số lượng phát hành thấp hơn số mã đã cấp.
+        if ((int) $data['SoLuongPhatHanh'] < (int) $promotion->SoLuongDaCap) {
+            return back()->withInput()->withErrors([
+                'SoLuongPhatHanh' => 'Số lượng phát hành không được nhỏ hơn số mã đã cấp.',
+            ]);
+        }
+
+        $before = $promotion->getAttributes();
+        $promotion->update($data);
+
+        // Chỉ ghi nhật ký khi có thông tin thật sự thay đổi.
+        if ($promotion->wasChanged()) {
+            SystemLogService::ghiNhatKy(
+                'KhuyenMai', 'CapNhat', "KhuyenMai #{$id}",
+                "Cập nhật mã khuyến mãi {$promotion->MaCode}.", null,
+                $id, 'magiamgia', $before, $promotion->getAttributes()
+            );
+        }
+
+        return $this->backToList('success', 'Cập nhật mã khuyến mãi thành công.');
+    }
+
+    /**
+     * Xóa mã khuyến mãi chưa được cấp cho khách hàng.
+     */
+    public function destroy(int $id)
+    {
+        $promotion = MaGiamGia::findOrFail($id);
+
+        if (CapMaGiamGia::where('MaGiamGiaID', $id)->exists()) {
+            return $this->backToList('error', 'Mã đã được cấp cho khách hàng nên không thể xóa.');
+        }
+
+        $before = $promotion->getAttributes();
+        $promotion->delete();
+        SystemLogService::ghiNhatKy(
+            'KhuyenMai', 'Xoa', "KhuyenMai #{$id}", "Xóa mã khuyến mãi #{$id}.",
+            null, $id, 'magiamgia', $before, null
+        );
+
+        return $this->backToList('success', 'Xóa mã khuyến mãi thành công.');
+    }
+
+    /**
+     * Xác định trạng thái hiện tại của mã.
+     */
+    private function statusOf(MaGiamGia $promotion, int $issued): string
+    {
+        $today = now()->toDateString();
+
+        return match (true) {
+            $promotion->TrangThai !== 'HoatDong' => 'paused',
+            $today < Carbon::parse($promotion->NgayBatDau)->toDateString() => 'upcoming',
+            $today > Carbon::parse($promotion->NgayHetHan)->toDateString() => 'expired',
+            $issued >= (int) $promotion->SoLuongPhatHanh => 'exhausted',
+            default => 'active',
+        };
+    }
+
+    /**
+     * Kiểm tra và chuẩn bị dữ liệu, dùng chung cho thêm và sửa.
+     */
+    private function promotionData(Request $request, ?MaGiamGia $promotion = null): array
+    {
+        $data = $request->validate([
+            // Khi sửa, bỏ qua chính mã đang sửa để không bị báo trùng.
             'MaCode' => [
-                'required',
-                'string',
-                'max:50',
-                'regex:/^[A-Za-z0-9_-]+$/',
-                'unique:magiamgia,MaCode',
+                'required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_-]+$/',
+                Rule::unique('magiamgia', 'MaCode')->ignore($promotion?->MaGiamGiaID, 'MaGiamGiaID'),
             ],
-            'GiaTriGiam' => [
-                'required',
-                'numeric',
-                'min:1',
-                'max:100',
-            ],
-            'GiaTriDonHangToiThieu' => [
-                'required',
-                'numeric',
-                'min:0',
-            ],
-            'NgayBatDau' => [
-                'required',
-                'date_format:Y-m-d',
-            ],
-            'NgayHetHan' => [
-                'required',
-                'date_format:Y-m-d',
-                'after_or_equal:NgayBatDau',
-            ],
-            'SoLuongPhatHanh' => [
-                'required',
-                'integer',
-                'min:1',
-            ],
-            'TrangThai' => [
-                'required',
-                Rule::in(['HoatDong', 'TamAn', 'TamDung']),
-            ],
+            'GiaTriGiam' => 'required|numeric|min:1|max:100',
+            'GiaTriDonHangToiThieu' => 'required|numeric|min:0',
+            'NgayBatDau' => 'required|date_format:Y-m-d',
+            'NgayHetHan' => 'required|date_format:Y-m-d|after_or_equal:NgayBatDau',
+            'SoLuongPhatHanh' => 'required|integer|min:1',
+            'TrangThai' => 'required|in:HoatDong,TamAn,TamDung',
         ], [
             'MaCode.required' => 'Vui lòng nhập mã khuyến mãi.',
             'MaCode.unique' => 'Mã khuyến mãi đã tồn tại.',
@@ -160,156 +185,17 @@ class PromotionController extends Controller
             'TrangThai.in' => 'Trạng thái không hợp lệ.',
         ]);
 
-        $validated['MaCode'] = strtoupper(trim($validated['MaCode']));
-        $validated['NgayBatDau'] = Carbon::createFromFormat(
-            'Y-m-d',
-            $validated['NgayBatDau']
-        )->startOfDay()->toDateTimeString();
-        $validated['NgayHetHan'] = Carbon::createFromFormat(
-            'Y-m-d',
-            $validated['NgayHetHan']
-        )->endOfDay()->toDateTimeString();
-        $validated['LoaiGiamGia'] = 'PhanTram';
-        $validated['SoLuongDaCap'] = 0;
-
-        $promotion = MaGiamGia::create($validated);
-        SystemLogService::ghiNhatKy(
-            'KhuyenMai', 'Them', "KhuyenMai #{$promotion->getKey()}",
-            "Thêm mã khuyến mãi {$promotion->MaCode}.", null,
-            (int) $promotion->getKey(), 'magiamgia', null, $promotion->getAttributes()
-        );
-
-        return redirect()
-            ->route('admin.promotion.index')
-            ->with('success', 'Tạo mã khuyến mãi thành công.');
-    }
-
-    /**
-     * Cập nhật mã khuyến mãi.
-     */
-    public function update(Request $request, int $id)
-    {
-        $promotion = MaGiamGia::findOrFail($id);
-
-        $validated = $request->validate([
-            'MaCode' => [
-                'required',
-                'string',
-                'max:50',
-                'regex:/^[A-Za-z0-9_-]+$/',
-                Rule::unique('magiamgia', 'MaCode')
-                    ->ignore($promotion->MaGiamGiaID, 'MaGiamGiaID'),
-            ],
-            'GiaTriGiam' => [
-                'required',
-                'numeric',
-                'min:1',
-                'max:100',
-            ],
-            'GiaTriDonHangToiThieu' => [
-                'required',
-                'numeric',
-                'min:0',
-            ],
-            'NgayBatDau' => [
-                'required',
-                'date_format:Y-m-d',
-            ],
-            'NgayHetHan' => [
-                'required',
-                'date_format:Y-m-d',
-                'after_or_equal:NgayBatDau',
-            ],
-            'SoLuongPhatHanh' => [
-                'required',
-                'integer',
-                'min:1',
-            ],
-            'TrangThai' => [
-                'required',
-                Rule::in(['HoatDong', 'TamAn', 'TamDung']),
-            ],
-        ], [
-            'MaCode.required' => 'Vui lòng nhập mã khuyến mãi.',
-            'MaCode.unique' => 'Mã khuyến mãi đã tồn tại.',
-            'MaCode.regex' => 'Mã chỉ được chứa chữ cái, chữ số, dấu gạch ngang hoặc gạch dưới.',
-            'GiaTriGiam.min' => 'Phần trăm giảm giá phải lớn hơn 0.',
-            'GiaTriGiam.max' => 'Phần trăm giảm giá không được vượt quá 100%.',
-            'NgayHetHan.after_or_equal' => 'Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.',
-            'SoLuongPhatHanh.min' => 'Số lượng phát hành phải lớn hơn 0.',
-            'TrangThai.in' => 'Trạng thái không hợp lệ.',
+        // Mã luôn viết hoa, áp dụng từ đầu ngày bắt đầu đến hết ngày kết thúc.
+        return array_replace($data, [
+            'MaCode' => strtoupper($data['MaCode']),
+            'NgayBatDau' => $data['NgayBatDau'].' 00:00:00',
+            'NgayHetHan' => $data['NgayHetHan'].' 23:59:59',
+            'LoaiGiamGia' => 'PhanTram',
         ]);
-
-        // Không cho giảm số lượng phát hành thấp hơn số mã đã cấp.
-        if (
-            (int) $validated['SoLuongPhatHanh']
-            < (int) $promotion->SoLuongDaCap
-        ) {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'SoLuongPhatHanh' =>
-                        'Số lượng phát hành không được nhỏ hơn số mã đã cấp.',
-                ]);
-        }
-
-        $validated['MaCode'] = strtoupper(trim($validated['MaCode']));
-        $validated['NgayBatDau'] = Carbon::createFromFormat(
-            'Y-m-d',
-            $validated['NgayBatDau']
-        )->startOfDay()->toDateTimeString();
-        $validated['NgayHetHan'] = Carbon::createFromFormat(
-            'Y-m-d',
-            $validated['NgayHetHan']
-        )->endOfDay()->toDateTimeString();
-        $validated['LoaiGiamGia'] = 'PhanTram';
-
-        $before = $promotion->getAttributes();
-        $promotion->update($validated);
-        $after = $promotion->getAttributes();
-        if (SystemLogService::snapshot('magiamgia', $before) !== SystemLogService::snapshot('magiamgia', $after)) {
-            SystemLogService::ghiNhatKy(
-                'KhuyenMai', 'CapNhat', "KhuyenMai #{$promotion->getKey()}",
-                "Cập nhật mã khuyến mãi {$promotion->MaCode}.", null,
-                (int) $promotion->getKey(), 'magiamgia', $before, $after
-            );
-        }
-
-        return redirect()
-            ->route('admin.promotion.index')
-            ->with('success', 'Cập nhật mã khuyến mãi thành công.');
     }
 
-    /**
-     * Xóa mã khuyến mãi chưa được cấp cho khách hàng.
-     */
-    public function destroy(int $id)
+    private function backToList(string $type, string $message)
     {
-        $promotion = MaGiamGia::findOrFail($id);
-
-        $hasBeenIssued = CapMaGiamGia::where(
-            'MaGiamGiaID',
-            $promotion->MaGiamGiaID
-        )->exists();
-
-        if ($hasBeenIssued) {
-            return redirect()
-                ->route('admin.promotion.index')
-                ->with(
-                    'error',
-                    'Mã đã được cấp cho khách hàng nên không thể xóa.'
-                );
-        }
-
-        $before = $promotion->getAttributes();
-        $promotion->delete();
-        SystemLogService::ghiNhatKy(
-            'KhuyenMai', 'Xoa', "KhuyenMai #{$id}", "Xóa mã khuyến mãi #{$id}.",
-            null, $id, 'magiamgia', $before, null
-        );
-
-        return redirect()
-            ->route('admin.promotion.index')
-            ->with('success', 'Xóa mã khuyến mãi thành công.');
+        return redirect()->route('admin.promotion.index')->with($type, $message);
     }
 }

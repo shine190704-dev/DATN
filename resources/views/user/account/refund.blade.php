@@ -14,7 +14,6 @@
 
     $defaultNotes = [
         'ChoXuLy' => 'Yêu cầu của bạn đang chờ shop xử lý.',
-        'DaDuyet' => 'Vui lòng liên hệ cửa hàng để được hướng dẫn gửi sản phẩm đổi trả về cửa hàng.',
         'DaNhanHang' => 'Cửa hàng đã nhận hàng trả về và đang xử lý yêu cầu của bạn.',
         'HoanThanh' => 'Cửa hàng đã hoàn thành yêu cầu đổi trả của bạn.',
         'TuChoi'  => 'Yêu cầu chưa được chấp nhận, vui lòng liên hệ CSKH để được hỗ trợ thêm.',
@@ -239,9 +238,12 @@
                         </section>
                     @endif
 
+                    @if($note !== '' || filled($r->GhiChuXuLy))
                     <section class="refund-processing">
                         <h3>Thông tin xử lý</h3>
-                        <p>{{ $note }}</p>
+                        @if($note !== '')
+                            <p>{{ $note }}</p>
+                        @endif
                         @if(filled($r->GhiChuXuLy))
                             <div class="refund-processing-note">
                                 <strong>Ghi chú từ cửa hàng</strong>
@@ -249,6 +251,7 @@
                             </div>
                         @endif
                     </section>
+                    @endif
                 </div>
 
                 <footer class="refund-detail-footer">

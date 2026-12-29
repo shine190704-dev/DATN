@@ -49,7 +49,7 @@
             <input type="text"
                    name="search"
                    value="{{ $keyword }}"
-                   placeholder="Tìm kiếm khách hàng..."
+                   placeholder="Tìm tên, số điện thoại, email..."
                    autocomplete="off">
 
             <button type="submit"

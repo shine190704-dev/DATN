@@ -57,6 +57,7 @@
 
 .review-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     margin: 0 5px 12px;
@@ -154,47 +155,30 @@
 
 
 /* =========================================================
-   KHOẢNG THỜI GIAN TÙY CHỌN
+   LỌC THEO NGÀY ĐÁNH GIÁ
 ========================================================= */
 
-.review-custom-date {
+.review-date-filter {
     display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 12px;
-    margin: 0 5px 15px;
-    padding: 12px;
-    background: #F5FAF7;
-    border: 1px solid #D5E9E1;
-    border-radius: 8px;
-}
-
-.review-date-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.review-date-field label {
+    align-items: center;
+    gap: 8px;
     color: #3F8A72;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 13px;
 }
 
-.review-date-field input {
+.review-date-filter input {
     height: 34px;
     padding: 0 10px;
-    border: 1px solid #BFDCD0;
-    border-radius: 6px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
     background: #FFFFFF;
-    color: #3A4A44;
-    font-size: 12px;
-    outline: none;
+    color: #3F8A72;
+    font-size: 13px;
 }
 
-.review-date-field input:focus {
-    border-color: #59A78E;
+.review-filter-clear {
+    color: #3F8A72;
 }
 
 .review-apply-button {
@@ -394,13 +378,12 @@
 
 .review-comment-preview {
     display: -webkit-box;
-    margin-left: 1cm;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow-wrap: anywhere;
-    text-align: left;
+    text-align: center;
     font-size: 12px;
     line-height: 1.6;
 }

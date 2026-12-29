@@ -354,7 +354,6 @@
                 @csrf
                 <input type="hidden" name="SoTienHoan">
                 <p>Số tiền hoàn theo hàng thực nhận <strong id="refundQuoteAmount"></strong></p>
-                <span class="refund-complete-note">Chỉ xác nhận sau khi đã hoàn tiền cho khách hàng ngoài hệ thống.</span>
                 <button type="submit" class="refund-approve-btn">Xác nhận hoàn tiền và hoàn thành</button>
             </form>
         </footer>

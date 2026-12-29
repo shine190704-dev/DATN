@@ -33,13 +33,13 @@ class PurchaseService
                 if ($saved) {
                     return $this->checkReplay($saved, $supplierId, $managerId);
                 }
-
+                //Kiểm tra nhà cung cấp đang hoạt động
                 if ($supplier?->TrangThai !== 'HoatDong') {
                     throw ValidationException::withMessages([
                         'NhaCungCapID' => 'Vui lòng chọn nhà cung cấp đang hoạt động.',
                     ]);
                 }
-
+                //Tính tổng tiền phiếu nhập và kiểm tra số lượng tồn kho của các biến thể 
                 $items = $data['items'];
                 $total = 0;
                 foreach ($items as $item) {
@@ -50,9 +50,9 @@ class PurchaseService
                         ]);
                     }
                 }
-
+                //tạo phiếu nhập hàng và lưu chi tiết phiếu nhập
                 $variants = $this->lockExistingVariants($items, $supplierId);
-                $receipt = PhieuNhapHang::create([
+                $receipt = PhieuNhapHang::create([  
                     'MaPhieuNhapHang' => $code,
                     'TrangThai' => 'DaNhap',
                     'TongTien' => $total,
@@ -71,7 +71,7 @@ class PurchaseService
 
                     if ($item['type'] === 'existing') {
                         $variant = $variants->get((int) $item['BienTheID']);
-                        $this->increaseStock($variant, $quantity);
+                        $this->increaseStock($variant, $quantity); 
                     } else {
                         $productKey = json_encode([
                             mb_strtolower($item['TenSanPham']),

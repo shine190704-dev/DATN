@@ -280,8 +280,15 @@ class SystemLogControllerTest extends TestCase
         }
 
         $filters = ['search' => 'nhan vien', 'phan_he' => 'DoiTra', 'hanh_dong' => 'DaNhanHang'];
-        foreach (['today' => 1, 'yesterday' => 1, '7' => 3, '30' => 5, '90' => 7] as $period => $count) {
-            $this->get(route('admin.system-log.index', $filters + ['thoi_gian' => $period]))
+        $day = fn (int $days) => today()->subDays($days)->toDateString();
+        foreach ([
+            [[], 7],
+            [['tu_ngay' => $day(0)], 1],
+            [['tu_ngay' => $day(1), 'den_ngay' => $day(1)], 1],
+            [['tu_ngay' => $day(6)], 3],
+            [['den_ngay' => $day(29)], 3],
+        ] as [$dates, $count]) {
+            $this->get(route('admin.system-log.index', $filters + $dates))
                 ->assertOk()
                 ->assertViewHas('nhatKys', fn ($logs) => $logs->total() === $count)
                 ->assertSee('AdminModule')
@@ -289,11 +296,12 @@ class SystemLogControllerTest extends TestCase
                 ->assertDontSee('YC-91');
         }
 
-        $this->get(route('admin.system-log.index', $filters + [
-            'thoi_gian' => 'custom', 'tu_ngay' => today()->subDays(6)->toDateString(),
-            'den_ngay' => today()->subDay()->toDateString(),
-        ]))->assertOk()->assertSeeText('YC-6')->assertSeeText('YC-1')
+        $this->get(route('admin.system-log.index', $filters + ['tu_ngay' => $day(6), 'den_ngay' => $day(1)]))
+            ->assertOk()->assertSeeText('YC-6')->assertSeeText('YC-1')
             ->assertDontSee('YC-0')->assertDontSee('YC-7');
+
+        $this->get(route('admin.system-log.index', ['tu_ngay' => $day(1), 'den_ngay' => $day(6)]))
+            ->assertSessionHasErrors(['den_ngay' => 'Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.']);
     }
 
     public function test_staff_cannot_open_log_details(): void

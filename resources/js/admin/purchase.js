@@ -170,13 +170,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     quantity.addEventListener('input', calculateAmount);
-    cost.addEventListener('input', calculateAmount);
-    cost.addEventListener('focus', () => {
-        cost.value = parseAmount(cost.value) || '';
-    });
-    cost.addEventListener('blur', () => {
+
+    // Tự thêm dấu chấm ngăn cách khi gõ giá nhập, giữ nguyên vị trí con trỏ
+    cost.addEventListener('input', () => {
+        const digitsBeforeCursor = cost.value.slice(0, cost.selectionStart).replace(/\D/g, '').length;
         const amount = parseAmount(cost.value);
         cost.value = amount ? formatAmount(amount) : '';
+
+        let position = 0;
+        let digitsSeen = 0;
+        while (position < cost.value.length && digitsSeen < digitsBeforeCursor) {
+            if (/\d/.test(cost.value[position])) digitsSeen++;
+            position++;
+        }
+        cost.setSelectionRange(position, position);
+
+        calculateAmount();
     });
 
     // Thêm hàng vào danh sách

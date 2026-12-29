@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\DonHang;
 use App\Models\YeuCauDoiTra;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -39,6 +41,28 @@ class OrderReturnStatusService
                     return $summary;
                 })->values()->all();
         }
+    }
+
+    // Mã các đơn đã hoàn tiền xong, dùng cho thống kê và bộ lọc trong danh sách đơn hàng.
+    public function refundedOrderIds(): Builder
+    {
+        return DB::table('chitietyeucaudoitra as ct')
+            ->join('yeucaudoitra as yc', 'yc.YeuCauDoiTraID', '=', 'ct.YeuCauDoiTraID')
+            ->join('chitietdonhang as item', 'item.ChiTietDonHangID', '=', 'ct.ChiTietDonHangID')
+            ->whereColumn('item.DonHangID', 'yc.DonHangID')
+            ->where('yc.LoaiYeuCau', 'TraHang')
+            ->whereIn('yc.TrangThai', YeuCauDoiTra::STATUS_VALUES[YeuCauDoiTra::STATUS_COMPLETED])
+            ->where('ct.SoLuongDaNhan', '>', 0)
+            ->select('yc.DonHangID');
+    }
+
+    // Nhãn hoàn tiền của đơn trong danh sách, không có thì hiện trạng thái đơn như bình thường.
+    public function refundLabel(DonHang $order): ?string
+    {
+        $refunded = collect($order->returnStatuses)
+            ->first(fn ($status) => str_starts_with($status['label'], 'Đã hoàn tiền'));
+
+        return $refunded['label'] ?? null;
     }
 
     private function itemStatuses(Collection $returns): array

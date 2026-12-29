@@ -148,11 +148,6 @@
     background-color: #FFFFFF;
 }
 
-.system-log-filter select:focus-visible {
-    outline: 2px solid #348065;
-    outline-offset: 2px;
-}
-
 .system-log-filter select option {
     background: #FFFFFF;
     color: #3A4A44;
@@ -160,78 +155,51 @@
 
 
 /* =========================================
-   3. KHOẢNG THỜI GIAN TÙY CHỌN
+   3. LỌC TỪ NGÀY ĐẾN NGÀY
 ========================================= */
 
-.system-log-custom-date {
+.system-log-date-filter {
     display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
     flex-wrap: wrap;
-    gap: 12px;
-    margin: 0 5px 15px;
+    align-items: center;
+    gap: 8px;
+    color: #3F8A72;
+    font-size: 13px;
 }
 
-.system-log-custom-date[hidden] {
-    display: none !important;
+.system-log-date-filter input {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid #59A78E;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #3F8A72;
+    font-family: inherit;
+    font-size: 13px;
 }
 
-.system-log-date-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.system-log-date-field label {
-    font-size: 12px;
-    font-weight: 700;
+.system-log-clear {
     color: #3F8A72;
 }
 
-.system-log-date-field input {
-    height: 36px;
-    min-width: 150px;
-    padding: 0 12px;
-    border: 1px solid #FFD45A;
-    border-radius: 8px;
-    outline: none;
-    background: #FFFFFF;
-    color: #3A4A44;
-    font-family: inherit;
-    font-size: 13px;
-    cursor: pointer;
-}
 
-.system-log-date-field input:focus {
-    border-color: #59A78E;
-    box-shadow: 0 0 0 3px rgba(89, 167, 142, 0.15);
-}
-
-.system-log-date-field input::-webkit-calendar-picker-indicator {
-    cursor: pointer;
-    opacity: 0.65;
-}
-
-
-/* Nút áp dụng */
+/* Nút lọc */
 
 .system-log-apply-btn {
-    height: 36px;
+    height: 34px;
     padding: 0 18px;
-    border: 1px solid #59A78E;
-    border-radius: 8px;
-    background-color: #59A78E;
-    color: #FFFFFF;
+    border: none;
+    border-radius: 999px;
+    background: #FFD65A;
+    color: #2F6F5B;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    transition: all 0.2s;
 }
 
 .system-log-apply-btn:hover {
-    background-color: #478F78;
-    border-color: #478F78;
+    background: #F5C744;
 }
 
 
@@ -775,10 +743,6 @@ body:has(.system-log-dialog[open]) {
         width: 100%;
         min-width: 0;
         max-width: none;
-    }
-
-    .system-log-custom-date {
-        justify-content: flex-start;
     }
 }
 

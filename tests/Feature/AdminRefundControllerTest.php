@@ -311,9 +311,11 @@ class AdminRefundControllerTest extends TestCase
 
         $this->get(route('admin.order.index', ['payment_method' => 'cod', 'status' => 'cancelled']))
             ->assertOk()
-            ->assertViewHas('statistics', ['total' => 3, 'cod' => 1, 'online' => 1, 'exchange' => 1])
+            ->assertViewHas('statistics', ['total' => 3, 'cod' => 1, 'online' => 1, 'exchange' => 1, 'refunded' => 0])
             ->assertSee('Tổng đơn hàng')
             ->assertSee('Đơn thanh toán online');
+        $exchange = $this->get(route('admin.order.index', ['status' => 'exchange']))->assertOk()->viewData('orders');
+        $this->assertSame(['DH003'], $exchange->pluck('MaDonHang')->all());
     }
 
     public function test_return_statistics_count_all_active_requests_independently_of_filters(): void
@@ -373,7 +375,7 @@ class AdminRefundControllerTest extends TestCase
 
             $this->post(route('admin.refund.approve', $refund))
                 ->assertRedirect(route('admin.refund.index'))
-                ->assertSessionHas('success', 'Đã xác nhận yêu cầu. Hướng dẫn gửi hàng đã hiển thị cho khách hàng.');
+                ->assertSessionHas('success', 'Đã xác nhận yêu cầu đổi trả.');
 
             $refund->refresh();
             $this->assertSame('DaDuyet', $refund->TrangThai);
@@ -524,7 +526,7 @@ class AdminRefundControllerTest extends TestCase
             ->assertJsonPath('data.ChiTiets.0.GiaTaiThoiDiemMua', 60000);
 
         $this->withSession(['NguoiDungID' => 2])->get(route('refund.show', $refund))
-            ->assertOk()->assertSee('Đã xác nhận')->assertSee('hướng dẫn gửi sản phẩm đổi trả về cửa hàng');
+            ->assertOk()->assertSee('Đã xác nhận')->assertDontSee('hướng dẫn gửi sản phẩm đổi trả về cửa hàng');
 
         $this->post($url, $payload)->assertRedirect(route('admin.refund.index'));
         $refund->refresh();
@@ -859,8 +861,9 @@ class AdminRefundControllerTest extends TestCase
         $this->storeReplacement($refund, $variant)->assertUnprocessable();
         $this->postJson(route('admin.refund.convert', $refund))->assertUnprocessable();
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 3, 'SoLuongTamGiu' => 1]);
+        // Xác nhận đơn đổi chỉ giữ hàng, chưa trừ kho.
         $this->orderStatus($created, 'DaXacNhan');
-        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 2, 'SoLuongTamGiu' => 0]);
+        $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 3, 'SoLuongTamGiu' => 1]);
         $this->orderStatus($created, 'DaHuy');
         $this->assertSame('DaNhanHang', $refund->fresh()->TrangThai);
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => 3, 'SoLuongTamGiu' => 0]);
@@ -871,8 +874,10 @@ class AdminRefundControllerTest extends TestCase
         $replacement = $this->storeReplacement($refund, $variant)->assertCreated()->json('data.DonHangID');
         $this->assertDatabaseHas('donhang', ['DonHangID' => $replacement, 'TongTien' => 0, 'PhiVanChuyen' => 0, 'LoaiDonHang' => 'DoiHang',
             'TrangThaiThanhToan' => 'KhongPhatSinh', 'DiaChiNhanHang' => 'Địa chỉ giao hàng']);
-        foreach (['DaXacNhan', 'DangGiao', 'DaGiao'] as $status) {
+        // Đơn đổi trừ kho một lần khi bắt đầu giao, giống đơn COD.
+        foreach (['DaXacNhan' => [3, 1], 'DangGiao' => [2, 0], 'DaGiao' => [2, 0]] as $status => [$stock, $held]) {
             $this->orderStatus($replacement, $status);
+            $this->assertDatabaseHas('bienthe', ['BienTheID' => $variant, 'SoLuong' => $stock, 'SoLuongTamGiu' => $held]);
         }
         $this->withSession(['NguoiDungID' => 2])->post(route('order.receive', $replacement))->assertRedirect(route('order.index'));
         $this->post(route('order.receive', $replacement))->assertRedirect(route('order.index'));
@@ -933,7 +938,12 @@ class AdminRefundControllerTest extends TestCase
         $this->assertDatabaseHas('bienthe', ['BienTheID' => $differentColor, 'SoLuong' => 18, 'SoLuongTamGiu' => 2]);
         $payload['items'][0]['BienTheID'] = $original;
         $replacement = $this->postJson(route('admin.order.store'), $payload)->assertCreated()->json('data.DonHangID');
-        foreach (['DaXacNhan', 'DangGiao', 'DaGiao'] as $status) {
+        $this->orderStatus($replacement, 'DaXacNhan');
+        // Đơn đổi cũ đã trừ kho lúc xác nhận (không có dấu mốc giữ hàng) thì khi giao không trừ thêm lần nữa.
+        DB::table('lichsudonhang')->where('DonHangID', $replacement)
+            ->where('TrangThaiMoi', \App\Services\StockService::HELD_UNTIL_SHIPPING)->delete();
+        DB::table('bienthe')->whereIn('BienTheID', [$original, $second])->update(['SoLuong' => 1, 'SoLuongTamGiu' => 0]);
+        foreach (['DangGiao', 'DaGiao'] as $status) {
             $this->orderStatus($replacement, $status);
         }
         DB::table('lichsudonhang')->where('DonHangID', $replacement)->where('TrangThaiMoi', 'DaGiao')->update(['NgayCapNhat' => now()->subDays(8)]);
@@ -1074,7 +1084,14 @@ class AdminRefundControllerTest extends TestCase
         $this->getJson($details)->assertOk()
             ->assertJsonPath('data.items.0.returnStatuses.0.quantity', 1)
             ->assertJsonPath('data.items.0.returnStatuses.0.completed', false);
+        // Chưa hoàn tiền xong thì danh sách vẫn hiện trạng thái đơn và chưa tính vào thống kê.
+        $list = route('admin.order.index', ['status' => 'refunded']);
+        $this->assertSame(0, $this->get($list)->assertOk()->viewData('orders')->total());
         $this->post(route('admin.refund.completeReturn', $refund), ['DaHoanTien' => 1, 'SoTienHoan' => 60000])->assertRedirect();
+        $page = $this->get($list)->assertOk()->assertSee('<option value="refunded" selected>Đã hoàn tiền</option>', false);
+        $this->assertSame(1, $page->viewData('statistics')['refunded']);
+        $this->assertSame([1], $page->viewData('orders')->pluck('DonHangID')->all());
+        $this->assertSame('Đã hoàn tiền một phần', $page->viewData('orders')->first()->refundLabel);
         $this->getJson($details)->assertOk()
             ->assertJsonPath('data.order.TrangThai', 'HoanThanh')
             ->assertJsonPath('data.order.returnStatuses.0.label', 'Đã hoàn tiền một phần')

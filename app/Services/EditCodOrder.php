@@ -98,7 +98,7 @@ class EditCodOrder
                     $this->invalid("Số lượng tạm giữ của $name không khớp, cần đối soát kho trước khi chỉnh sửa.");
                 }
             }
-
+            //Loại bỏ mã giảm giá nếu đơn chưa đạt giá trị tối thiểu dùng mã, hoặc nếu tổng tiền thay đổi dẫn đến giá trị giảm khác.
             $discount = (int) $order->SoTienGiam;
             $removeCode = (bool) ($data['removePromotion'] ?? false);
             $claim = null;
@@ -166,7 +166,7 @@ class EditCodOrder
             }
             if ($newLines) {
                 DB::table('chitietdonhang')->insert(array_values($newLines));
-            }
+            }//TRẢ LẠI MÃ GIẢM GIÁ NẾU ĐƠN KHÔNG CÒN ĐẠT GIÁ TRỊ TỐI THIỂU 
             if ($removeCode && $order->MaGiamGiaID) {
                 DB::table('capmagiamgia')->where('CapMaGiamGiaID', $claim->CapMaGiamGiaID)->update(['DaSuDung' => 0, 'NgaySuDung' => null]);
                 $order->MaGiamGiaID = null;

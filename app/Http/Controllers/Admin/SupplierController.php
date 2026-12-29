@@ -57,7 +57,7 @@ class SupplierController extends Controller
 
         // Sắp xếp và phân trang
         $nhaCungCaps = $query
-            ->orderByDesc('NhaCungCapID')
+            ->orderBy('NhaCungCapID', 'asc')
             ->paginate(10)
             ->withQueryString();
 

@@ -110,7 +110,11 @@ class CustomerController extends Controller
         // Tìm kiếm khách hàng
         if ($keyword !== '') {
 
-            $query->where(function ($q) use ($keyword) {
+            // Số điện thoại nhập có dấu cách, dấu chấm hoặc gạch ngang vẫn tìm được, ví dụ 0912 345 678
+            $digits = preg_replace('/[\s.\-]/', '', $keyword);
+            $phone = ctype_digit($digits) ? $digits : $keyword;
+
+            $query->where(function ($q) use ($keyword, $phone) {
 
                 $q->where('Ho', 'like', "%{$keyword}%")
                     ->orWhere('Ten', 'like', "%{$keyword}%")
@@ -119,7 +123,7 @@ class CustomerController extends Controller
                         ["%{$keyword}%"]
                     )
                     ->orWhere('Email', 'like', "%{$keyword}%")
-                    ->orWhere('SoDienThoai', 'like', "%{$keyword}%");
+                    ->orWhere('SoDienThoai', 'like', "%{$phone}%");
 
                 // Tìm theo ID
                 if (ctype_digit($keyword)) {
@@ -261,7 +265,7 @@ class CustomerController extends Controller
 
             $customer->save();
             $action = $newStatus === 'DaKhoa' ? 'Khoa' : 'MoKhoa';
-            SystemLogService::ghiNhatKy(
+            SystemLogService::ghiNhatKy(  //ghi lại nhật ký
                 'KhachHang', $action, "KhachHang #{$customer->getKey()}",
                 ($action === 'Khoa' ? 'Khóa' : 'Mở khóa')
                     . " tài khoản khách hàng #{$customer->getKey()}.", null,
